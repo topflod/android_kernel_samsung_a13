@@ -1,0 +1,53 @@
+load("//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
+    "ddk_module",
+)
+
+filegroup(
+    name = "synaptics_ts.sources",
+    srcs = glob(
+        ["*.c"],
+        exclude = [
+            "synaptics_spi.c",
+            "synaptics_i2c.c",
+        ],
+    ),
+    visibility = [
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+ddk_headers(
+    name = "synaptics_ts.headers",
+    hdrs = glob(
+        ["*.h"],
+    ),
+    includes = ["."],
+    visibility = [
+        "//exynos/external-modules:__subpackages__",
+    ],
+ )
+
+ddk_module(
+    name = "synaptics_ts.spi",
+    hdrs = [":synaptics_ts.headers"],
+    srcs = [
+        ":synaptics_ts.sources",
+        "synaptics_spi.c",
+    ],
+    kconfig = ":Kconfig",
+    defconfig = ":defconfig.spi",
+    out = "synaptics_ts_spi.ko",
+    kernel_build="//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/external-modules/sec_input:sec_input",
+    ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+exports_files([
+    "defconfig.i2c",
+    "defconfig.spi",
+])

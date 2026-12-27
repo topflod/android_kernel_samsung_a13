@@ -1,0 +1,62 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/input/touchscreen/focaltech/ft3519",
+    name = "focaltech_ts_ft3519",
+    config = "CONFIG_TOUCHSCREEN_FTS_FT3519",
+    srcs = [
+        "focaltech_core.c",
+        "focaltech_ex_mode.c",
+        "focaltech_gesture.c",
+        "focaltech_esdcheck.c",
+        "focaltech_point_report_check.c",
+        "focaltech_flash.c",
+        "focaltech_sec_cmd.c",
+        "focaltech_i2c.c",
+        "focaltech_upgrade_ft3519.c",
+        "focaltech_sysfs.c",
+    ],
+
+    hdrs = [
+    	"focaltech_common.h",
+        "focaltech_config.h",
+        "focaltech_core.h",
+        "focaltech_flash.h",
+        "focaltech_pramboot.h",
+        "focaltech_pramtest_ft3519.h",
+        "focaltech_reg.h",
+        "focaltech_sysfs.h",
+    ],
+
+    conditional_srcs = {
+       "CONFIG_SAMSUNG_PRODUCT_SHIP":{
+	       False:[
+	       "focaltech_ex_fun.c",
+	       ],
+       },
+    },
+
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        EXTERNAL_MODULE+"/bsp/class:sec_class",
+        KERNEL_ROOT + "/drivers/input/sec_input:sec_common_fn",
+        KERNEL_ROOT + "/drivers/input/sec_input:sec_input_notifier",
+        KERNEL_ROOT + "/drivers/sti/abc:abc",
+        KERNEL_ROOT + "/drivers/tee/tui:tuihw-inf",
+        KERNEL_ROOT + "/drivers/usb/common/vbus_notifier:vbus_notifier",
+        KERNEL_ROOT + "/drivers/sec_panel_notifier_v2:sec-panel-notifier-v2",
+        COMMON_ROOT + "/drivers/i2c/busses:i2c-exynos5.ext",
+    ],
+
+    qcom_deps = [
+        "drivers/input/sec_input/sec_common_fn",
+        "drivers/input/sec_input/sec_input_notifier",
+        "drivers/sec_panel_notifier_v2/sec-panel-notifier-v2",
+        "drivers/sti/abc/abc"
+    ],
+
+    out = "focaltech_ts_ft3519.ko",
+))
+
+exports_files(["Kconfig",])

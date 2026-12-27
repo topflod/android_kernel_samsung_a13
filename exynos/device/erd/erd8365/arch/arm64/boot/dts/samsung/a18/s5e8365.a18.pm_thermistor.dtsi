@@ -1,0 +1,107 @@
+/*
+ * SAMSUNG S5E8365 Thermistor device tree source
+ *
+ * Copyright (c) 2026 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			sec_thermistor_0: sec_thermistor@0 {
+				compatible = "samsung,sec-thermistor";
+				status = "okay";
+				thermistor_name = "sec-ap-thermistor";
+				id = <0>;
+
+				adc_array = <269 316 372 438 517 608 716 841 982 1148
+					1330 1533 1757 1990 2234 2480 2717 2929 3152 3337
+					3494 3630 3740>;
+				temp_array = <900 850 800 750 700 650 600 550 500 450
+					400 350 300 250 200 150 100 50 0 (-50)
+					(-100) (-150) (-200)>;
+
+				io-channels = <&s2mpu15_gpadc 0>;
+				io-channel-names = "adc-ap-temp";
+				io-channel-ranges;
+			};
+
+			sec_thermistor_1: sec_thermistor@1 {
+				compatible = "samsung,sec-thermistor";
+				status = "okay";
+				thermistor_name = "sec-flash-thermistor";
+				id = <1>;
+
+				adc_array = <279 327 384 452 532 625 734 862 1006 1172
+					1357 1563 1784 2018 2262 2507 2742 2960 3173 3354
+					3509 3643 3749>;
+				temp_array = <900 850 800 750 700 650 600 550 500 450
+					400 350 300 250 200 150 100 50 0 (-50)
+					(-100) (-150) (-200)>;
+
+				io-channels = <&s2mpu15_gpadc 1>;
+				io-channel-names = "adc-flash-temp";
+				io-channel-ranges;
+			};
+
+			sec_thermistor_2: sec_thermistor@2 {
+				compatible = "samsung,sec-thermistor";
+				status = "okay";
+				thermistor_name = "sec-lp-thermistor";
+				id = <2>;
+
+				adc_array = <280 327 385 452 532 625 735 862 1007 1172
+					1358 1565 1786 2020 2265 2510 2745 2964 3175 3357
+					3511 3645 3751>;
+				temp_array = <900 850 800 750 700 650 600 550 500 450
+					400 350 300 250 200 150 100 50 0 (-50)
+					(-100) (-150) (-200)>;
+
+				io-channels = <&s2mpu15_gpadc 2>;
+				io-channel-names = "adc-lp-temp";
+				io-channel-ranges;
+			};
+
+			sec_thermistor_3: sec_thermistor@3 {
+				compatible = "samsung,sec-thermistor";
+				status = "okay";
+				thermistor_name = "sec-pa-thermistor";
+				id = <3>;
+
+				adc_array = <343 453 586 742 925 1138 1356 1593 1838 2083
+					2317 2538 2744 2930 3096 3239 3366 3475 3566 3647
+					3714 3771 3818>;
+				temp_array = <(-200) (-150) (-100) (-50) 0 50 100 150 200 250
+					300 350 400 450 500 550 600 650 700 750
+					800 850 900>;
+
+				io-channels = <&s2mpu15_gpadc 3>;
+				io-channel-names = "adc-pa-temp";
+				io-channel-ranges;
+			};
+
+			sec_thermistor_5: sec_thermistor@5 {
+				compatible = "samsung,sec-thermistor";
+				status = "okay";
+				thermistor_name = "sec-wf-thermistor";
+				id = <4>;
+
+				adc_array = <276 323 379 447 525 618 726 853 996 1160
+					1345 1550 1771 2006 2249 2495 2732 2950 3165 3348
+					3503 3638 3747>;
+				temp_array = <900 850 800 750 700 650 600 550 500 450
+					400 350 300 250 200 150 100 50 0 (-50)
+					(-100) (-150) (-200)>;
+
+				io-channels = <&s2mpu15_gpadc 5>;
+				io-channel-names = "adc-wf-temp";
+				io-channel-ranges;
+			};
+		}; /* end of __overlay__ */
+	}; /* end of fragment */
+}; /* end of root */

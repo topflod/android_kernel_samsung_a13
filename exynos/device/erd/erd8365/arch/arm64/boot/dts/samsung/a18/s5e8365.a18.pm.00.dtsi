@@ -1,0 +1,10 @@
+/*
+ * This file only contains definitions for AP PMICs. For display, camera,
+ * and other PMIC definitions, please use the etc-pmic.xx.dtsi file.
+ */
+
+#include "s5e8365.a18.etc-pmic.00.dtsi"
+#include "s5e8365.a18.pm_thermistor.dtsi"
+
+/* LDO33M is used on CP side */
+/delete-node/ &m_ldo33;

@@ -1,0 +1,35 @@
+#
+# Secure NVM
+#
+config SNVM_SPI
+	tristate "snvm spi driver for module build"
+	default n
+	help
+	  Say Y here if you want to build support for Secure NVM.
+	  To compile this support as a module, choose M here.
+
+config SEC_SNVM_WAKELOCK_METHOD
+        int "snvm wakelock method"
+        default 0
+        help
+          Different functions must be used depending on the kernel version
+          for wakelock initialization.
+          0 - auto selection
+          1 - wakeup_source_init
+          2 - wakeup_source_register
+
+config SEC_SNVM_PLATFORM_DRV
+	bool "snvm platform driver"
+	default n
+	help
+	  make snvm driver to platfrom driver
+	  disable spi node
+
+config SNVM_CS_GPIO_CONTROL
+	bool "use cs gpio control"
+	default n
+	help
+	  Enable when using cs gpio control.
+	  You should select this feature if your product
+	  uses S.LSI AP and uses cs gpio.
+	  Say Y here to compile support for TZ API.

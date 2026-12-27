@@ -1,0 +1,902 @@
+/*
+ * SAMSUNG S5E8865 SOC PMIC device tree source
+ *
+ * Copyright (c) 2025 Samsung Electronics Co., Ltd.
+ *             http://www.samsung.com
+ *
+ * SAMSUNG S5E8865 SOC PMIC device nodes are listed in this file.
+ * EXYNOS based board files can include this file and provide
+ * values for board specfic bindings.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#include <dt-bindings/soc/samsung/s5e8865-esca-ipc.h>
+
+/* Operating Mode */
+#define FCCM			1
+#define AUTO			2
+
+/* SID */
+#define MAIN_PMIC_SID		0
+#define SUB_PMIC_SID		1
+
+/* ON/OFF SRC */
+#define MAIN_ONSRC_ADDR		0x0514
+#define MAIN_ONSRC_NUM		2
+#define MAIN_OFFSRC_ADDR	0x0516
+#define MAIN_OFFSRC_NUM		2
+#define SUB_OFFSRC_ADDR		0x050D
+#define SUB_OFFSRC_NUM		2
+
+/* SRC INDEX */
+#define MAIN_SRC_NO		0
+#define SUB_SRC_NO		1
+
+/* GPIO PINS */
+#define MAIN_PMIC_NPINS		2
+#define SUB_PMIC_NPINS		11
+
+/* AP REGISTER */
+#define AP_REG_NONE		(-1)
+
+&pinctrl_3 {
+	smpl_warn: smpl-warn {
+		samsung,pins = "gpg0-0";
+		samsung,pin-function = <15>;
+		samsung,pin-pud = <0>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+
+&esca_mfd_bus {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	s2mpu15mfd@1 {
+		compatible = "samsung,s2mpu15_mfd";
+		esca-ipc-channel = <ESCA_IPC_PHY__MFD>;
+		s2p,wakeup = <1>;
+		reg = <0x01>;
+		sid = <MAIN_PMIC_SID>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&smpl_warn>;
+		gpios = <&gpg0 0 0>;
+
+		/* SMPL_WARN */
+		smpl_warn_en = <1>; /* 1 : enable , 0 : disable */
+
+		s2p_irq {
+			interrupts = <GIC_SPI INTREQ__COMB_NONSECURE_INTCOMB_VGPIO2AP IRQ_TYPE_LEVEL_HIGH>;
+			interrupt-parent = <&gic>;
+			s2p,vgi_cnt = <8>;
+			sysreg,spmi_master_pmic = <0x11960000>;
+			sysreg,vgi_rx_0 = <0>;
+			sysreg,intcomb_vgpio2ap = <0x11930000>;
+			sysreg,intcomb_vgpio2pmu = <0x11950000>;
+			sysreg,intc0_ipend = <0x0290>;
+			sysreg,intc0_ien_set = <0x0288>;
+			intc0_ien_set_val = <0x7FF800F0>;
+			sysreg,intc0_ien_clr = <0x028C>;
+			sysreg,intc1_ipend = <AP_REG_NONE>;
+			sysreg,intc1_ien_set = <AP_REG_NONE>;
+			intc1_ien_set_val = <AP_REG_NONE>;
+			sysreg,intc1_ien_clr = <AP_REG_NONE>;
+		};
+
+		s2p_rtc {
+			/* wtsr/smpl */
+			wtsr_en = <1>; /* 1 : enable, 0 : disable */
+			smpl_en = <1>; /* 1 : enable, 0 : disable */
+			wtsr_timer_val = <3>; /* 1000ms */
+			smpl_timer_val = <0>; /* 100ms */
+			check_jigon_en = <0>; /* do not check jigon */
+			/* If it's first boot, reset rtc to 1/1/2025 12:00:00(Mon) */
+			init_time,sec = <0>;
+			init_time,min = <0>;
+			init_time,hour = <12>;
+			init_time,mday = <3>;
+			init_time,mon = <0>;
+			init_time,year = <125>;
+			init_time,wday = <1>;
+		};
+
+		s2mpu15_gpadc: s2mpu15-gpadc {
+			#io-channel-cells = <1>;
+			io-channel-ranges;
+			esca-ipc-channel = <ESCA_IPC_PHY__ADC>;
+		};
+
+	       s2mpu15-keys {
+			button@1 {
+				label = "pmic-keys: KEY_POWER";
+				linux,code = <116>;
+				wakeup;
+			};
+
+			button@2 {
+				label = "pmic-keys: KEY_VOLUMEDOWN";
+				linux,code = <114>;
+			};
+		};
+
+		s2mpu15_gpio: s2mpu15-gpio {
+			gpio-controller;
+			#gpio-cells = <2>;
+			samsung,npins = <MAIN_PMIC_NPINS>;
+			status = "okay";
+		};
+	}; /* end of s2mpu15mfd@1 */
+
+	s2mpu15_regulator@20 {
+		compatible = "samsung,s2mpu15_regulator";
+		esca-ipc-channel = <ESCA_IPC_PHY__MFD>;
+		reg = <0x20>;
+		sid = <MAIN_PMIC_SID>;
+
+		inst_acok_en = <1>; /* 1 : enable , 0 : disable */
+		jig_reboot_en = <1>; /* 1 : enable , 0 : disable */
+		pmic_src_no = <MAIN_SRC_NO>;
+		on_src = <MAIN_ONSRC_ADDR MAIN_ONSRC_NUM>;
+		off_src = <MAIN_OFFSRC_ADDR MAIN_OFFSRC_NUM>;
+
+		regulators {
+			m_buck1: BUCK1 {
+				regulator-name = "buck1m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1150000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_buck2: BUCK2 {
+				regulator-name = "buck2m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_buck3: BUCK3 {
+				regulator-name = "buck3m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_buck4: BUCK4 {
+				regulator-name = "buck4m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_buck5: BUCK5 {
+				regulator-name = "buck5m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_buck6: BUCK6 {
+				regulator-name = "buck6m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_buck7: BUCK7 {
+				regulator-name = "buck7m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_buck8: BUCK8 {
+				regulator-name = "buck8m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_buck_sr1: BUCK_SR1 {
+				regulator-name = "buck_sr1m";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <1350000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_buck_sr2: BUCK_SR2 {
+				regulator-name = "buck_sr2m";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <1350000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_buck_sr3: BUCK_SR3 {
+				regulator-name = "buck_sr3m";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <1350000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_buck_sr4: BUCK_SR4 {
+				regulator-name = "buck_sr4m";
+				regulator-min-microvolt = <1750000>;
+				regulator-max-microvolt = <2000000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo1: LDO1 {
+				regulator-name = "ldo1m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo2: LDO2 {
+				regulator-name = "vqmmc";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo3: LDO3 {
+				regulator-name = "ldo3m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_ldo4: LDO4 {
+				regulator-name = "ldo4m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+			};
+
+			m_ldo5: LDO5 {
+				regulator-name = "ldo5m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_ldo6: LDO6 {
+				regulator-name = "ldo6m";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+			};
+
+			m_ldo7: LDO7 {
+				regulator-name = "ldo7m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+/*
+			m_ldo8: LDO8 {
+				regulator-name = "ldo8m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo9: LDO9 {
+				regulator-name = "ldo9m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo10: LDO10 {
+				regulator-name = "ldo10m";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo11: LDO11 {
+				regulator-name = "ldo11m";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo12: LDO12 {
+				regulator-name = "ldo12m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			m_ldo13: LDO13 {
+				regulator-name = "ldo13m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+/*
+			m_ldo14: LDO14 {
+				regulator-name = "ldo14m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo15: LDO15 {
+				regulator-name = "ldo15m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			m_ldo16: LDO16 {
+				regulator-name = "ldo16m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo17: LDO17 {
+				regulator-name = "ldo17m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo18: LDO18 {
+				regulator-name = "ldo18m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo19: LDO19 {
+				regulator-name = "ldo19m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo20: LDO20 {
+				regulator-name = "ldo20m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+/*
+			m_ldo21: LDO21 {
+				regulator-name = "ldo21m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo22: LDO22 {
+				regulator-name = "ldo22m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			m_ldo23: LDO23 {
+				regulator-name = "ldo23m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+			};
+/*
+			m_ldo24: LDO24 {
+				regulator-name = "ldo24m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo25: LDO25 {
+				regulator-name = "ldo25m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo26: LDO26 {
+				regulator-name = "ldo26m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			m_ldo27: LDO27 {
+				regulator-name = "ldo27m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			m_ldo28: LDO28 {
+				regulator-name = "ldo28m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo29: LDO29 {
+				regulator-name = "ldo29m";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+			};
+
+			m_ldo30: LDO30 {
+				regulator-name = "ldo30m";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo31: LDO31 {
+				regulator-name = "ldo31m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+			};
+
+			m_ldo32: LDO32 {
+				regulator-name = "ldo32m";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			m_ldo33: LDO33 {
+				regulator-name = "VDDA_2.8_UW_CAM";
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+			};
+
+			m_ldo34: LDO34 {
+				regulator-name = "ldo34m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+/*
+			m_ldo35: LDO35 {
+				regulator-name = "ldo35m";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+		}; /* end of regulators */
+	}; /* end of s2mpu15_regulator@20 */
+
+	s2se510_mfd@2 {
+		compatible = "samsung,s2se510_mfd";
+		esca-ipc-channel = <ESCA_IPC_PHY__MFD>;
+		s2p,wakeup = <1>;
+		reg = <0x02>;
+		sid = <SUB_PMIC_SID>;
+
+		s2se510_gpio: s2se510-gpio {
+			gpio-controller;
+			#gpio-cells = <2>;
+			samsung,npins = <SUB_PMIC_NPINS>;
+			status = "okay";
+		};
+	}; /* end of s2se510_mfd@2 */
+
+	s2se510_regulator@21 {
+		compatible = "samsung,s2se510_regulator";
+		esca-ipc-channel = <ESCA_IPC_PHY__MFD>;
+		reg = <0x21>;
+		sid = <SUB_PMIC_SID>;
+		wtsr_en = <1>; /* 0 : disable, 1: enable */
+		pmic_src_no = <SUB_SRC_NO>;
+		off_src = <SUB_OFFSRC_ADDR SUB_OFFSRC_NUM>;
+
+		regulators {
+/*
+			s_buck1: BUCK1 {
+				regulator-name = "buck1s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			s_buck2: BUCK2 {
+				regulator-name = "buck2s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			s_buck3: BUCK3 {
+				regulator-name = "buck3s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			s_buck4: BUCK4 {
+				regulator-name = "buck4s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			s_buck5: BUCK5 {
+				regulator-name = "buck5s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			s_buck6: BUCK6 {
+				regulator-name = "buck6s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			s_buck7: BUCK7 {
+				regulator-name = "buck7s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			s_buck8: BUCK8 {
+				regulator-name = "buck8s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			s_buck9: BUCK9 {
+				regulator-name = "buck9s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+/*
+			s_buck10: BUCK10 {
+				regulator-name = "buck10s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_buck11: BUCK11 {
+				regulator-name = "buck11s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			s_buck12: BUCK12 {
+				regulator-name = "buck12s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+
+			s_buck_sr1: BUCK_SR1 {
+				regulator-name = "buck_sr1s";
+				regulator-min-microvolt = <2000000>;
+				regulator-max-microvolt = <2400000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_bb_sr1: BB_SR1 {
+				regulator-name = "bb1s";
+				regulator-min-microvolt = <3000000>;
+				regulator-max-microvolt = <3600000>;
+				regulator-ramp-delay = <6000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+/*
+			s_ldo1: LDO1 {
+				regulator-name = "ldo1s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo2: LDO2 {
+				regulator-name = "ldo2s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo3: LDO3 {
+				regulator-name = "ldo3s";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo4: LDO4 {
+				regulator-name = "ldo4s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo5: LDO5 {
+				regulator-name = "ldo5s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo6: LDO6 {
+				regulator-name = "ldo6s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo7: LDO7 {
+				regulator-name = "ldo7s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo8: LDO8 {
+				regulator-name = "ldo8s";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo9: LDO9 {
+				regulator-name = "ldo9s";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo10: LDO10 {
+				regulator-name = "ldo10s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo11: LDO11 {
+				regulator-name = "ldo11s";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo12: LDO12 {
+				regulator-name = "ldo12s";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			s_ldo13: LDO13 {
+				regulator-name = "vmmc";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <3375000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+			};
+/*
+			s_ldo14: LDO14 {
+				regulator-name = "ldo14s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			s_ldo15: LDO15 {
+				regulator-name = "ldo15s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+/*
+			s_ldo16: LDO16 {
+				regulator-name = "ldo16s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo17: LDO17 {
+				regulator-name = "ldo17s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+			s_ldo18: LDO18 {
+				regulator-name = "ldo18s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <1>;
+				regulator-always-on;
+			};
+/*
+			s_ldo19: LDO19 {
+				regulator-name = "ldo19s";
+				regulator-min-microvolt = <1600000>;
+				regulator-max-microvolt = <1950000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+
+			s_ldo20: LDO20 {
+				regulator-name = "ldo20s";
+				regulator-min-microvolt = <400000>;
+				regulator-max-microvolt = <1300000>;
+				regulator-ramp-delay = <12000>;
+				regulator-enable-mode = <3>;
+				regulator-always-on;
+			};
+*/
+		}; /* end of regulators */
+	}; /* end of s2se510_regulator@21 */
+}; /* end of esca_mfd_bus */

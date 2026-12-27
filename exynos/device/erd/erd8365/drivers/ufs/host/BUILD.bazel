@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+load("//build/kernel/kleaf:kernel.bzl",
+	"ddk_headers",
+	"ddk_module",
+)
+
+filegroup(
+    name = "ufs_sec.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "ufs_sec",
+    out = "ufs_sec.ko",
+    srcs = [
+		"ufs-sec-feature.c",
+		"ufs-sec-sysfs.c",
+	],
+	hdrs = glob([
+		"*.h",
+	],),
+    includes = ["."],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/external-modules/bsp/class:sec_class",
+        "//exynos/external-modules/bsp/debug/6.12:sec_debug_mode",
+        "//exynos/device/erd/erd8365/drivers/sti/abc:abc",
+        "//exynos/device/erd/erd8365:device_ddk_headers",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)

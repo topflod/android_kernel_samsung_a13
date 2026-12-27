@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+common --no//exynos/soc-series/common/drivers/iommu/samsung:enable_iommu_v8
+common --no//exynos/soc-series/common/drivers/iommu/samsung:enable_iommu_groupv8
+
+build:erd9965_eng --//exynos/soc-series/common:exynos_soc=s5e9965
+build:erd9965_eng --//exynos/soc-series/common:exynos_build_variant=eng
+build:erd9965_eng --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd9965:erd9965
+build:erd9965_eng --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e9965_soc_ddk_module.eng
+build:erd9965_eng --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd9965_eng --defconfig_fragment=//exynos/soc-series/t-android16:arch/arm64/configs/base_kernel_eng.fragment
+build:erd9965_eng --notrim
+build:erd9965_eng --allow_ddk_unsafe_headers
+build:erd9965_eng --nokmi_symbol_list_strict_mode
+
+build:erd9965_userdebug --//exynos/soc-series/common:exynos_soc=s5e9965
+build:erd9965_userdebug --//exynos/soc-series/common:exynos_build_variant=userdebug
+build:erd9965_userdebug --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd9965:erd9965
+build:erd9965_userdebug --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e9965_soc_ddk_module.userdebug
+build:erd9965_userdebug --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd9965_userdebug --defconfig_fragment=//exynos/soc-series/t-android16:arch/arm64/configs/base_kernel_userdebug.fragment
+build:erd9965_userdebug --notrim
+build:erd9965_userdebug --allow_ddk_unsafe_headers
+build:erd9965_userdebug --nokmi_symbol_list_strict_mode
+
+build:erd9965_user --//exynos/soc-series/common:exynos_soc=s5e9965
+build:erd9965_user --//exynos/soc-series/common:exynos_build_variant=user
+build:erd9965_user --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd9965:erd9965
+build:erd9965_user --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd9965_user --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e9965_soc_ddk_module.user
+build:erd9965_user --notrim
+build:erd9965_user --allow_ddk_unsafe_headers
+build:erd9965_user --nokmi_symbol_list_strict_mode
+
+build:erd9965_abi --//exynos/soc-series/common:exynos_soc=s5e9965
+build:erd9965_abi --//exynos/soc-series/common:exynos_build_variant=user
+build:erd9965_abi --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd9965:erd9965
+build:erd9965_abi --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd9965_abi --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e9965_soc_ddk_module.user
+build:erd9965_abi --//exynos/soc-series/common:exynos_abi_update=yes
+build:erd9965_abi --allow_ddk_unsafe_headers
+
+build:erd9965_16k_eng --//exynos/soc-series/common:exynos_soc=s5e9965
+build:erd9965_16k_eng --//exynos/soc-series/common:exynos_build_variant=eng
+build:erd9965_16k_eng --page_size=16k
+build:erd9965_16k_eng --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd9965:erd9965_16k
+build:erd9965_16k_eng --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e9965_soc_ddk_module.eng
+build:erd9965_16k_eng --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd9965_16k_eng --defconfig_fragment=//exynos/soc-series/t-android16:arch/arm64/configs/base_kernel_eng.fragment
+build:erd9965_16k_eng --notrim
+build:erd9965_16k_eng --allow_ddk_unsafe_headers
+build:erd9965_16k_eng --nokmi_symbol_list_strict_mode
+
+build:erd9965_16k_userdebug --//exynos/soc-series/common:exynos_soc=s5e9965
+build:erd9965_16k_userdebug --//exynos/soc-series/common:exynos_build_variant=userdebug
+build:erd9965_16k_userdebug --page_size=16k
+build:erd9965_16k_userdebug --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd9965:erd9965_16k
+build:erd9965_16k_userdebug --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e9965_soc_ddk_module.userdebug
+build:erd9965_16k_userdebug --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd9965_16k_userdebug --defconfig_fragment=//exynos/soc-series/t-android16:arch/arm64/configs/base_kernel_userdebug.fragment
+build:erd9965_16k_userdebug --notrim
+build:erd9965_16k_userdebug --allow_ddk_unsafe_headers
+build:erd9965_16k_userdebug --nokmi_symbol_list_strict_mode
+
+build:erd9965_16k_user --//exynos/soc-series/common:exynos_soc=s5e9965
+build:erd9965_16k_user --//exynos/soc-series/common:exynos_build_variant=user
+build:erd9965_16k_user --page_size=16k
+build:erd9965_16k_user --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd9965:erd9965_16k
+build:erd9965_16k_user --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd9965_16k_user --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e9965_soc_ddk_module.user
+build:erd9965_16k_user --notrim
+build:erd9965_16k_user --allow_ddk_unsafe_headers
+build:erd9965_16k_user --nokmi_symbol_list_strict_mode

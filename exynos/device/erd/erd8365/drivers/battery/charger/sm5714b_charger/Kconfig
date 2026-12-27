@@ -1,0 +1,17 @@
+config CHARGER_SM5714B
+	tristate "SM5714B battery charger support"
+	default n
+	help
+	  Say Y here to enable support for the SM5714B charger
+	  SM5714B is charger systems for lithium-ion (Li+) batteries
+	  in handheld and portable equipment.
+
+config SHIPMODE_BY_VBAT
+	bool "enable for check shipmode by vbat"
+	default n
+	depends on CHARGER_SM5714B
+	help
+	  Say Y here to enable
+	  support for SHIPMODE_BY_VBAT.
+	  CHARGER_SM5714B only supports this checking options.
+	  this is for shipmode by vbat.

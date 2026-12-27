@@ -1,0 +1,64 @@
+/*
+ * SAMSUNG S5E8365 Power Management device tree source
+ *
+ * Copyright (c) 2026 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+*/
+
+#define S2P_OCP 0
+#define S2P_OI 1
+#define S2P_TEMP 2
+#define S2P_OVP 3
+
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			sec_pm_debug {
+				compatible = "samsung,sec-pm-debug";
+				status = "okay";
+				main_pmic_cnt = <1>;
+				sub_pmic_cnt = <0>;
+				onsrc_reg_cnt = <2>;
+				offsrc_reg_cnt = <2>;
+			};
+
+			sec_pm_cpupm {
+				compatible = "samsung,sec-pm-cpupm";
+				status = "okay";
+			};
+
+			sec_pm_tmu {
+				compatible = "samsung,sec-pm-tmu";
+				status = "okay";
+			};
+
+			sec_pm_regulator {
+				compatible = "samsung,sec-pm-regulator";
+				status = "okay";
+			};
+
+			sec_pmic_abc {
+				compatible = "samsung,sec-pmic-abc";
+#if defined(CONFIG_SEC_FACTORY)
+				status = "okay";
+#else
+				status = "disabled";
+#endif
+				warn_level = "INFO";
+				observe_event = <S2P_OI>;
+			};
+
+			secgpio_dvs {
+				compatible = "samsung,secgpio-dvs";
+				status = "okay";
+
+				skip_grps = "gpb2"; /* DMIC(VTS) */
+			};
+		}; /* end of __overlay__ */
+	}; /* end of fragment */
+}; /* end of root */

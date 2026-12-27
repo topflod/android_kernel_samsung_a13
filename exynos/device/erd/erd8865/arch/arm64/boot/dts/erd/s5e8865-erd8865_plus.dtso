@@ -1,0 +1,122 @@
+/*
+ * SAMSUNG S5E8865 board device tree source
+ *
+ * Copyright (c) 2024 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include "s5e8865-erd8865_common.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include "panel/samsung-s6e3had-1080-2400-command-panel.dtsi"
+#include "s5e8865-erd8865_plus-cpu.dtsi"
+#include "s5e8865-erd8865_plus-ufs.dtsi"
+
+#define BOARD_ID	0x0
+#define BOARD_REV	0x0
+
+/ {
+	compatible = "samsung,s5e8865", "samsung,ERD8865";
+	board_id = <BOARD_ID>;
+	board_rev = <BOARD_REV>;
+
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			#address-cells = <2>;
+			#size-cells = <1>;
+
+			model = "Samsung ERD8865 board based on S5E8865(PLUS)";
+		}; /* end of __overlay__ */
+	}; /* end of fragment */
+}; /* end of root */
+
+&serial_0 {
+	status = "okay";
+};
+
+&gic_vh {
+		status = "disabled";
+	};
+
+&gic_vh_plus {
+		status = "okay";
+	};
+
+&drmdsim_0 {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        drmpanel {
+                compatible = "samsung,command-ctrl";
+                /* reset, power */
+                reset-gpios = <&gpc5 0 GPIO_ACTIVE_HIGH>;
+                reg = <0>;
+		vddi-supply = <&dp_ldo1>;
+		vddr-supply = <&dp_buck1>;
+		vci-supply = <&dp_ldo4>;
+                //pinctrl-names = "default";
+                //pinctrl-0 = <&ddi_rst>;
+
+                default-panel = "s6e3had_1080_2400_cmd";
+        };
+};
+
+&cpif_tpmon {
+		tpmon_cpu_cl1 {
+				extra_idx = <4>;
+		};
+};
+
+&devfreq_0 {
+	freq_info = <4207000 421000 421000 421000 4207000 1014000>;
+	boot_info = <40 4207000>;
+};
+
+&lealt_mon_cl0 {
+	cpulist = <&cpu0 &cpu1 &cpu2 &cpu3>;
+};
+
+&lealt_mon_cl1 {
+        cpulist = <&cpu4 &cpu5 &cpu6 &cpu7>;
+};
+
+&lealt_mon_cl2 {
+        cpulist = <&cpu8>;
+};
+
+&lealt_gov {
+	polling-cpus = CPU_CL0;
+};
+
+&tmuctrl_0 {
+	cpu_domain = CPU_CL2;
+};
+
+&tmuctrl_1 {
+        cpu_domain = CPU_CL1;
+};
+
+
+&{/mcinfo_common} {
+	hotplug_cpu_list = "4-8";
+};
+
+&sgpu {
+		freq_table = <450000 544000 648000 750000 864000 960000 1025000 1152000 1200000 1300000>;
+		min_freq = <450000>;
+		max_freq = <1300000>;
+		mif_min_lock = "421000 544000:1794000 648000:2093000 750000:2535000 864000:2730000 960000:3172000 1025000:3737000 1152000:4207000";
+		mif_cl_boost_min_lock = "421000 450000:1539000 648000:1794000 750000:2093000 864000:2535000 960000:2730000";
+		cl_boost_freq = <1300000>;
+};
+
+&npu {
+	samsung,npuinter-isr-cpu-affinity = "4-7";
+	samsung,npuproto-task-cpu-affinity = "4-7";
+};

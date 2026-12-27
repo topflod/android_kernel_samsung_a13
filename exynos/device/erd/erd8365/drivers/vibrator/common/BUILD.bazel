@@ -1,0 +1,21 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/vibrator/common",
+    name = "sec_vibrator_module",
+    config = "CONFIG_SEC_VIBRATOR",
+    srcs = [
+        "sec_vibrator.c",
+    ],
+    hdrs = [
+    ],
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+    ],
+    qcom_deps = [
+    ],
+    out = "sec_vibrator_module.ko",
+))
+
+exports_files(["Kconfig",])

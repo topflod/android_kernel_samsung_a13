@@ -1,0 +1,10 @@
+# S.LSI SQE test apps
+user=system seinfo=platform name=com.salab.act domain=vendor_sqe_app type=system_app_data_file
+user=system seinfo=platform name=com.samsung.slsi.sqe.ivt domain=vendor_sqe_app type=system_app_data_file
+user=system seinfo=platform name=com.slsi.sqe.mytoast domain=vendor_sqe_app type=system_app_data_file
+user=system seinfo=platform name=com.slsi.sqe.servicepack domain=vendor_sqe_app type=system_app_data_file
+user=system seinfo=platform name=com.slsi.qa.afterrunner domain=vendor_sqe_app type=system_app_data_file
+user=system seinfo=platform name=com.slsi.qa.afterburner domain=vendor_sqe_app type=system_app_data_file
+user=system seinfo=platform name=com.slsi.qa.afteruiauto domain=vendor_sqe_app type=system_app_data_file
+user=system seinfo=platform name=com.slsi.qa.afteroverlay domain=vendor_sqe_app type=system_app_data_file
+user=system seinfo=platform name=com.slsi.qa.aftersequencer domain=vendor_sqe_app type=system_app_data_file

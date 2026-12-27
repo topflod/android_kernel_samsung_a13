@@ -1,0 +1,91 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/battery/battery_auth/ds28e30",
+    name = "sec-auth-ds28e30",
+    config = "CONFIG_BATTERY_AUTH_DS28E30",
+
+    srcs = [
+        "sec_auth_ds28e30.c",
+		"bignum.c",
+		"deep_cover_coproc_SW.c",
+		"ds28e30.c",
+		"ecc_generate_key.c",
+		"ecdsa_generic_api.c",
+		"ecdsa_high.c",
+		"sha256_stone.c",
+		"ucl_rng.c",
+		"ucl_sha256.c",
+		"ucl_sys.c",
+    ],
+
+    hdrs = [
+        "sec_auth_ds28e30.h",
+		"1wire_protocol.h",
+		"bignum_ecdsa_generic_api.h",
+		"deep_cover_coproc.h",
+		"defs.h",
+		"ds28e30.h",
+		"ecc_generate_key.h",
+		"ecdsa_generic_api.h",
+		"keys.h",
+		"sec_auth_memory_map_ver_1.h",
+		"sha256.h",
+		"types.h",
+		"ucl_config.h",
+		"ucl_defs.h",
+		"ucl_hash.h",
+		"ucl_retdefs.h",
+		"ucl_rng.h",
+		"ucl_sha256.h",
+		"ucl_sys.h",
+		"ucl_types.h",
+		"ucl.h",
+    ],
+
+	conditional_srcs = {
+		"CONFIG_ARCH_EXYNOS":{
+		    True:[
+			     "1wire_protocol_exynos.c",
+			],
+		},
+		"CONFIG_ARCH_MEDIATEK":{
+		    True:[
+			     "1wire_protocol_mtk.c",
+			],
+		},
+		"CONFIG_BATTERY_AUTH_QCOM":{
+		    True:[
+			     "1wire_protocol_qcom.c",
+			],
+		},
+		"CONFIG_EXYNOS_PM_QOS":{
+		    True:[
+			     "sec_auth_qos_devfreq_setting.c",
+			],
+		},
+		"CONFIG_EXYNOS_PM_QOS_MODULE":{
+		   True:[
+		        "sec_auth_qos_devfreq_setting.c",
+			],
+		},
+	},
+
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        KERNEL_ROOT + "/drivers/battery/common:sec-battery",
+		KERNEL_ROOT + "/drivers/battery/battery_auth/sle956681:sec-auth-sle956681",
+		COMMON_ROOT + ":exynos_soc_ddk_header",
+		COMMON_ROOT + "/drivers/soc/samsung/exynos/pm_qos:exynos-pm-qos",
+    ],
+
+    qcom_deps = [
+        "drivers/battery/common/sec-battery",
+        "drivers/battery/battery_auth/sle956681/sec-auth-sle956681",
+    ],
+
+    out = "sec-auth-ds28e30.ko",
+))
+
+exports_files(["Kconfig",])

@@ -1,0 +1,564 @@
+/*
+ * SAMSUNG S5E8865 SoC CPU device tree source
+ *
+ * Copyright (c) 2025 Samsung Electronics Co., Ltd.
+ *             http://www.samsung.com
+ *
+ * SAMSUNG EXYNOS8865 PLUS SoC device nodes are listed in this file.
+ * EXYNOS based board files can include this file and provide
+ * values for board specfic bindings.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#define CPU_CL0     "0-3"
+#define CPU_CL1     "4-7"
+#define CPU_CL2     "8"
+#define CPU_ALL     "0-8"
+
+&{/ems} {
+	#define CPU_CL0         "0-3"
+	#define CPU_CL1         "4-7"
+	#define CPU_CL2         "8"
+	#define CPU_ALL         "0-8"
+};
+
+&{/power-data} {
+	#define CPUCL0_DMIPS_PER_MHZ 476
+	#define CPUCL1_DMIPS_PER_MHZ 912
+	#define CPUCL2_DMIPS_PER_MHZ 912
+
+	#define CPUCL0_DP_COEFF 145
+	#define CPUCL1_DP_COEFF 437
+	#define CPUCL2_DP_COEFF 510
+
+	cpu {
+		heyes-power-data {
+			cpus = CPU_CL0;
+		};
+		hunter-mid-power-data {
+			cpus = CPU_CL1;
+		};
+		hunter-big-power-data {
+			cpus = CPU_CL2;
+		};
+	};
+};
+
+&{/cpus/cpu-map} {
+	cluster0 {
+		core3 {
+			cpu = <&cpu3>;
+		};
+	};
+	cluster1 {
+		core0 {
+			cpu = <&cpu4>;
+		};
+		core1 {
+			cpu = <&cpu5>;
+		};
+		core2 {
+			cpu = <&cpu6>;
+		};
+		core3 {
+			cpu = <&cpu7>;
+		};
+	};
+	cluster2 {
+		core0 {
+			cpu = <&cpu8>;
+		};
+	};
+};
+
+&cpu3 {
+	device_type = "cpu";
+	compatible = "arm,heyes", "arm,armv9";
+	reg = <0x0 0x0300>;
+	capacity-dmips-mhz = <CPUCL0_DMIPS_PER_MHZ>;
+	dynamic-power-coefficient = <CPUCL0_DP_COEFF>;
+	enable-method = "psci";
+	power-domains = <&CPU_PD3>;
+	power-domain-names = "psci";
+	cpu-idle-states = <&HEYES_CPU_SLEEP>;
+};
+
+&cpu4 {
+	device_type = "cpu";
+	compatible = "arm,hunter", "arm,armv9";
+	reg = <0x0 0x0400>;
+	capacity-dmips-mhz = <CPUCL1_DMIPS_PER_MHZ>;
+	dynamic-power-coefficient = <CPUCL1_DP_COEFF>;
+	enable-method = "psci";
+	power-domains = <&CPU_PD4>;
+	power-domain-names = "psci";
+	cpu-idle-states = <&HUNTER_CPU_SLEEP>;
+};
+
+&cpu5 {
+	device_type = "cpu";
+	compatible = "arm,hunter", "arm,armv9";
+	reg = <0x0 0x0500>;
+	capacity-dmips-mhz = <CPUCL1_DMIPS_PER_MHZ>;
+	dynamic-power-coefficient = <CPUCL1_DP_COEFF>;
+	enable-method = "psci";
+	power-domains = <&CPU_PD5>;
+	power-domain-names = "psci";
+	cpu-idle-states = <&HUNTER_CPU_SLEEP>;
+};
+
+&cpu6 {
+	device_type = "cpu";
+	compatible = "arm,hunter", "arm,armv9";
+	reg = <0x0 0x0600>;
+	capacity-dmips-mhz = <CPUCL1_DMIPS_PER_MHZ>;
+	dynamic-power-coefficient = <CPUCL1_DP_COEFF>;
+	enable-method = "psci";
+	power-domains = <&CPU_PD6>;
+	power-domain-names = "psci";
+	cpu-idle-states = <&HUNTER_CPU_SLEEP>;
+};
+
+&cpu7 {
+	device_type = "cpu";
+	compatible = "arm,hunter", "arm,armv9";
+	reg = <0x0 0x0700>;
+	capacity-dmips-mhz = <CPUCL1_DMIPS_PER_MHZ>;
+	dynamic-power-coefficient = <CPUCL1_DP_COEFF>;
+	enable-method = "psci";
+	power-domains = <&CPU_PD7>;
+	power-domain-names = "psci";
+	cpu-idle-states = <&HUNTER_CPU_SLEEP>;
+};
+
+&{/cpus} {
+	cpu8: cpu@800 {
+		device_type = "cpu";
+		compatible = "arm,hunter", "arm,armv9";
+		reg = <0x0 0x0800>;
+		capacity-dmips-mhz = <CPUCL2_DMIPS_PER_MHZ>;
+		dynamic-power-coefficient = <CPUCL2_DP_COEFF>;
+		enable-method = "psci";
+		power-domains = <&CPU_PD8>;
+		power-domain-names = "psci";
+		cpu-idle-states = <&HUNTER_CPU_SLEEP>;
+	};
+};
+
+&{/psci} {
+	CPU_PD3: power-domain-cpu3 {
+	#power-domain-cells = <0>;
+	domain-idle-states = <&HEYES_CPU_SLEEP>;
+	};
+	CPU_PD4: power-domain-cpu4 {
+	#power-domain-cells = <0>;
+	domain-idle-states = <&HUNTER_CPU_SLEEP>;
+	};
+	CPU_PD5: power-domain-cpu5 {
+	#power-domain-cells = <0>;
+	domain-idle-states = <&HUNTER_CPU_SLEEP>;
+	};
+	CPU_PD6: power-domain-cpu6 {
+	#power-domain-cells = <0>;
+	domain-idle-states = <&HUNTER_CPU_SLEEP>;
+	};
+	CPU_PD7: power-domain-cpu7 {
+	#power-domain-cells = <0>;
+	domain-idle-states = <&HUNTER_CPU_SLEEP>;
+	};
+	CPU_PD8: power-domain-cpu8 {
+	#power-domain-cells = <0>;
+	domain-idle-states = <&HUNTER_CPU_SLEEP>;
+	};
+};
+
+&{/exynos-cpu-phyid} {
+	cpus-map = "0-3", "4-7", "8";
+	cpu-hole-phyid = <9>;
+};
+
+&{/exynos-cpupm} {
+	cpu-state {
+		cpu-offset = <0x4a4>, <0x4a8>, <0x4ac>, <0x4b0>, <0x4b4>,
+			<0x4b8>, <0x4bc>, <0x4c0>, <0x4c4>;
+		cpu-lsb = <0>, <0>, <0>, <0>, <0>,
+			<0>, <0>, <0>, <0>;
+	};
+
+	cpd_cl1 {
+		siblings = CPU_CL1;
+		entry-allowed = CPU_CL1;
+	};
+
+	cpd_cl2 {
+		siblings = CPU_CL2;
+		entry-allowed = CPU_CL2;
+	};
+
+	dsupd {
+		siblings = CPU_ALL;
+		entry-allowed = CPU_ALL;
+	};
+
+	sicd {
+		siblings = CPU_ALL;
+		entry-allowed = CPU_ALL;
+	};
+};
+
+&{/exynos-cpufreq} {
+	domain@0 {
+		sibling-cpus = CPU_CL0;
+	};
+
+	domain@1 {
+		sibling-cpus = CPU_CL1;
+                max-freq = <2696000>;
+                freq-table = <   533000
+                                 672000
+                                 768000
+                                 864000
+                                 960000
+                                1056000
+                                1152000
+                                1248000
+                                1344000
+                                1440000
+                                1536000
+                                1632000
+                                1728000
+                                1824000
+                                1920000
+                                2016000
+                                2112000
+                                2208000
+                                2304000
+                                2400000
+                                2496000
+                                2600000
+                                2696000 >;
+	};
+
+	domain@2 {
+		sibling-cpus = CPU_CL2;
+                max-freq = <3000000>;
+                freq-table = <   720000
+                                 768000
+                                 864000
+                                 960000
+                                1056000
+                                1152000
+                                1248000
+                                1344000
+                                1440000
+                                1536000
+                                1632000
+                                1728000
+                                1824000
+                                1920000
+                                2016000
+                                2112000
+                                2208000
+                                2304000
+                                2400000
+                                2496000
+                                2592000
+                                2688000
+                                2784000
+                                2880000
+                                2976000
+                                3000000 >;
+	};
+};
+
+&{/exynos-ufcc/ucc} {
+	ucc-config0 {
+		c2-allowed = "4-8";
+		cpd-allowed = "4-8";
+	};
+	ucc-config1 {
+		c2-allowed = "8";
+		cpd-allowed = "8";
+	};
+	ucc-config2 {
+		cpd-allowed = "8";
+	};
+};
+
+&{/exynos-ufcc/ufc/domains} {
+	domain@0 {
+		shared-cpus = CPU_CL0;
+	};
+	domain@1 {
+		shared-cpus = CPU_CL1;
+	};
+	domain@2 {
+		shared-cpus = CPU_CL2;
+	};
+};
+
+&{/ems/pe-list} {
+	list@0 {
+		cpus = CPU_CL0, CPU_CL1, CPU_CL2;
+	};
+	list@1 {
+		cpus = CPU_CL1, CPU_CL2, CPU_CL0;
+	};
+	list@2 {
+		cpus = CPU_CL2, CPU_CL1, CPU_CL0;
+	};
+};
+
+&{/ems/ego} {
+	thread-run-on = "0-3";
+	domain@0 {
+		cpus = CPU_CL0;
+	};
+	domain@1 {
+		cpus = CPU_CL1;
+	};
+	domain@2 {
+		cpus = CPU_CL2;
+	};
+};
+
+&{/ems/ecs_dynamic} {
+	domain0 {
+		cpus = CPU_CL0;
+	};
+	domain1 {
+		cpus = CPU_CL1;
+                nr-help = CPU_CL0;
+                misfit-help = CPU_CL0;
+	};
+	domain2 {
+		cpus = CPU_CL2;
+                nr-help = CPU_CL1;
+                misfit-help = CPU_CL1;
+	};
+};
+
+&{/ems/freq-variant} {
+	domain@0 {
+		cpus = CPU_CL0;
+	};
+	domain@1 {
+		cpus = CPU_CL1;
+	};
+	domain@2 {
+		cpus = CPU_CL2;
+	};
+};
+
+&{/ems/pago} {
+        thread-run-on = "0-3";
+        dsu {
+                domain@0 {
+                        cpus = CPU_CL0;
+                };
+                domain@1 {
+                        cpus = CPU_CL1;
+                        cpu-mem-table =
+                              < 533000  334000
+                                        672000  480000
+                                        768000  576000
+                                        960000  672000
+                                        1056000  768000
+                                        1248000  864000
+                                        1344000  960000
+                                        1536000 1056000
+                                        1632000 1152000
+                                        1824000 1248000
+                                        1920000 1344000
+                                        2112000 1440000
+                                        2208000 1536000
+                                        2400000 1632000
+                                        2496000 1728000
+                                        2600000 1800000
+                                        2696000 1800000 >;
+                };
+                domain@2 {
+                        cpus = CPU_CL2;
+                        cpu-mem-table =
+                                  < 576000  334000
+                                        672000  480000
+                                        768000  576000
+                                        960000  672000
+                                        1056000  768000
+                                        1248000  864000
+                                        1344000  960000
+                                        1536000 1056000
+                                        1632000 1152000
+                                        1824000 1248000
+                                        1920000 1344000
+                                        2112000 1440000
+                                        2208000 1536000
+                                        2400000 1632000
+                                        2496000 1728000
+                                        2688000 1800000 /* mapping dsu fmax from here for new cpufreq steps */
+                                        2784000 1800000
+                                        2880000 1800000
+                                        2976000 1800000
+                                        3000000 1800000 >;
+                };
+        };
+
+        mif {
+                mif-table = <  421000
+                        546000
+                        676000
+                        845000
+                        1014000
+                        1352000
+                        1539000
+                        1794000
+                        2093000
+                        2288000
+                        2535000
+                        2730000
+                        3172000
+                        3750000
+                        4207000 >;
+
+                domain@0 {
+                        cpus = CPU_CL0;
+                        cpu-mem-table =
+                                < 0 0 >;
+                };
+                domain@1 {
+                        cpus = CPU_CL1;
+                        cpu-mem-table =
+                                        < 1824000 2288000
+                                          2112000 2535000
+                                          2304000 3172000
+                                          2400000 3750000
+                                          2496000 4207000 >; /* mapping mif fmax for next cpufreq step */
+                };
+                domain@2 {
+                        cpus = CPU_CL2;
+                        cpu-mem-table =
+                                        < 1824000 2288000
+                                          2112000 2535000
+                                          2304000 3172000
+                                          2400000 3750000
+                                          2496000 4207000 >; /* mapping mif fmax for next cpufreq step */
+                };
+        };
+};
+
+&{/hts} {
+	status = "disabled";
+};
+
+&set0 {
+        ecs_dynamic {
+                min-cpus = "0-6";
+        };
+
+        cpufreq_gov {
+                step-latency-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+
+                step-margin-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+        };
+};
+
+&set0_1 {
+    ecs_dynamic {
+        min-cpus = "0-6";
+    };
+};
+
+&set1 {
+        ecs_dynamic {
+                min-cpus = "0-6";
+        };
+
+        cpufreq_gov {
+                step-latency-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+
+                step-margin-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+        };
+};
+
+&set1_1 {
+    ecs_dynamic {
+        min-cpus = "0-6";
+    };
+};
+
+&set2 {
+        ecs_dynamic {
+                min-cpus = "0-6";
+        };
+
+        cpufreq_gov {
+                step-latency-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+
+                step-margin-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+        };
+};
+
+&set3 {
+        ecs_dynamic {
+                min-cpus = "0-6";
+        };
+
+        cpufreq_gov {
+                step-latency-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+
+                step-margin-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+        };
+};
+
+&set4 {
+        ecs_dynamic {
+                min-cpus = "0-6";
+        };
+
+        cpufreq_gov {
+                step-latency-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+
+                step-margin-freq = < 533000 1152000 1440000 1728000
+                                        533000 1440000 1920000 2400000
+                                        720000 1344000 1728000 2400000 >;
+        };
+};
+
+&set4_1 {
+    ecs_dynamic {
+        min-cpus = "0-6";
+    };
+};
+
+&set5 {
+    ecs_dynamic {
+        min-cpus = "0-6";
+    };
+};
+
+&set5_1 {
+    ecs_dynamic {
+        min-cpus = "0-6";
+    };
+};

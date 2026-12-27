@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config LEDS_SM5714B
+        tristate "FLASH LED support for the SM5714B"
+        depends on (MFD_SM5714B) && I2C
+        help
+          If you say yes here you will get support for
+          the LEDS_SM5714B led chip.

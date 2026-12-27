@@ -1,0 +1,3 @@
+config SND_SOC_FS1816
+	tristate "FourSemi fs1816 i2c driver"
+	depends on I2C

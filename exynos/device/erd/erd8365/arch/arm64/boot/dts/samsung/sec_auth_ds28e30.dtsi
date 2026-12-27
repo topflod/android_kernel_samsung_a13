@@ -1,0 +1,54 @@
+&smd {
+	sec_auth_ds28e30: sec-auth-ds28e30 {
+			status = "okay";
+			compatible = "samsung,sec_auth_ds28e30";
+			/* read bit out low loop count , write bit out low loop count for main battery*/
+			ds28e30,rw_out_low_loop_cnt = <3 3>;
+			ds28e30,read_bit_vamm_cnt = <6>;
+			/* read bit out low loop count , write bit out low loop count for sub battery*/
+			ds28e30,rw_out_low_loop_cnt2 = <3 3>;
+			ds28e30,read_bit_vamm_cnt2 = <6>;
+#if 1
+			sec_auth_ds28e30,swi_gpio = <
+				SEC_GPIO_REF(AP,gpc16,gpc16,0) 0 /* SWI_GPIO */
+#if 0
+				SEC_GPIO_REF(${swi_gpio_2}) 0 /* SWI_GPIO_2 */
+#endif
+			>;
+#endif
+			};
+};
+
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/battery_auth/ds28e30/a18/sec_auth_ds28e30.dtsi */
+&s2mpu15_gpio {
+	sec_auth_gpio_pulldown: sec_auth_gpio_pulldown {
+		pins = "gpio_m0";
+		pmic-gpio,input-enable;
+		pmic-gpio,pull-down;
+	};
+};
+
+&smd {
+	sec_auth_ds28e30: sec-auth-ds28e30 {
+		status = "okay";
+		compatible = "samsung,sec_auth_ds28e30";
+#if 1
+		/* SWI_GPIO */
+		ds28e30,swi_gpio = <SEC_GPIO_REF(AP,gpc16,gpc16,0) 0 >;
+		/* s5e8365.dts (GPC16[0])--> Change according to AP and GPIO */
+		ds28e30,base_phys_addr = <0x11850000 0x1000>;
+		/* Control register, Data register --> Change according to AP and GPIO */
+		ds28e30,offset = <0x280 0x284>;
+		/* Control bit is 0th , Data bit is 0th --> Change according to AP and GPIO */
+		ds28e30,bit_pos = <0 0>;
+		/* Set CPU mask */
+		ds28e30,cpu_start = <4>;
+		ds28e30,cpu_end = <6>;
+#endif
+		/*EUR_DETECTION_NODE*/
+		ds28e30,eur_detection = <&s2mpu15_gpio 0 0>;
+		pinctrl-names = "pulldown";
+		pinctrl-0 = <&sec_auth_gpio_pulldown>;
+	};
+};

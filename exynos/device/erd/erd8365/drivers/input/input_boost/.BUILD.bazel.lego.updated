@@ -1,0 +1,85 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/input/input_boost",
+    name = "input_booster_lkm",
+    config = "CONFIG_SEC_INPUT_BOOSTER",
+    srcs = [
+        "evdev_booster.c",
+    ],
+
+    hdrs = [
+    ],
+
+    conditional_srcs = {
+        "CONFIG_SEC_INPUT_BOOSTER_MODE":{
+            True:[
+                "input_booster_mode.c",
+            ],
+            False:[
+                "input_booster.c",
+            ], 
+        },
+        "CONFIG_SEC_INPUT_BOOSTER_SLSI":{
+            True:[
+                "input_booster_lsi.c",
+            ],
+        },
+        "CONFIG_SEC_INPUT_BOOSTER_QC":{
+            True:[
+                "input_booster_qc.c",
+            ],
+        },
+#       "CONFIG_SEC_INPUT_BOOSTER_MTK":{
+#           True:[
+#               "sec_trusted_touch.c",
+#           ],
+#       },
+    },
+
+    slsi_deps = [
+        COMMON_ROOT + ":exynos_soc_ddk_header",
+        COMMON_ROOT + "/drivers/soc/samsung/ufcc:exynos-ufcc",
+        COMMON_ROOT + "/kernel/sched/ems:ems",
+        KERNEL_ROOT + ":device_ddk_headers",
+#        KERNEL_ROOT + ":device_ddk_headers",
+#        EXTERNAL_MODULE+"/bsp/class:sec_class",
+#        KERNEL_ROOT + "/drivers/usb/common/vbus_notifier:vbus_notifier_module",
+#        KERNEL_ROOT + "/drivers/usb/typec/manager:usb_typec_manager",
+#        KERNEL_ROOT + "/drivers/gpu/drm/samsung/panel:mcd-panel",
+    ],
+
+    qcom_deps = [
+        "kernel/sched/walt/sched-walt",
+#        "drivers/samsung/bsp/sec_class",
+#        "drivers/usb/common/vbus_notifier/vbus_notifier_module",
+#        "drivers/usb/typec/manager/usb_typec_manager",
+    ],
+    out = "input_booster_lkm.ko",
+))
+
+#cfg.append(lego_ddk_module(
+#    path = "drivers/input/sec_input",
+#    name = "sec_input_notifier",
+#    config = "CONFIG_INPUT_SEC_NOTIFIER",
+#    srcs = [
+#        "sec_input_notifier.c",
+#    ],
+#
+#    hdrs = [
+#    ],
+#
+#    conditional_srcs = {
+#    },
+#
+#    slsi_deps = [
+#    ],
+#
+#    qcom_deps = [
+#    ],
+#
+#    out = "sec_input_notifier.ko",
+#))
+
+exports_files(["Kconfig",])

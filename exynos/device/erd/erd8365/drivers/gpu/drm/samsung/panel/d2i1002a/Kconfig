@@ -1,0 +1,18 @@
+menuconfig USDM_PANEL_D2I1002A
+	tristate "D2I1002A DDI Panel Driver"
+	depends on USDM_PANEL
+	depends on USDM_PANEL_OLED_COMMON
+	default n
+	help
+		This enables D2I1002A DDI dependent panel drivers of
+		common panel driver. say Y, if you have a panel based on
+		the D2I1002A DDI.
+
+
+########## FOR KUNIT ##########
+
+config D2I1002A_TEST
+	bool "KUnit test for d2i1002a ddi driver"
+	depends on SEC_KUNIT
+	help
+	  TODO: Describe config fully.

@@ -1,0 +1,9 @@
+#
+# CAMERA PMIC
+#
+config REGULATOR_ET5917
+	tristate "ETEK ET5917 voltage regulator"
+	depends on I2C
+	help
+	  This driver supports a ETEK ET5917 voltage output regulator
+	  via I2C bus. ET5917 is comprised of various LDOs.

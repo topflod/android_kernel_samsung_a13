@@ -1,0 +1,243 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# exynos/external-modules/sgpu
+
+load("@kleaf//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
+    "ddk_module",
+    "kernel_module_group",
+)
+
+filegroup(
+    name = "sgpu.kconfig",
+    srcs = [
+        "Kconfig",
+        "sgpu/Kconfig",
+        "test/Kconfig",
+    ],
+    visibility = ["//exynos/device:__subpackages__"],
+)
+
+ddk_headers(
+    name = "sgpu.ddk_header",
+    hdrs =  glob([
+        "include/**",
+        "sgpu/*.h",
+        "pm/**/*.h",
+    ]),
+    includes = [
+        "include/asic_reg",
+        "include",
+        "sgpu",
+        "pm/inc",
+        "drivers/devfreq",
+    ],
+)
+
+filegroup(
+    name = "sgpu_src",
+    srcs = [
+        "sgpu/amdgpu_drv.c",
+        # add KMS driver
+        "sgpu/amdgpu_device.c",
+        "sgpu/amdgpu_kms.c",
+        "sgpu/amdgpu_fence.c",
+        "sgpu/amdgpu_ttm.c",
+        "sgpu/amdgpu_object.c",
+        "sgpu/amdgpu_gart.c",
+        "sgpu/sgpu_ttm_alloc.c",
+        "sgpu/amdgpu_gem.c",
+        "sgpu/amdgpu_ring.c",
+        "sgpu/amdgpu_cs.c",
+        "sgpu/amdgpu_afmt.c",
+        "sgpu/amdgpu_trace_points.c",
+        "sgpu/amdgpu_sa.c",
+        "sgpu/amdgpu_dma_buf.c",
+        "sgpu/amdgpu_vm.c",
+        "sgpu/amdgpu_ib.c",
+        "sgpu/amdgpu_ucode.c",
+        "sgpu/amdgpu_bo_list.c",
+        "sgpu/amdgpu_ctx.c",
+        "sgpu/amdgpu_sync.c",
+        "sgpu/amdgpu_gtt_mgr.c",
+        "sgpu/amdgpu_sched.c",
+        "sgpu/amdgpu_debugfs.c",
+        "sgpu/amdgpu_ids.c",
+        "sgpu/amdgpu_gmc.c",
+        "sgpu/amdgpu_csa.c",
+        "sgpu/amdgpu_vm_cpu.c",
+        "sgpu/amdgpu_discovery.c",
+        "sgpu/soc15.c",
+        "sgpu/emu_soc.c",
+        "sgpu/nbio_v2_3.c",
+        "sgpu/nv.c",
+        "sgpu/vangogh_lite_reg_init.c",
+        "sgpu/vangogh_lite_gc.c",
+        # add GMC block
+        "sgpu/mmhub_v2_0.c",
+        "sgpu/gmc_v10_0.c",
+        "sgpu/gfxhub_v2_1.c",
+        # add IH block
+        "sgpu/amdgpu_irq.c",
+        "sgpu/amdgpu_ih.c",
+        "sgpu/vangogh_lite_ih.c",
+        # add GFX block
+        "sgpu/amdgpu_gfx.c",
+        "sgpu/amdgpu_rlc.c",
+        "sgpu/gfx_v10_0.c",
+        "sgpu/amdgpu_cwsr.c",
+        "sgpu/amdgpu_tmz.c",
+        "sgpu/amdgpu_sws.c",
+        # add ATHUB block
+        "sgpu/athub_v2_0.c",
+        # GPU scheduler
+        "sgpu/amdgpu_job.c",
+        # add Vangogh lite hw counter
+        "sgpu/vangogh_lite_hw_counter.c",
+        # add SGPU Debug messages
+        "sgpu/sgpu_dmsg.c",
+        # add sgpu_power_tracepoint
+        "sgpu/sgpu_power_trace_points.c",
+        # add DGS function
+        "sgpu/sgpu_dgs.c",
+        # add hang detection function
+        "sgpu/sgpu_hang_detector.c",
+    ],
+)
+
+filegroup(
+    name = "test_src",
+    srcs = glob([
+        "test/*.c",
+        "test/*.h",
+    ]),
+)
+
+ddk_module(
+    name = "sgpu",
+    hdrs = [":sgpu.ddk_header"],
+    srcs = [":sgpu_src"],
+    conditional_srcs = {
+        "CONFIG_PERF_EVENTS":{
+            True:[
+                "sgpu/amdgpu_pmu.c",
+            ],
+        },
+        "CONFIG_DEBUG_FS":{
+            True:[
+                "sgpu/sgpu_debugfs.c",
+            ],
+        },
+        "CONFIG_COMPAT":{
+            True:[
+                "sgpu/amdgpu_ioc32.c",
+            ],
+        },
+        "CONFIG_DRM_SGPU_BPMD":{
+            True:[
+                "sgpu/sgpu_bpmd.c",
+                "sgpu/sgpu_bpmd_layout_common.c",
+                "sgpu/sgpu_bpmd_layout.c",
+            ],
+        },
+        "CONFIG_DRM_SGPU_BPMD_MEMLOGGER_TEXT":{
+            True:[
+                "sgpu/sgpu_bpmd_log.c",
+            ],
+        },
+        "CONFIG_DRM_SGPU_DVFS":{
+            True:[
+                "sgpu/sgpu_utilization.c",
+                "sgpu/sgpu_governor.c",
+                "sgpu/sgpu_user_interface.c",
+                "sgpu/sgpu_devfreq.c",
+                "sgpu/exynos_gpu_interface.c",
+            ],
+        },
+        "CONFIG_DRM_SGPU_EXYNOS":{
+            True:[
+                "sgpu/sgpu_debug.c",
+                "sgpu/sgpu_sysfs.c",
+                "sgpu/sgpu_ifpo.c",
+                "sgpu/sgpu_pm_monitor.c",
+            ],
+        },
+        "CONFIG_DRM_SGPU_AFM":{
+            True:[
+                "sgpu/sgpu_afm.c",
+            ],
+        },
+        "CONFIG_DRM_SGPU_GRAPHIC_MEMORY_RECLAIM":{
+            True:[
+                "sgpu/sgpu_swap.c",
+            ],
+        },
+        "CONFIG_DRM_SGPU_WORKTIME":{
+            True:[
+                "sgpu/sgpu_worktime.c",
+            ],
+        },
+        "CONFIG_DRM_SGPU_GVF":{
+            True:[
+                "sgpu/sgpu_gvf.c",
+                "sgpu/sgpu_gvf_governor.c",
+            ],
+        },
+        "CONFIG_EXYNOS_SCI":{
+            True:[
+                "sgpu/sgpu_llc.c",
+            ],
+        },
+    },
+    out = "sgpu.ko",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/chip-id:chipid.v2",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:dss",
+        "//exynos/soc-series/common/drivers/soc/samsung/sci:exynos-sci",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-el2:exynos-s2mpu",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/cal-if:cmupmucal",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/dm:exynos-esca-dm",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/pm_qos:exynos-pm-qos",
+        "//exynos/soc-series/common/drivers/bts:exynos-bts",
+        "//exynos/soc-series/common/drivers/cpufreq:freq-qos-tracer",
+        "//exynos/soc-series/common/drivers/cpufreq:exynos-dsufreq",
+        "//exynos/soc-series/common/drivers/thermal:exynos_thermal_v2",
+        "//exynos/soc-series/common/kernel/sched/ems:ems",
+        "//exynos/soc-series/common/drivers/soc/samsung/xperf:xperf",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/profiler:sgpu-profiler",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/profiler:sgpu-profiler-governor",
+        "//exynos/soc-series/common/drivers/regulator:main_pmic_regulator",
+        "//exynos/soc-series/common/drivers/regulator:sub_pmic_regulator",
+        "//exynos/soc-series/common/drivers/regulator:extra_pmic_regulator",
+        "//exynos/soc-series/common/drivers/mfd:s2p_mfd",
+    ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sgpu_exynos_test",
+    hdrs = [":sgpu.ddk_header"],
+    srcs = [":test_src"],
+    out = "sgpu_exynos_test.ko",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        ":sgpu",
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+    ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+kernel_module_group(
+    name = "sgpu_modules",
+    srcs = [ ":sgpu" ] + select({
+        "//exynos/soc-series/common:eng_build": [ ":sgpu_exynos_test" ],
+        "//exynos/soc-series/common:userdebug_build": [ ":sgpu_exynos_test" ],
+        "//conditions:default": [],
+    }),
+    visibility = ["//exynos/device:__subpackages__"],
+)

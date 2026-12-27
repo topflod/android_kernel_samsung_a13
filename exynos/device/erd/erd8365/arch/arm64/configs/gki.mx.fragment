@@ -1,0 +1,3 @@
+
+# Add configs above this line.
+# It will be applied to GKI build alongside gki_defconfig, and other fragments

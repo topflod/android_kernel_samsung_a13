@@ -1,0 +1,72 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/dpu/panel",
+    name = "mcd-panel-samsung-drv-mod",                     
+    srcs = [                               
+        "mcd-panel-samsung-drv.c",
+    ],
+    hdrs = [                               
+    	"panel-samsung-drv.h",
+        "mcd-panel-samsung-helper.h",
+        
+    ],
+    slsi_deps = [
+        COMMON_ROOT+":exynos_soc_ddk_header",
+        COMMON_ROOT+"/drivers/soc/samsung/exynos/debug:exynos-getcpustate",
+        COMMON_ROOT+"/drivers/soc/samsung/exynos/debug:memlogger",
+        COMMON_ROOT+"/drivers/dpu:dpu",
+        KERNEL_ROOT+"/drivers/gpu/drm/samsung/panel:mcd-panel",
+        KERNEL_ROOT+"/drivers/sti/abc:abc",
+        ":mcd-panel-samsung-helper-mod",
+    ],
+    out = "mcd-panel-samsung-drv-mod.ko",
+    config = "CONFIG_USDM_PANEL_ADAPTER_S5E8365",
+))
+
+cfg.append(lego_ddk_module(
+    path = "drivers/dpu/panel",
+    name = "mcd-panel-samsung-helper-mod",                     
+    srcs = [                               
+        "mcd-panel-samsung-helper.c",
+    ],
+    hdrs = [                               
+    	"panel-samsung-drv.h",
+        "mcd-panel-samsung-helper.h",
+    ],
+    slsi_deps = [
+        COMMON_ROOT+":exynos_soc_ddk_header",
+        COMMON_ROOT+"/drivers/soc/samsung/exynos/debug:exynos-getcpustate",
+        COMMON_ROOT+"/drivers/dpu:dpu",
+        KERNEL_ROOT+"/drivers/gpu/drm/samsung/panel:mcd-panel",
+    ],
+    out = "mcd-panel-samsung-helper-mod.ko",
+    config = "CONFIG_USDM_PANEL_ADAPTER_S5E8365",
+))
+
+cfg.append(lego_ddk_module(
+    path = "drivers/dpu/panel",
+    name = "usdm-panel-samsung-command-ctrl-mod",                     
+    srcs = [
+        "usdm-panel-samsung-command-ctrl.c"
+    ],
+    hdrs = [                               
+    	"panel-samsung-drv.h",
+        "mcd-panel-samsung-helper.h",
+    ],
+    slsi_deps = [
+        COMMON_ROOT+":exynos_soc_ddk_header",
+        COMMON_ROOT+"/drivers/soc/samsung/exynos/debug:exynos-getcpustate",
+        COMMON_ROOT+"/drivers/soc/samsung/exynos/debug:memlogger",
+        COMMON_ROOT+"/drivers/dpu:dpu",
+        KERNEL_ROOT+"/drivers/gpu/drm/samsung/panel:mcd-panel",
+        KERNEL_ROOT+"/drivers/sec_panel_notifier_v2:sec-panel-notifier-v2",
+        ":mcd-panel-samsung-drv-mod",
+        ":mcd-panel-samsung-helper-mod",
+    ],
+    out = "usdm-panel-samsung-command-ctrl-mod.ko",
+    config = "CONFIG_USDM_PANEL_ADAPTER_S5E8365",
+))
+
+exports_files(["Kconfig",])

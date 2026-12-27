@@ -1,0 +1,101 @@
+/*
+ * SAMSUNG S5E9965 board device tree source
+ *
+ * Copyright (c) 2023 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+#include "s5e9965-erd9965_common.dtsi"
+#include "panel/samsung-emulation-video-panel.dtsi"
+#include "panel/samsung-s6e3haf-1440-3120-vhm-mrr-panel.dtsi"
+#include "panel/samsung-s6e3haf-1440-3120-cmd-panel.dtsi"
+
+#define BOARD_ID	0x0
+#define BOARD_REV	0x0
+
+/ {
+	compatible = "samsung,s5e9965", "samsung,ERD9965";
+	board_id = <BOARD_ID>;
+	board_rev = <BOARD_REV>;
+
+	fragment@erd9965_16k_rev00 {
+		target-path = "/";
+		__overlay__ {
+			#address-cells = <2>;
+			#size-cells = <1>;
+
+			model = "Samsung ERD9965 board based on S5E9965";
+		}; /* end of __overlay__ */
+	}; /* end of fragment */
+}; /* end of root */
+
+&serial_0 {
+	status = "okay";
+};
+
+&drmdsim_0 {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        drmpanel {
+                compatible = "samsung,command-ctrl";
+                /* reset, power */
+                reset-gpios = <&gpc0 0 GPIO_ACTIVE_HIGH>;
+                reg = <0>;
+                pinctrl-names = "default";
+                pinctrl-0 = <&ddi_rst>;
+		vddi-supply = <&m_ldo17>;
+		vddr-supply = <&dp_buck1>;
+		vci-supply = <&m_ldo23>;
+                default-panel = "s6e3haf_1440_3120_vhm_mrr";
+        };
+};
+
+&drmdsim_1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	drmpanel {
+		compatible = "samsung,command-ctrl";
+		/* reset, power */
+		reset-gpios = <&gpp11 0 GPIO_ACTIVE_HIGH>;
+		reg = <1>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ddi_rst_sec>;
+
+		default-panel = "samsung_emulation_video_panel_sec";
+	};
+};
+
+&mfc_fw_rmem {
+	size = <0x2000000>;
+};
+
+&crypto {
+	size = <0x2000000>;
+};
+
+&icpu_fw_rmem {
+	size = <0x2000000>;
+};
+
+&secure_camera {
+	reg = <0x0 0x96000000 0x02000000>;
+};
+
+&crypto {
+	size = <0x2000000>;
+};
+
+&vstream {
+	size = <0x8000000>;
+};
+
+&tui {
+	size = <0x6000000>;
+};

@@ -1,0 +1,95 @@
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+&pinctrl_3 {
+	snvm_spi_bus_suspend: snvm_spi_bus_suspend {
+		samsung,pins = SEC_GPIO(AP,gpp3,gpp3,0), SEC_GPIO(AP,gpp3,gpp3,1), SEC_GPIO(AP,gpp3,gpp3,2),
+																			SEC_GPIO(AP,gpp3,gpp3,3);
+		samsung,pin-function = <0>; /* INPUT */
+		samsung,pin-pud = <PIN_PULL_DOWN>; /* DOWN */
+		samsung,pin-con-pdn = <2>; /* PIN_PDN_INPUT */
+		samsung,pin-pud-pdn = <PIN_PULL_DOWN>;
+	};
+
+	snvm_spi_bus: snvm_spi_bus {
+		samsung,pins = SEC_GPIO(AP,gpp3,gpp3,0), SEC_GPIO(AP,gpp3,gpp3,1), SEC_GPIO(AP,gpp3,gpp3,2);
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <PIN_PULL_NONE>;
+	};
+
+	snvm_spi_csgpio: snvm_spi_csgpio {
+		samsung,pins = SEC_GPIO(AP,gpp3,gpp3,3);
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <PIN_PULL_NONE>;
+		samsung,pin-val = <1>;
+	};
+};
+
+#if 1
+/ {
+	fragment@k250a_platform {
+		target-path = "/";
+		__overlay__ {
+			snvm_platform: snvm_platform {
+				status = "ok";
+				compatible = "snvm_platform";
+#if 1
+        		snvm-pvdd-supply = <&fixed_regulator4>;
+#elif 1
+        		snvm-pvdd-supply = <&snvm_pvdd_ldo>;
+#endif
+#if 0
+				snvm-disable-delay;
+#endif
+				pinctrl-names = "snvm_active", "snvm_suspend";
+				pinctrl-0 = <&snvm_spi_bus &snvm_spi_csgpio>;
+				pinctrl-1 = <&snvm_spi_bus_suspend>;
+#if 0
+				snvm-extra-pvdd-supply = <&${snvm_extra_ldo}>;
+#elif 0
+				snvm-extra-pvdd-supply = <&>;
+#endif
+			};
+		};
+	};
+};
+#else
+&spi_6 {
+	status = "ok";
+	pinctrl-names = "snvm_active", "snvm_suspend";
+	pinctrl-0 = <&snvm_spi_bus &snvm_spi_csgpio>;
+	pinctrl-1 = <&snvm_spi_bus_suspend>;
+	snvm_spi: snvm_spi@0 {
+		compatible = "snvm";
+		reg = <0>;
+		spi-max-frequency = <12000000>; /* This setting will be reset at the driver. */
+
+#if 1
+        snvm-pvdd-supply = <&fixed_regulator4>;
+#elif 1
+        snvm-pvdd-supply = <&snvm_pvdd_ldo>;
+#endif
+#if 0
+		snvm-extra-pvdd-supply = <&${snvm_extra_ldo}>;
+#elif 0
+		snvm-extra-pvdd-supply = <&>;
+#endif
+#if 0
+		snvm-disable-delay;
+#endif
+		snvm_p3,cs-gpio = <SEC_GPIO_REF(AP,gpp3,gpp3,3) 0>;
+		controller-data {
+			samsung,spi-feedback-delay = <0>;
+			samsung,spi-chip-select-mode = <0>;
+		};
+	};
+};
+#endif

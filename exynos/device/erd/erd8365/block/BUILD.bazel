@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+load("//build/kernel/kleaf:kernel.bzl",
+	"ddk_headers",
+	"ddk_module",
+)
+
+filegroup(
+    name = "blk-sec.kconfig",
+    srcs = [
+                "Kconfig",
+                "Kconfig.iosched",
+        ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "blk-sec-common",
+    out = "blk-sec-common.ko",
+    srcs = [
+                "blk-sec-common.c",
+                "blk-sec.h",
+	],
+	hdrs = glob([
+		"*.h",
+	],),
+    includes = ["."],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/device/erd/erd8365/drivers/ufs/host:ufs_sec",
+        "//exynos/external-modules/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "blk-sec-stats",
+    out = "blk-sec-stats.ko",
+    srcs = [
+                "blk-sec-stat.c",
+                "blk-sec-stat-pio.c",
+                "blk-sec-stat-traffic.c",
+                "blk-sec.h",
+	],
+	hdrs = glob([
+                "*.h",
+        ],),
+    includes = ["."],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/device/erd/erd8365/block:blk-sec-common",
+        "//exynos/device/erd/erd8365/drivers/ufs/host:ufs_sec",
+        "//exynos/external-modules/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "blk-sec-wb",
+    out = "blk-sec-wb.ko",
+    srcs = [
+                "blk-sec-wb.c",
+                "blk-sec.h",
+        ],
+	hdrs = glob([
+                "*.h",
+        ],),
+    includes = ["."],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/device/erd/erd8365/block:blk-sec-common",
+        "//exynos/device/erd/erd8365/drivers/ufs/host:ufs_sec",
+        "//exynos/external-modules/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "ssg",
+    out = "ssg.ko",
+    srcs = [
+                "ssg-cgroup.c",
+                "ssg-iosched.c",
+                "ssg-stat.c",
+                "ssg-wb.c",
+                "ssg.h",
+                "blk-sec.h",
+        ],
+	hdrs = glob([
+                "*.h",
+        ],),
+    includes = ["."],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/device/erd/erd8365/block:blk-sec-common",
+        "//exynos/device/erd/erd8365/block:blk-sec-stats",
+        "//exynos/device/erd/erd8365/block:blk-sec-wb",
+        "//exynos/device/erd/erd8365/drivers/ufs/host:ufs_sec",
+        "//exynos/external-modules/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)

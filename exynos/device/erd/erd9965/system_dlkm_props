@@ -1,0 +1,4 @@
+fs_type=erofs
+use_dynamic_partition_size=true
+mount_point=system_dlkm
+selinux_fc=exynos/soc-series/common/build/file_contexts

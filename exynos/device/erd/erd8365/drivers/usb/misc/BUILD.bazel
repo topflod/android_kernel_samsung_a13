@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+
+KERNEL_ROOT = "//exynos/device/erd/erd8365"
+
+load("//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
+    "ddk_module",
+)
+
+filegroup(
+    name = "sec_usb_misc.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_lvstest",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    srcs = [
+        "sec_lvstest.c",
+    ],
+    deps = [
+		KERNEL_ROOT + ":device_ddk_headers",
+		"//exynos/soc-series/common:exynos_soc_ddk_header",
+		KERNEL_ROOT + "/drivers/usb/typec/manager:if_cb_manager",
+    ],
+    out = "sec_lvstest.ko",
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+

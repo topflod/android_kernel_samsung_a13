@@ -1,0 +1,5 @@
+config NET_QRET
+    tristate "TCP Quick Retransmission Module"
+    default n
+    help
+      Enables TCP Quick Retransmission trigger for stalled sockets.

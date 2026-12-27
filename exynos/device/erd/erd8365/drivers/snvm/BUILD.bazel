@@ -1,0 +1,28 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/snvm",
+    name = "snvm_spi",
+    config = "CONFIG_SNVM_SPI",
+    srcs = [
+        "snvm_spi_core.c",
+        "snvm_spi_core.h", "snvm_wakelock.h",
+    ],
+
+    hdrs = [
+    ],
+
+    conditional_srcs = {
+    },
+
+    slsi_deps = [
+    ],
+
+    qcom_deps = [
+    ],
+
+    out = "snvm_spi.ko",
+))
+
+exports_files(["Kconfig",])

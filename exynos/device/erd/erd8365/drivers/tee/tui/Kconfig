@@ -1,0 +1,20 @@
+config SAMSUNG_TUI
+	tristate "Samsung Trustzone Teegris UI"
+	default n
+	help
+		Provide methods for TUI such as acquisition of buffer
+		to be used as secure frame buffer in Secure World and
+		synchronization of display and touch device between
+		Normal World and Secure World.
+
+config SAMSUNG_TUI_LOWLEVEL
+	bool "TUI HW Low Level mode"
+	default n
+	depends on SAMSUNG_TUI
+	help
+		TUI API provides only a limited number of screen types
+		to display, which is a high-level API. However, it is
+		difficult to define all possible user interactions using
+		only high-level API. This option supports for low-level APIs
+		in order to overcome these constraints and provide fine control.
+

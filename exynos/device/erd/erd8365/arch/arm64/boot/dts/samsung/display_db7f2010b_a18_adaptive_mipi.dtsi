@@ -1,0 +1,100 @@
+/*
+ * SAMSUNG Panel Device Tree Source
+ *
+ * Copyright (c) Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#include <dt-bindings/display/rf-band-id.h>
+
+/ {
+	fragment@freq_hop {
+		target-path = "/";
+		__overlay__ {
+			db7f2010b_a18_dsim_hs_pll_timing: db7f2010b-a18-dsim-hs-pll-timing {
+				hs_clk_898000 {
+					pmsk = <
+						0x04 0x8A 0x02 0x2762
+						0x00 0x00 0x0 0x0
+						0x0 0x0 0x0 0x0
+						0x0 0x0
+						>;
+					hs_clk = <898000>;
+				};
+			}; 
+
+			db7f2010b_a18_sdp_adaptive_mipi_info:
+			db7f2010b_a18_sdp_adaptive_mipi_info {
+				/* TABLE: ADAPTIVE MIPI V2: MIPI CLOCKS [kbps] */
+				ADAPTIVE_MIPI_CLOCKS = <
+					  898000
+				>;
+
+				/* TABLE: ADAPTIVE MIPI V2: OSC CLOCKS [khz] */
+				ADAPTIVE_OSC_CLOCKS = <
+					  96500
+					  94500
+				>;
+
+				/* TABLE: ADAPTIVE MIPI V2: TABLE_10M */
+				/* RAT BAND FROM END RATING_A RATING_B RATING_C */
+				ADAPTIVE_MIPI_V2_CLK_SEL_TABLE_10M = <
+				>;
+
+				/* TABLE: ADAPTIVE MIPI V2: TABLE_20M */
+				/* RAT BAND FROM END RATING_A RATING_B RATING_C */
+				ADAPTIVE_MIPI_V2_CLK_SEL_TABLE_20M = <
+				>;
+
+				/* TABLE: ADAPTIVE MIPI V2: TABLE_OSC */
+				/* RAT BAND FROM END OSC_IDX */
+				ADAPTIVE_MIPI_V2_CLK_SEL_TABLE_OSC = <
+					1	1	0	0	1
+					3	15	4357	4411	1
+					3	92	600	739	1
+					3	93	1345	1624	1
+					3	94	1950	2219	1
+					3	95	2400	2534	1
+					3	98	3710	3799	1
+					3	104	5280	5379	1
+					3	108	5850	5999	1
+					3	109	6000	6074	1
+					3	110	6150	6449	1
+					3	115	8040	8179	1
+					3	116	8690	8924	1
+					3	118	9210	9489	1
+					3	122	9920	10014	1
+					3	124	36226	36349	1
+					3	128	37965	38049	1
+					3	129	38610	38649	1
+					3	130	38670	38949	1
+					3	130	39635	39649	1
+					3	131	39650	39919	1
+					3	131	40605	40689	1
+					3	156	66436	66705	1
+					7	256	422000	427380	1
+					7	257	386000	388780	1
+					7	258	363881	367400	1
+					7	260	175220	176480	1
+					7	263	190181	191980	1
+					7	269	151600	153580	1
+					7	273	172000	175000	1
+					7	280	386000	388780	1
+					7	281	171800	176480	1
+					7	283	151600	157180	1
+					7	293	518281	519980	1
+					7	294	383181	384000	1
+					7	295	460381	465980	1
+					7	295	479681	480000	1
+					7	296	499200	504580	1
+					7	296	518281	519980	1
+					7	321	422000	427380	1
+				>;
+			};
+		};
+	};
+};

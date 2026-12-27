@@ -1,0 +1,30 @@
+#if 1
+&pinctrl_3 {
+	vib_en_gpio: vib_en_gpio {
+		samsung,pins = SEC_GPIO(AP,gpb0,gpb0,1);
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <0>;
+		samsung,pin-pud-pdn = <1>;
+	};
+};
+#endif
+
+&smd {
+	dc_vibrator {
+		compatible = "samsung,dc_vibrator";
+		status = "okay";
+#if 1
+		pinctrl-names = "default";
+		pinctrl-0 = <&vib_en_gpio>;
+		dc_vib,gpio_en = <SEC_GPIO_REF(AP,gpb0,gpb0,1) 0>;
+#endif
+		dc_vib,motor_type = "COINDC";
+#if 0
+		dc_vib,regulator_name = "dc_vib";
+		dc_vib-supply = <&${motor_regul_vdd_3p3}>;
+#endif
+	};
+};
+

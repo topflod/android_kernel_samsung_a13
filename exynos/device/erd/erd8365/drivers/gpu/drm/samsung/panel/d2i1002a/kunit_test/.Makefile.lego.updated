@@ -1,0 +1,1 @@
+obj-$(CONFIG_D2I1002A_TEST)		+= d2i1002a_test.o

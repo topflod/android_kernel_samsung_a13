@@ -1,0 +1,78 @@
+/*
+ * SAMSUNG S5E8365 board device tree source
+ *
+ * Copyright (c) 2025 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#include "s5e8365.a18_common.dtsi"
+#include "s5e8365.a18.pm.00.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include "camera/s5e8365-a18x-camera_00.dtsi"
+
+#define BOARD_ID	0x0
+#define BOARD_REV	0x0
+
+/ {
+	compatible = "samsung,s5e8365", "samsung,ERD8365";
+	board_id = <BOARD_ID>;
+	board_rev = <BOARD_REV>;
+
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			#address-cells = <2>;
+			#size-cells = <1>;
+
+			model = "Samsung ERD8365 board based on S5E8365";
+		}; /* end of __overlay__ */
+	}; /* end of fragment */
+}; /* end of root */
+
+&serial_0 {
+	status = "okay";
+};
+
+&pinctrl_3 {
+	dmic_en: dmic-en {
+		samsung,pins = "gpg1-2";
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <0>;
+		samsung,pin-val = <1>;
+	};
+
+	dmic_en_idle: dmic-en-idle {
+		samsung,pins = "gpg1-2";
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <0>;
+		samsung,pin-val = <0>;
+	};
+};
+
+&sound {
+	MICBIAS1-supply;
+	MICBIAS2-supply;
+
+	samsung,routing =
+		"BLUETOOTH SPK", "ABOX UAIF3 Playback",
+		"ABOX UAIF3 Capture", "BLUETOOTH MIC",
+		"USB SPK", "ABOX USB Playback",
+		"ABOX USB Capture", "USB MIC",
+		"FWD SPK", "ABOX FWD Playback",
+		"ABOX FWD Capture", "FWD MIC",
+		"VTS Virtual Output", "VTS Virtual Output Mux",
+		"PAD DPDM", "DMIC1",
+		"PAD DPDM", "DMIC2";
+};
+
+&s_lif {
+	pinctrl-names = "dmic0_default","dmic0_idle","dmic1_default","dmic1_idle";
+	pinctrl-0 = <&dmic_bus_clk0 &dmic_pdm0 &dmic_en>;
+	pinctrl-1 = <&dmic_bus_clk0_idle &dmic_pdm0_idle &dmic_en_idle>;
+	pinctrl-2 = <&dmic_bus_clk1 &dmic_pdm1 &dmic_en>;
+	pinctrl-3 = <&dmic_bus_clk1_idle &dmic_pdm1_idle &dmic_en_idle>;
+};

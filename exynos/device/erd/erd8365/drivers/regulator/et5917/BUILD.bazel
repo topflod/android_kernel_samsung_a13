@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+load("//build/kernel/kleaf:kernel.bzl", "ddk_module",)
+
+filegroup(
+    name = "et5917_regulator.kconfig",
+    srcs =  ["Kconfig"],
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "et5917_regulator",
+    out = "et5917_regulator.ko",
+    srcs = ["et5917.c", "et5917.h",],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/external-modules/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)

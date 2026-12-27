@@ -1,0 +1,30 @@
+#if 0
+&${pogo_int_gpio_parent} {
+	pogo_int_default: pogo_int_default {
+		GPIO_CONFIG_PUD(${pogo_int_gpio}, FUNC_INPUT_WAKEUP, PULL_NONE);
+	};
+};
+#endif
+
+&smd {
+    sm5714b_charger: sm5714b-charger {
+		status = "disable";
+		compatible = "samsung,sm5714b-charger";
+
+#if 0
+		pinctrl-names = "default";
+		pinctrl-0 = <&pogo_int_default>;
+		charger,pogo_int = <SEC_GPIO_REF(${pogo_int_gpio}) 0>; /* POGO_INT */
+#endif
+	};
+
+	battery {
+		battery,otg_name = "sm5714b-otg";
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/charger/sm5714b/dts/a18/sm5714b_charger.dtsi */
+&sm5714b_charger {
+	sm5714b,chg_float_voltage_down_en = <1>;
+	sm5714b,chg_float_voltage_down_offset_mv = <20>;
+};

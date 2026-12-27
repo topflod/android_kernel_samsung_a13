@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+build --flag_alias=factory=//exynos/external-modules/bsp/factory/src:factory
+
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:enable_memlogger
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:enable_dss
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:enable_exynos_itmon
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:enable_exynos_coresight
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:enable_ssld
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:enable_exynos_adv_tracer
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:enable_ehld
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:enable_exynos_getcpustate
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:exynos-adv-tracer-s2d_src
+
+#CPU START
+common --no//exynos/soc-series/common/kernel/sched:enable_exynos_mpam_policy
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/hts:enable_hts
+common --no//exynos/soc-series/common/drivers/soc/samsung/idlelat:enable_exynos-idle-lat
+#common --no//exynos/soc-series/common/drivers/soc/samsung/cpu-phyid:enable_exynos-cpu-phyid
+common --no//exynos/soc-series/common/drivers/soc/samsung/mpam:enable_exynos-mpam
+# CPU END
+common --no//exynos/soc-series/common/drivers/iommu/samsung:enable_iommu_v9
+common --no//exynos/soc-series/common/drivers/iommu/samsung:enable_iommu_groupv9
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-hdcp:enable_hdcp2
+common --no//exynos/soc-series/common/drivers/tsmux:enable_tsmux
+common --no//exynos/soc-series/common/drivers/repeater:enable_repeater
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/profiler:enable_emp
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/profiler:enable_sp
+#USB
+common --no//exynos/soc-series/common/drivers/phy/samsung/usb:enable_eusb_repeater
+#common --no//exynos/soc-series/common/sound/soc/samsung/exynos/abox:enable_abox
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/cpif:enable_cpif_dinet
+#VTS
+common --no//exynos/soc-series/common/sound/soc/samsung/exynos/vts:enable_vts
+common --no//exynos/soc-series/common/sound/soc/samsung/exynos/vts:enable_vts_mailbox
+
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-hdcp:enable_hdcp2
+#common --no//exynos/soc-series/common/drivers/misc/samsung/ifconn:enable_ifconn
+#common --no//exynos/soc-series/common/drivers/usb/typec/samsung:enable_usbpd
+
+# POWER START
+#common --no//exynos/soc-series/common/drivers/bts:enable_exynos-bts
+#common --no//exynos/soc-series/common/drivers/clk/samsung:enable_clk_exynos
+common --no//exynos/soc-series/common/drivers/devfreq:enable_exynos-devfreq
+common --//exynos/soc-series/common/drivers/devfreq:enable_exynos-acpm-devfreq=true
+#common --no//exynos/soc-series/common/drivers/dma/samsung:enable_samsung-pdma
+common --no//exynos/soc-series/common/drivers/i2c/busses:enable_esca_mfd_bus
+#common --no//exynos/soc-series/common/drivers/soc/samsung/bcmdbg:enable_exynos-bcm
+common --no//exynos/soc-series/common/drivers/soc/samsung/bdu:enable_exynos-bdu
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/cal-if:enable_cmupmucal
+common --//exynos/soc-series/common/drivers/soc/samsung/exynos/acpm:enable_exynos-acpm=true
+common --//exynos/soc-series/common/drivers/soc/samsung/exynos/acpm:enable_exynos-flexpmu-dbg=true
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/dm:enable_exynos-esca-dm
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/ect_parser:enable_ect_parser
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/ecu:enable_exynos-ecu
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/esca:enable_exynos-esca
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/esca/plugins:enable_exynos-flexpmu-dbg
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-pd:enable_exynos-pd
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-pd:enable_exynos-pd-dbg
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-pm:enable_exynos-pm
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-pm:enable_exynos-s2i
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-wow:enable_exynos-wow
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/pm_qos:enable_exynos-pm-qos
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/pmu-if:enable_exynos-pmu-if
+common --no//exynos/soc-series/common/drivers/soc/samsung/mifgov:enable_exynos-mifgov
+common --no//exynos/soc-series/common/drivers/thermal:enable_exynos_thermal_v2
+common --//exynos/soc-series/common/drivers/thermal:enable_exynos_thermal_v2_acpm=true
+common --no//exynos/soc-series/common/drivers/soc/samsung/sci:enable_exynos-sci
+common --no//exynos/soc-series/common/drivers/soc/samsung/scidbg:enable_exynos-sci_dbg
+#common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/cal-if:power_exynos.test
+#POWER END
+
+#CPIF START
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/cpif:enable_cpif_page
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/cpif:enable_cpif_cma_mem
+common --no//exynos/soc-series/common/drivers/soc/samsung/exynos/cpif:enable_direct_dm
+common --no//exynos/soc-series/common/drivers/iommu/samsung:enable_iommu_hsi
+common --no//exynos/soc-series/common/drivers/pci/controller/dwc:enable_pcie_rc
+common --no//exynos/soc-series/common/drivers/regulator:enable_extra_pmic_regulator
+common --no//exynos/soc-series/common/drivers/regulator:enable_rf_pmic_regulator
+common --no//exynos/soc-series/common/drivers/regulator:enable_sub_pmic_regulator
+#CPIF END
+
+common --no//exynos/external-modules/camera:depends_on_npu
+
+build:erd8365_eng --//exynos/soc-series/common:exynos_soc=s5e8365
+build:erd8365_eng --//exynos/soc-series/common:exynos_build_variant=eng
+build:erd8365_eng --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd8365:erd8365
+build:erd8365_eng --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e8365_soc_ddk_module.eng
+build:erd8365_eng --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd8365_eng --defconfig_fragment=//exynos/soc-series/t-android16:arch/arm64/configs/base_kernel_eng.fragment
+build:erd8365_eng --notrim
+build:erd8365_eng --allow_ddk_unsafe_headers
+build:erd8365_eng --nokmi_symbol_list_strict_mode
+
+build:erd8365_userdebug --//exynos/soc-series/common:exynos_soc=s5e8365
+build:erd8365_userdebug --//exynos/soc-series/common:exynos_build_variant=userdebug
+build:erd8365_userdebug --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd8365:erd8365
+build:erd8365_userdebug --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e8365_soc_ddk_module.userdebug
+build:erd8365_userdebug --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd8365_userdebug --defconfig_fragment=//exynos/soc-series/t-android16:arch/arm64/configs/base_kernel_userdebug.fragment
+build:erd8365_userdebug --notrim
+build:erd8365_userdebug --allow_ddk_unsafe_headers
+build:erd8365_userdebug --nokmi_symbol_list_strict_mode
+
+build:erd8365_user --//exynos/soc-series/common:exynos_soc=s5e8365
+build:erd8365_user --//exynos/soc-series/common:exynos_build_variant=user
+build:erd8365_user --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd8365:erd8365
+build:erd8365_user --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd8365_user --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e8365_soc_ddk_module.user
+build:erd8365_user --notrim
+build:erd8365_user --allow_ddk_unsafe_headers
+build:erd8365_user --nokmi_symbol_list_strict_mode
+
+build:erd8365_abi --//exynos/soc-series/common:exynos_soc=s5e8365
+build:erd8365_abi --//exynos/soc-series/common:exynos_build_variant=user
+build:erd8365_abi --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd8365:erd8365
+build:erd8365_abi --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd8365_abi --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e8365_soc_ddk_module.user
+build:erd8365_abi --//exynos/soc-series/common:exynos_abi_update=yes
+build:erd8365_abi --allow_ddk_unsafe_headers
+
+build:erd8365_16k_eng --//exynos/soc-series/common:exynos_soc=s5e8365
+build:erd8365_16k_eng --//exynos/soc-series/common:exynos_build_variant=eng
+build:erd8365_16k_eng --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd8365:erd8365_16k
+build:erd8365_16k_eng --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e8365_soc_ddk_module.eng
+build:erd8365_16k_eng --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd8365_16k_eng --defconfig_fragment=//exynos/soc-series/t-android16:arch/arm64/configs/base_kernel_eng.fragment
+build:erd8365_16k_eng --notrim
+build:erd8365_16k_eng --allow_ddk_unsafe_headers
+build:erd8365_16k_eng --nokmi_symbol_list_strict_mode
+
+build:erd8365_16k_userdebug --//exynos/soc-series/common:exynos_soc=s5e8365
+build:erd8365_16k_userdebug --//exynos/soc-series/common:exynos_build_variant=userdebug
+build:erd8365_16k_userdebug --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd8365:erd8365_16k
+build:erd8365_16k_userdebug --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e8365_soc_ddk_module.userdebug
+build:erd8365_16k_userdebug --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd8365_16k_userdebug --defconfig_fragment=//exynos/soc-series/t-android16:arch/arm64/configs/base_kernel_userdebug.fragment
+build:erd8365_16k_userdebug --notrim
+build:erd8365_16k_userdebug --allow_ddk_unsafe_headers
+build:erd8365_16k_userdebug --nokmi_symbol_list_strict_mode
+
+build:erd8365_16k_user --//exynos/soc-series/common:exynos_soc=s5e8365
+build:erd8365_16k_user --//exynos/soc-series/common:exynos_build_variant=user
+build:erd8365_16k_user --//exynos/soc-series/common:exynos_kernel_build=//exynos/device/erd/erd8365:erd8365_16k
+build:erd8365_16k_user --//exynos/soc-series/common:exynos_soc_ddk_header=//exynos/soc-series/common:exynos.soc_ddk_headers
+build:erd8365_16k_user --//exynos/soc-series/common:exynos_soc_ddk_module=//exynos/soc-series/t-android16:s5e8365_soc_ddk_module.user
+build:erd8365_16k_user --notrim
+build:erd8365_16k_user --allow_ddk_unsafe_headers
+build:erd8365_16k_user --nokmi_symbol_list_strict_mode

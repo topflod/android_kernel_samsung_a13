@@ -1,0 +1,6 @@
+subdir-ccflags-y += \
+		-I$(srctree)/$(src)/include \
+		-I$(srctree)/$(src)/include/uapi \
+
+obj-y += drivers/camera/
+obj-y += drivers/leds/

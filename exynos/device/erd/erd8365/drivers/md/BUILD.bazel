@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+load("//build/kernel/kleaf:kernel.bzl",
+	"ddk_headers",
+	"ddk_module",
+)
+
+filegroup(
+    name = "dm-verity-debug.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "dm-verity-debug",
+    out = "dm-verity-debug.ko",
+    srcs = [
+		"dm-verity-debug.c",
+		"dm-verity-debug.h",
+	],
+	hdrs = glob([
+		"*.h",
+	],),
+    includes = ["."],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "alta_bigdata",
+    out = "alta_bigdata.ko",
+    srcs = [
+		"alta_bigdata.c",
+		"dm-verity-debug.h",
+	],
+	hdrs = glob([
+		"*.h",
+	],),
+    includes = ["."],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+	deps = [
+        "//exynos/device/erd/erd8365/drivers/md:dm-verity-debug",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)

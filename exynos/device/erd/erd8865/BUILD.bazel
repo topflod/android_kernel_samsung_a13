@@ -1,0 +1,530 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@bazel_skylib//lib:selects.bzl", "selects")
+load("@rules_pkg//pkg:install.bzl", "pkg_install")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
+load("//common:modules.bzl", "get_gki_modules_list")
+load(
+    "//build/kernel/kleaf:kernel.bzl",
+    "kernel_abi",
+    "kernel_build",
+    "kernel_module",
+    "kernel_module_group",
+    "kernel_modules_install",
+    "vendor_boot_image",
+    "dtbo",
+    "initramfs",
+    "system_dlkm_image",
+    "vendor_dlkm_image",
+    "kernel_unstripped_modules_archive",
+    "merged_kernel_uapi_headers",
+    "kernel_compile_commands",
+)
+load("//build/kernel/kleaf:hermetic_tools.bzl", "hermetic_genrule")
+load("//exynos/soc-series/common/build:vendor_ramdisk.bzl", "create_vendor_ramdisk")
+load(":modules.bzl",
+    "get_common_kernel_modules_list",
+    "get_all_vendor_boot_modules_list",
+    "get_all_system_dlkm_blocklist",
+    "get_all_vendor_dlkm_blocklist",
+    "register_erd8865_module",
+    "get_all_vendor_dlkm_modules_list",
+    "get_all_kunit_test_list",
+)
+load("//exynos/soc-series/common/build:create_blocklist.bzl", "create_blocklist")
+
+package(
+    default_visibility = [
+        "//exynos/soc-series:__subpackages__",
+    ],
+)
+
+__soc_common_dtb = [
+    "//exynos/device/erd/erd8865:erd8865/exynos-base-dts/s5e8865.dtb"
+]
+
+__soc_dtbs = [
+    "//exynos/device/erd/erd8865:erd8865/s5e8865-erd8865.dtbo",
+    "//exynos/device/erd/erd8865:erd8865/s5e8865-erd8865_plus.dtbo",
+]
+
+__soc_16k_dtbs = [
+    "//exynos/device/erd/erd8865:erd8865/s5e8865-erd8865_16k.dtbo",
+    "//exynos/device/erd/erd8865:erd8865/s5e8865-erd8865_plus_16k.dtbo"
+]
+
+__make_goals = [
+    "modules",
+    "dtbs",
+]
+
+write_file(
+    name = "vendor_kunit_modules_list",
+    out = "vendor_kunit_modules.erd8865",
+    content = select({
+        "//exynos/soc-series/common:eng_build": get_all_kunit_test_list("eng"),
+        "//exynos/soc-series/common:userdebug_build": get_all_kunit_test_list("userdebug"),
+        "//exynos/soc-series/common:user_build": get_all_kunit_test_list("user"),
+    })
+)
+
+write_file(
+    name = "vendor_dlkm_modules_list",
+    out = "vendor_dlkm_modules.erd8865",
+    content = select({
+        "//exynos/soc-series/common:eng_build": get_all_vendor_dlkm_modules_list("eng"),
+        "//exynos/soc-series/common:userdebug_build": get_all_vendor_dlkm_modules_list("userdebug"),
+        "//exynos/soc-series/common:user_build": get_all_vendor_dlkm_modules_list("user"),
+    })
+)
+
+write_file(
+    name = "erd8865_vendor_dlkm_blocklist",
+    out = "vendor_dlkm.modules.blocklist.erd8865",
+    content = get_all_vendor_dlkm_blocklist()
+)
+
+write_file(
+    name = "erd8865_system_dlkm_blocklist",
+    out = "system_dlkm.modules.blocklist.erd8865",
+    content = get_all_system_dlkm_blocklist()
+)
+
+create_blocklist(
+    name = "erd8865_vendor_dlkm_modules_blocklist",
+    modules_blocklist = ":erd8865_vendor_dlkm_blocklist"
+)
+
+create_blocklist(
+    name = "erd8865_system_dlkm_modules_blocklist",
+    modules_blocklist = ":erd8865_system_dlkm_blocklist"
+)
+
+kernel_build(
+    name = "erd8865",
+    makefile = "//common:Makefile",
+    base_kernel = "//common:kernel_aarch64",
+    srcs = glob([
+            "build.config.*",
+            "arch/arm64/boot/dts/**",
+            "arch/arm64/configs/**",
+            "Kconfig.ext",
+            "Kconfig.ext_modules",
+        ],
+        exclude =[
+            ".*",
+            ".*/**",
+            "BUILD.bazel",
+            "**/*.bzl",
+            "build.config.*",
+        ],
+    ) + [
+        # keep sorted
+        "//common:common_kernel_sources",
+        "//exynos/soc-series/common:exynos.soc_kconfig",
+        "//exynos/soc-series/t-android16:exynos.soc_fragment",
+        "//exynos/soc-series/t-android16:build.config.s5e8865_b",
+        "//exynos/soc-series/common:exynos.dt-bindings",
+        "//exynos/device/erd/erd8865:exynos.erd8865_kconfig",
+        "//exynos/external-modules/sgpu:sgpu.kconfig",
+        "//exynos/external-modules/camera:camera.kconfig",
+    ],
+    kmi_symbol_list = select({
+	"//exynos/soc-series/common:abi_update": "//common:gki/aarch64/symbols/exynos",
+        "//conditions:default": None,
+    }),
+    trim_nonlisted_kmi = False,
+    kmi_symbol_list_strict_mode = False,
+    outs = [
+        ".config",
+        "Module.symvers",
+        "modules.order",
+        "exynos-base-dts/s5e8865.dtb",
+        "s5e8865-erd8865.dtbo",
+        "s5e8865-erd8865_plus.dtbo",
+        "s5e8865-erd8865_16k.dtbo",
+        "s5e8865-erd8865_plus_16k.dtbo",
+    ],
+    kconfig_ext = ":Kconfig.ext",
+    build_config = ":build.config.erd8865_b",
+    dtstree = "//exynos/device/erd/erd8865/arch/arm64/boot/dts:erd8865_dt",
+    # in-tree kernel modules
+    module_outs = get_common_kernel_modules_list(),
+    collect_unstripped_modules = True,
+    strip_modules = True,
+    make_goals = __make_goals,
+    defconfig = "//common:arch/arm64/configs/gki_defconfig",
+    check_defconfig = "disabled",
+    post_defconfig_fragments = [
+        "//exynos/soc-series/t-android16:arch/arm64/configs/s5e8865_base.fragment",
+        "arch/arm64/configs/erd8865.fragment",
+    ] + select({
+        "//exynos/soc-series/common:eng_build": [ ":arch/arm64/configs/eng.fragment"],
+        "//exynos/soc-series/common:userdebug_build": [ ":arch/arm64/configs/userdebug.fragment"],
+        "//exynos/soc-series/common:user_build": [ ":arch/arm64/configs/user.fragment"],
+    }),
+    ddk_module_defconfig_fragments = [
+        "//exynos/external-modules/sec_ts:defconfig",
+    ],
+)
+
+kernel_abi(
+    name = "erd8865_abi",
+    kernel_build = ":erd8865",
+    kernel_modules = [
+        ":erd8865_ext_modules",
+    ],
+    kmi_enforced = True,
+    kmi_symbol_list_add_only = True,
+    module_grouping = True,
+)
+
+filegroup(
+    name = "exynos.erd8865_sources",
+    srcs = glob(
+        ["**"],
+        exclude = [
+            ".*",
+            ".*/**",
+            "BUILD.bazel",
+            "**/*.bzl",
+            "build.config.*",
+        ],
+    ),
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+filegroup(
+    name = "exynos.erd8865_kconfig",
+    srcs = glob([
+        "**/Kconfig",
+    ]) + [
+        "Kconfig.ext",
+        "Kconfig.ext_modules",
+    ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+kernel_module_group(
+    name = "erd8865_ext_modules",
+    srcs = [
+        "//exynos/soc-series/common:exynos_soc_ddk_module",
+        "//exynos/external-modules/sgpu:sgpu_modules",
+        "//exynos/external-modules/camera:camera.s5e8865_erd_build_modules",
+        "//exynos/external-modules/sec_ts:sec-ts",
+    ],
+)
+
+kernel_modules_install(
+    name = "erd8865_modules_install",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    kernel_modules = [":erd8865_ext_modules"],
+    outs = ["modules.dep", "modules.alias"],
+)
+
+merged_kernel_uapi_headers(
+    name = "erd8865_merged_uapi_headers",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    kernel_modules = [":erd8865_ext_modules"],
+)
+
+kernel_unstripped_modules_archive(
+    name = "erd8865_module_symbols",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    kernel_modules = [":erd8865_ext_modules"],
+)
+
+write_file(
+    name = "vendor_boot_modules_list",
+    out = "vendor_boot.modules.erd8865",
+    content = select({
+        "//exynos/soc-series/common:eng_build": get_all_vendor_boot_modules_list("eng"),
+        "//exynos/soc-series/common:userdebug_build": get_all_vendor_boot_modules_list("userdebug"),
+        "//exynos/soc-series/common:user_build": get_all_vendor_boot_modules_list("user"),
+    })
+)
+
+write_file(
+    name = "system_dlkm_modules_list",
+    out = "system_dlkm_modules_list.erd8865",
+    content = get_gki_modules_list("arm64"),
+)
+
+create_vendor_ramdisk(
+    name = "erd8865_custom_vendor_ramdisk",
+    vendor_files = [
+	 "//prebuilts/platform/erd8865:firmware/sgpu/mgfx3.0_mid.bin",
+	 "//prebuilts/platform/erd8865:conf/fstab.s5e8865.ufs.ab",
+	 "//prebuilts/platform/erd8865:conf/init.recovery.s5e8865.rc",
+	 "//prebuilts/platform/erd8865:conf/init.s5e8865.usb.rc",
+    ],
+    system_prebuilt_files = [
+        "//prebuilts/boot-artifacts/arm64/exynos:system_prebuilt_files.tar.gz",
+    ],
+    vendor_ramdisk_list = [":vendor_ramdisk.cfg",],
+)
+
+vendor_boot_image(
+    name = "erd8865_vendor_boot_image",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    initramfs = ":erd8865_initramfs",
+    deps = ["//exynos/soc-series/common/build:file_contexts"],
+    outs = [
+        "dtb.img",
+        "ramdisk.lz4",
+        "vendor_boot.img",
+        "vendor-bootconfig.img"
+    ],
+    unpack_ramdisk = True,
+    vendor_boot_name = "vendor_boot",
+    vendor_ramdisk_binaries = [
+        "//prebuilts/boot-artifacts/arm64/exynos:recovery_ramdisk.cpio.lz4",
+        ":erd8865_custom_vendor_ramdisk",
+        #"//prebuilts/boot-artifacts/arm64/exynos:eng/ramdisk_for_console.cpio.lz4",
+    ],
+    vendor_bootconfig = [
+        "androidboot.first_stage_console=0",
+        "androidboot.dtbo_idx=0",
+        "androidboot.boot_devices=17100000.ufs",
+        "androidboot.hardware=s5e8865",
+        "androidboot.debug_level=0x4948",
+    ],
+)
+
+dtbo(
+    name = "erd8865_dtbo",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    srcs = __soc_common_dtb + __soc_dtbs + __soc_16k_dtbs,
+    config_file = ":dtboimg.cfg",
+)
+
+initramfs(
+    name = "erd8865_initramfs",
+    kernel_modules_install = ":erd8865_modules_install",
+    deps = ["//exynos/soc-series/common/build:file_contexts"],
+    modules_list = ":vendor_boot_modules_list",
+    vendor_boot_name = "vendor_boot",
+)
+
+system_dlkm_image(
+    name = "erd8865_system_dlkm_image",
+    kernel_modules_install = ":erd8865_modules_install",
+    deps = ["//exynos/soc-series/common/build:file_contexts"],
+    base = "//common:kernel_aarch64_system_dlkm_image",
+    modules_list = ":system_dlkm_modules_list",
+    modules_blocklist = ":erd8865_system_dlkm_modules_blocklist",
+    build_flatten = True,
+    fs_types = ["erofs"],
+    props = ":system_dlkm_props",
+)
+
+vendor_dlkm_image(
+    name = "erd8865_vendor_dlkm_image",
+    kernel_modules_install = ":erd8865_modules_install",
+    deps = ["//exynos/soc-series/common/build:file_contexts"],
+    vendor_boot_modules_load = ":erd8865_initramfs",
+    archive = True,
+    fs_type = "erofs",
+    modules_list = ":vendor_dlkm_modules_list",
+    modules_blocklist = ":erd8865_vendor_dlkm_modules_blocklist",
+    props = ":vendor_dlkm_props",
+    dedup_dlkm_modules = True,
+    base_system_dlkm_image = "//common:kernel_aarch64_system_dlkm_image",
+)
+
+pkg_files(
+    name = "erd8865_dist_files",
+    srcs = [
+        ":erd8865",
+        ":erd8865_initramfs",
+        ":erd8865_vendor_boot_image",
+        ":erd8865_dtbo",
+        ":erd8865_system_dlkm_image",
+        ":erd8865_vendor_dlkm_image",
+        ":erd8865_modules_install",
+        ":erd8865_module_symbols",
+        ":erd8865_merged_uapi_headers",
+        "//common:kernel_aarch64",
+        "//common:kernel_aarch64_gki_artifacts",
+    ],
+#    strip_prefix = strip_prefix.files_only(),
+    visibility = ["//visibility:private"],
+)
+
+pkg_install(
+    name = "erd8865_dist",
+    srcs = [":erd8865_dist_files"],
+    destdir = "out/erd8865/dist",
+)
+
+kernel_compile_commands(
+    name = "erd8865_compile_commands",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":erd8865",
+        ":erd8865_ext_modules",
+    ],
+)
+
+kernel_build(
+    name = "erd8865_16k",
+    makefile = "//common:Makefile",
+    base_kernel = "//common:kernel_aarch64_16k",
+    srcs = glob([
+            "build.config.*",
+            "arch/arm64/boot/dts/**",
+            "arch/arm64/configs/**",
+            "Kconfig.ext",
+            "Kconfig.ext_modules",
+        ],
+        exclude =[
+            ".*",
+            ".*/**",
+            "BUILD.bazel",
+            "**/*.bzl",
+            "build.config.*",
+        ],
+    ) + [
+        # keep sorted
+        "//common:common_kernel_sources",
+        "//exynos/soc-series/common:exynos.soc_kconfig",
+        "//exynos/soc-series/t-android16:exynos.soc_fragment",
+        "//exynos/soc-series/t-android16:build.config.s5e8865_b",
+        "//exynos/soc-series/common:exynos.dt-bindings",
+        "//exynos/device/erd/erd8865:exynos.erd8865_kconfig",
+        "//exynos/external-modules/sgpu:sgpu.kconfig",
+        "//exynos/external-modules/camera:camera.kconfig",
+    ],
+    kmi_symbol_list = select({
+        "//exynos/soc-series/common:abi_update": "//common:gki/aarch64/symbols/exynos",
+        "//conditions:default": None,
+    }),
+    trim_nonlisted_kmi = False,
+    kmi_symbol_list_strict_mode = False,
+    outs = [
+        ".config",
+        "Module.symvers",
+        "modules.order",
+        "exynos-base-dts/s5e8865.dtb",
+        "s5e8865-erd8865.dtbo",
+        "s5e8865-erd8865_plus.dtbo",
+        "s5e8865-erd8865_16k.dtbo",
+        "s5e8865-erd8865_plus_16k.dtbo",
+    ],
+    kconfig_ext = ":Kconfig.ext",
+    build_config = ":build.config.erd8865_16k_b",
+    dtstree = "//exynos/device/erd/erd8865/arch/arm64/boot/dts:erd8865_dt",
+    # in-tree kernel modules
+    module_outs = get_common_kernel_modules_list(),
+    collect_unstripped_modules = True,
+    strip_modules = True,
+    make_goals = __make_goals,
+    defconfig = "//common:arch/arm64/configs/gki_defconfig",
+    check_defconfig = "disabled",
+    post_defconfig_fragments = [
+        "//exynos/soc-series/t-android16:arch/arm64/configs/s5e8865_base.fragment",
+        "arch/arm64/configs/erd8865_16k.fragment",
+    ] + select({
+        "//exynos/soc-series/common:eng_build": [ ":arch/arm64/configs/eng.fragment"],
+        "//exynos/soc-series/common:userdebug_build": [ ":arch/arm64/configs/userdebug.fragment"],
+        "//exynos/soc-series/common:user_build": [ ":arch/arm64/configs/user.fragment"],
+    }),
+    ddk_module_defconfig_fragments = [
+        "//exynos/external-modules/sec_ts:defconfig",
+    ],
+)
+
+vendor_boot_image(
+    name = "erd8865_16k_vendor_boot_image",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    initramfs = ":erd8865_16k_initramfs",
+    deps = ["//exynos/soc-series/common/build:file_contexts"],
+    outs = [
+        "dtb.img",
+        "ramdisk.lz4",
+        "vendor_boot.img",
+        "vendor-bootconfig.img",
+    ],
+    unpack_ramdisk = True,
+    vendor_boot_name = "vendor_boot",
+    vendor_ramdisk_binaries = [":erd8865_custom_vendor_ramdisk"],
+    vendor_bootconfig = [
+        "androidboot.first_stage_console=0",
+        "androidboot.dtbo_idx=0",
+        "androidboot.boot_devices=17100000.ufs",
+        "androidboot.hardware=s5e8865",
+        "androidboot.debug_level=0x4948",
+    ],
+)
+
+dtbo(
+    name = "erd8865_16k_dtbo",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    srcs = __soc_common_dtb + __soc_16k_dtbs,
+    config_file = ":16k_dtboimg.cfg",
+)
+
+initramfs(
+    name = "erd8865_16k_initramfs",
+    kernel_modules_install = ":erd8865_modules_install",
+    deps = ["//exynos/soc-series/common/build:file_contexts"],
+    modules_list = ":vendor_boot_modules_list",
+    vendor_boot_name = "vendor_boot",
+)
+
+system_dlkm_image(
+    name = "erd8865_16k_system_dlkm_image",
+    kernel_modules_install = ":erd8865_modules_install",
+    deps = ["//exynos/soc-series/common/build:file_contexts"],
+    base = "//common:kernel_aarch64_16k_system_dlkm_image",
+    modules_list = ":system_dlkm_modules_list",
+    modules_blocklist = ":erd8865_system_dlkm_modules_blocklist",
+    build_flatten = True,
+    fs_types = ["erofs"],
+    props = ":system_dlkm_props",
+)
+
+vendor_dlkm_image(
+    name = "erd8865_16k_vendor_dlkm_image",
+    kernel_modules_install = ":erd8865_modules_install",
+    deps = ["//exynos/soc-series/common/build:file_contexts"],
+    vendor_boot_modules_load = ":erd8865_16k_initramfs",
+    archive = True,
+    fs_type = "erofs",
+    modules_list = ":vendor_dlkm_modules_list",
+    modules_blocklist = ":erd8865_vendor_dlkm_modules_blocklist",
+    props = ":vendor_dlkm_props",
+    dedup_dlkm_modules = True,
+    base_system_dlkm_image = "//common:kernel_aarch64_16k_system_dlkm_image",
+)
+
+pkg_files(
+    name = "erd8865_16k_dist_files",
+    srcs = [
+        ":erd8865_16k",
+        ":erd8865_16k_initramfs",
+        ":erd8865_16k_vendor_boot_image",
+        ":erd8865_16k_dtbo",
+        ":erd8865_16k_system_dlkm_image",
+        ":erd8865_16k_vendor_dlkm_image",
+        ":erd8865_modules_install",
+        ":erd8865_module_symbols",
+        ":erd8865_merged_uapi_headers",
+        "//common:kernel_aarch64_16k",
+        "//common:kernel_aarch64_16k_gki_artifacts",
+    ],
+    strip_prefix = strip_prefix.files_only(),
+    visibility = ["//visibility:private"],
+)
+
+pkg_install(
+    name = "erd8865_16k_dist",
+    srcs = [":erd8865_16k_dist_files"],
+    destdir = "out/erd8865/16k/dist",
+)
+register_erd8865_module()

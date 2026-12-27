@@ -1,0 +1,34 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/fingerprint/ec6xx",
+    name = "fingerprint_module",
+    config = "CONFIG_SENSORS_EC6XX",
+    srcs = [
+        "fingerprint_common.c",
+        "fingerprint_common_ap.c",
+        "ec6xx-spi.c",
+        "ec6xx-spi_data_transfer.c",
+    ],
+    hdrs = [
+        "fingerprint.h",
+        "fingerprint_common.h",
+        "ec6xx.h",
+    ],
+
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        COMMON_ROOT + ":exynos_soc_ddk_header",
+        KERNEL_ROOT + "/drivers/fingerprint:fingerprint_module_sysfs",
+        COMMON_ROOT + "/drivers/soc/samsung/exynos/pm_qos:exynos-pm-qos",
+    ],
+
+    qcom_deps = [
+        "drivers/fingerprint/fingerprint_module_sysfs",
+    ],
+
+    out = "fingerprint_module.ko",
+))
+
+exports_files(["Kconfig",])

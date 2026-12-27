@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+load("//build/kernel/kleaf:kernel.bzl",
+	"ddk_headers",
+	"ddk_module",
+)
+
+filegroup(
+    name = "mmc_sec.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "mmc_sec",
+    out = "mmc_sec.ko",
+    srcs = [
+		"mmc-sec-feature.c",
+		"mmc-sec-sysfs.c",
+	],
+	hdrs = glob([
+		"*.h",
+	],),
+    includes = ["."],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/external-modules/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)

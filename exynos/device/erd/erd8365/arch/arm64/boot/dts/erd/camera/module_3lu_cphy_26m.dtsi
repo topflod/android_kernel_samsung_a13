@@ -1,0 +1,365 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * SAMSUNG EXYNOSxxxx board camera device tree source
+ *
+ * Copyright (c) 2019 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#include <dt-bindings/camera/exynos_is_dt.h>
+
+/ {
+	fragment@camera {
+		target-path = "/";
+		__overlay__ {
+			is_sensor_3lu: is_sensor_3lu@10 {
+				compatible = "samsung,sensor-module";
+
+				/* common */
+				sensor_id = <SENSOR_NAME_S5K3LU>;
+				active_width = <4000>;
+				active_height = <3000>;
+				margin_left = <0>;
+				margin_right = <0>;
+				margin_top = <0>;
+				margin_bottom = <0>;
+				max_framerate = <240>;
+				bitwidth = <10>;
+				use_retention_mode = <SENSOR_RETENTION_UNSUPPORTED>;
+				sensor_maker = "SLSI";
+				sensor_name = "S5K3LU";
+				setfile_name = "setfile_3lu.bin";
+
+				status = "okay";
+
+				/* board */
+				pinctrl-names = "pin0", "pin1", "release";
+				pinctrl-0 = <&sensor_mclk0_out>;
+				pinctrl-1 = <&sensor_mclk0_fn>;
+				pinctrl-2 = <>;
+
+				position = <1>;	/* Rear:0. Front:1. Rear_sub:2. Secure:3. */
+				id = <1>; /* is_sensor id */
+				mclk_ch = <0>;
+				mclk_freq = <26000>;
+				sensor_i2c_ch = <5>; /* SENSOR_CONTROL_I2C5 */
+
+				/* vendor */
+				rom_type = <2>; /* ROM_TYPE_EEPROM */
+				rom_id = <1>;
+				rom_cal_index = <0>;
+
+				/* peri*/
+				af {
+					product_name = <18>; /* ACTUATOR_NAME_AK737X */
+					i2c_ch = <6>; /* SENSOR_CONTROL_I2C6 */
+				};
+
+				flash {
+					product_name = <100>; /* NOTHING */
+				};
+
+				ois {
+					product_name = <100>; /* NOTHING */
+				};
+
+				vc_extra {
+					/* ex) statX = <stat_type, sensor_mode, max_width, max_height, max_element> */
+					/* VC_BUF_DATA_TYPE_SENSOR_STAT */
+					stat0 = </* not available */>;
+					stat1 = </*VC_STAT_TYPE_PDP_4_1_PDAF_STAT0*/ 1200
+						/*VC_SENSOR_MODE_2PD_MODE3*/ 102 4000 750 2>;
+					stat2 = </* not available */>;
+					stat3 = </*VC_STAT_TYPE_PDP_4_1_PDAF_STAT1*/ 1201
+						/*VC_SENSOR_MODE_2PD_MODE3*/ 102 4000 750 2>;
+				};
+
+				/*
+				 * sensor modes
+				 * SENSOR_3LU_4000X3000_60FPS_10BIT = 0,	A-01-A
+				 * SENSOR_3LU_3392X2544_60FPS_10BIT = 1,	A-01-B
+				 * SENSOR_3LU_3392X1908_60FPS_10BIT = 2,	A-01-C
+				 * SENSOR_3LU_4000X3000_30FPS_ADC11 = 3,	A-04-A
+				 * SENSOR_3LU_4000X2252_60FPS_10BIT = 4,	A-09-A
+				 * SENSOR_3LU_4000X2252_60FPS_ADC11 = 5,	A-12
+				 * SENSOR_3LU_2000X1124_120FPS_10BIT = 6,	B-01
+				 * SENSOR_3LU_2000X1500_120FPS_FAST_AE = 7,	C-02
+				 * SENSOR_3LU_1696X1272_30FPS_10BIT = 8,	C-04-B
+				 * SENSOR_3LU_1696X954_30FPS_10BIT = 9,	C-04-C
+				 * SENSOR_3LU_4000X3000_30FPS_DSG = 10,	A-03
+				 * SENSOR_3LU_4000X3000_30FPS_12BIT_LN2 = 11,	A-06
+				 * SENSOR_3LU_4000X3000_60FPS_AEB = 12,	A-05
+				 * SENSOR_3LU_4000X3000_15FPS_10BIT_LN4 = 13,	A-07
+				 * SENSOR_3LU_4000X2252_30FPS_DSG = 14,	A-11-A
+				 * SENSOR_3LU_4000X2252_30FPS_12BIT_LN2 = 15,	A-14-A
+				 * SENSOR_3LU_4000X2252_15FPS_10BIT_LN4 = 16,	A-16
+				 * SENSOR_3LU_4000X2252_30FPS_10BIT_LN2 = 17,	A-18
+				 * SENSOR_3LU_4000X2252_60FPS_AEB = 18,	A-19
+				 * SENSOR_3LU_2000X1500_30FPS_10BIT,	C-04-A
+				 * SENSOR_3LU_3840X2736_30FPS_10BIT = 19,	G01
+				 * SENSOR_3LU_3840X2160_30FPS_10BIT = 20,	G02
+				 * SENSOR_3LU_3840X2160_60FPS_10BIT = 21,	G03
+				 * SENSOR_3LU_1920X1368_60FPS_10BIT = 22,	G04
+				 * SENSOR_3LU_1920X1080_60FPS_10BIT = 23,	G05
+				 */
+				modes {
+					/*
+					 * common = <width, height, fps, settle, mode, lane, speed,
+					 *	interleave, lrte, pd_mode>
+					 *
+					 * vcX = <map, hwformat, width, height,
+					 *	hwformat, type, width, height>
+					 */
+					mode0 { /* SENSOR_3LU_4000X3000_30FPS_10BIT = 0 */ /* M02 */
+						common = <4000 3000 30 0 0 CSI_DATA_LANES_3 1855
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 4000 3000>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 4000 750>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode0_secure { /* SENSOR_3LU_4000X3000_30FPS_10BIT = 0 */ /* M02 */
+						common = <4000 3000 30 0 0 CSI_DATA_LANES_3 1855
+							CSI_MODE_VC_DT LRTE_ENABLE PD_NONE EX_PDSTAT_OFF>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 4000 3000>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD 4000 750>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode1 { /* SENSOR_3LU_3840X2736_30FPS_10BIT = 1 */ /* G01 */
+						common = <3840 2736 30 0 1 CSI_DATA_LANES_3 1855
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 3840 2736>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 3840 684>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode2 { /* SENSOR_3LU_3840X2160_30FPS_10BIT = 2 */ /* G02 */
+						common = <3840 2160 30 0 2 CSI_DATA_LANES_3 1855
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 3840 2160>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 3840 540>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode3 { /* SENSOR_3LU_4000X3000_60FPS_10BIT = 3 */ /* M01 */
+						common = <4000 3000 60 0 3 CSI_DATA_LANES_3 1855
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 4000 3000>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 4000 750>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode4 { /* SENSOR_3LU_3840X2160_60FPS_10BIT = 4 */ /* G03 */
+						common = <3840 2160 60 0 4 CSI_DATA_LANES_3 1855
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 3840 2160>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 3840 540>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode5 { /* SENSOR_3LU_1920X1368_60FPS_10BIT = 5 */ /* G04 */
+						common = <1920 1368 60 0 5 CSI_DATA_LANES_3 1006
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 1920 1368>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 1920 342>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode6 { /* SENSOR_3LU_1920X1080_60FPS_10BIT = 6 */ /* G05 */
+						common = <1920 1080 60 0 6 CSI_DATA_LANES_3 1006
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 1920 1080>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 1920 270>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode7 { /* SENSOR_3LU_2000x1500_120FPS_10BIT = 7 */ /* M03 */
+						common = <2000 1500 120 0 7 CSI_DATA_LANES_3 1855
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 2000 1500>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 2000 375>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+					mode8 { /* SENSOR_3LU_2000x1124_120FPS_10BIT = 8 */ /* M04 */
+						common = <2000 1124 120 0 8 CSI_DATA_LANES_3 1855
+							CSI_MODE_VC_DT LRTE_ENABLE PD_MOD3>;
+						vc0 = <0 HW_FORMAT_RAW10 DATA_IMG 2000 1124>;
+						vc1 = <2 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						vc2 = <1 HW_FORMAT_RAW10P_POTF DATA_HPD_IBUF 2000 280>;
+						vc3 = <3 HW_FORMAT_UNKNOWN DATA_NONE 0 0>;
+						option { votf = <0>; };
+					};
+				};
+
+				power_seq {
+					use = <1>;
+					gpio_mclk = <&gpg1 0 0x1>;
+					scenario_normal_on {
+						sensor_scenario = <SENSOR_SCENARIO_NORMAL>;
+						gpio_scenario = <GPIO_SCENARIO_ON>;
+
+						/* A start node number should be over the 10 for reserved number 0~9. */
+						/* pname = "name";
+						 *	pin = <act value dealy voltage>; gpio = <gpx# # 0x1>;
+						 */
+						5 { pname = "S2MPB02_BB";
+							pin = <PIN_REGULATOR 1 0>; };
+						10 { pname = "S2MPB02_BUCK2";
+							pin = <PIN_REGULATOR 1 0>; };
+						15 { pname = "VDDIO_1.8V_COMMON";
+							pin = <PIN_REGULATOR 1 1>; };
+						20 { pname = "VDDA_2.2V_VT";
+							pin = <PIN_REGULATOR 1 0>; };
+						30 { pname = "VDDD_0.92V_VT";
+							pin = <PIN_REGULATOR 1 1500>; };
+						40 { pname = "VDDAF_2.8V_VT";
+							pin = <PIN_REGULATOR 1 0>; };
+						50 { pname = "on_i2c";
+							pin = <PIN_I2C 1 0>; };
+						60 { pname = "sen_rst";
+							pin = <PIN_OUTPUT 1 0>; gpio = <&gpp9 1 0x1>; };
+						70 { pname = "pin";
+							pin = <PIN_FUNCTION 1 0>; };
+						80 { pname = "MCLK";
+							pin = <PIN_MCLK 1 11500>; };
+					};
+
+					scenario_normal_off {
+						sensor_scenario = <SENSOR_SCENARIO_NORMAL>;
+						gpio_scenario = <GPIO_SCENARIO_OFF>;
+
+						/* A start node number should be over the 10 for reserved number 0~9. */
+						/* pname = "name";
+						 *	pin = <act value dealy voltage>; gpio = <gpx# # 0x1>;
+						 */
+						10 { pname = "MCLK";
+							pin = <PIN_MCLK 0 1>; };
+						20 { pname = "pin";
+							pin = <PIN_FUNCTION 0 0>; };
+						50 { pname = "sen_rst";
+							pin = <PIN_OUTPUT 0 0>; gpio = <&gpp9 1 0x1>; };
+						60 { pname = "off_i2c";
+							pin = <PIN_I2C 0 0>; };
+						70 { pname = "VDDAF_2.8V_VT";
+							pin = <PIN_REGULATOR 0 0>; };
+						80 { pname = "VDDD_0.92V_VT";
+							pin = <PIN_REGULATOR 0 0>; };
+						90 { pname = "VDDA_2.2V_VT";
+							pin = <PIN_REGULATOR 0 0>; };
+						100 { pname = "VDDIO_1.8V_COMMON";
+							pin = <PIN_REGULATOR 0 0>; };
+						110 { pname = "S2MPB02_BUCK2";
+							pin = <PIN_REGULATOR 0 0>; };
+						120 { pname = "S2MPB02_BB";
+							pin = <PIN_REGULATOR 0 0>; };
+					};
+
+					scenario_vision_on {
+						sensor_scenario = <SENSOR_SCENARIO_VISION>;
+						gpio_scenario = <GPIO_SCENARIO_ON>;
+
+						/* A start node number should be over the 10 for reserved number 0~9. */
+						/* pname = "name";
+						 *	pin = <act value dealy voltage>; gpio = <gpx# # 0x1>;
+						 */
+						5 { pname = "S2MPB02_BB";
+							pin = <PIN_REGULATOR 1 0>; };
+						10 { pname = "S2MPB02_BUCK2";
+							pin = <PIN_REGULATOR 1 0>; };
+						15 { pname = "VDDAF_2.8V_VT";
+							pin = <PIN_REGULATOR 1 0>; };
+						20 { pname = "VDDA_2.2V_VT";
+							pin = <PIN_REGULATOR 1 0>; };
+						30 { pname = "VDDIO_1.8V_COMMON";
+							pin = <PIN_REGULATOR 1 0>; };
+						40 { pname = "VDDD_0.92V_VT";
+							pin = <PIN_REGULATOR 1 1>; };
+						50 { pname = "on_i2c";
+							pin = <PIN_I2C 1 0>; };
+						60 { pname = "sen_rst";
+							pin = <PIN_OUTPUT 1 0>; gpio = <&gpp9 1 0x1>; };
+						70 { pname = "pin";
+							pin = <PIN_FUNCTION 1 0>; };
+						80 { pname = "MCLK";
+							pin = <PIN_MCLK 1 11500>; };
+					};
+
+					scenario_vision_off {
+						sensor_scenario = <SENSOR_SCENARIO_VISION>;
+						gpio_scenario = <GPIO_SCENARIO_OFF>;
+
+						/* A start node number should be over the 10 for reserved number 0~9. */
+						/* pname = "name";
+						 *	pin = <act value dealy voltage>; gpio = <gpx# # 0x1>;
+						 */
+						10 { pname = "MCLK";
+							pin = <PIN_MCLK 0 1>; };
+						20 { pname = "pin";
+							pin = <PIN_FUNCTION 0 0>; };
+						50 { pname = "sen_rst";
+							pin = <PIN_OUTPUT 0 0>; gpio = <&gpp9 1 0x1>; };
+						60 { pname = "off_i2c";
+							pin = <PIN_I2C 0 0>; };
+						70 { pname = "VDDAF_2.8V_VT";
+							pin = <PIN_REGULATOR 0 0>; };
+						80 { pname = "VDDD_0.92V_VT";
+							pin = <PIN_REGULATOR 0 0>; };
+						90 { pname = "VDDA_2.2V_VT";
+							pin = <PIN_REGULATOR 0 0>; };
+						100 { pname = "VDDIO_1.8V_COMMON";
+							pin = <PIN_REGULATOR 0 0>; };
+						110 { pname = "S2MPB02_BUCK2";
+							pin = <PIN_REGULATOR 0 0>; };
+						120 { pname = "S2MPB02_BB";
+							pin = <PIN_REGULATOR 0 0>; };
+					};
+
+					scenario_read_rom_on {
+						sensor_scenario = <SENSOR_SCENARIO_READ_ROM>;
+						gpio_scenario = <GPIO_SCENARIO_ON>;
+
+						/* A start node number should be over the 10 for reserved number 0~9. */
+						/* pname = "name";
+						 *	pin = <act value dealy voltage>; gpio = <gpx# # 0x1>;
+						 */
+						5 { pname = "delay";
+							pin = <PIN_NONE 0 20000>; };
+						10 { pname = "VDDIO_1.8V_COMMON";
+							pin = <PIN_REGULATOR 1 5000>; };
+						20 { pname = "on_i2c";
+							pin = <PIN_I2C 1 10>; };
+					};
+
+					scenario_read_rom_off {
+						sensor_scenario = <SENSOR_SCENARIO_READ_ROM>;
+						gpio_scenario = <GPIO_SCENARIO_OFF>;
+
+						/* A start node number should be over the 10 for reserved number 0~9. */
+						/* pname = "name";
+						 *	pin = <act value dealy voltage>; gpio = <gpx# # 0x1>;
+						 */
+						10 { pname = "off_i2c";
+							pin = <PIN_I2C 0 0>; };
+						20 { pname = "VDDIO_1.8V_COMMON";
+							pin = <PIN_REGULATOR 0 0>; };
+					};
+				};
+			};
+		}; /* end of __overlay__ */
+	}; /* end of fragment */
+}; /* end of root */

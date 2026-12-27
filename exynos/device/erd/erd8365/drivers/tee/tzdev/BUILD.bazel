@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+load("//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
+    "ddk_module",
+)
+
+filegroup(
+    name = "tzdev.kconfig",
+    srcs = [ "Kconfig", ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+common_srcs = [
+    "core/cdev.c",
+    "core/cred.c",
+    "core/event.c",
+    "core/id_limits.c",
+    "core/iw_events.c",
+    "core/iw_mem.c",
+    "core/iw_shmem.c",
+    "core/iwservice.c",
+    "core/iwsock.c",
+    "core/kthread_pool.c",
+    "core/log.c",
+    "core/notifier.c",
+    "core/ree_time.c",
+    "core/smc_channel.c",
+    "core/subsystem.c",
+    "core/sysdep.c",
+    "core/tzdev.c",
+    "core/uiwsock.c",
+    "core/uiwshmem.c",
+    "lib/circ_buf.c",
+    "lib/circ_buf_packet.c",
+    "teec/context.c",
+    "teec/misc.c",
+    "teec/session.c",
+    "teec/shared_memory.c",
+]
+
+ddk_headers(
+    name = "teegris_public_hdrs",
+    hdrs = glob([
+        "**/*.h",
+    ]),
+    includes = [
+        ".",
+        "include/tzdev",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "tzdev",
+    hdrs = [":teegris_public_hdrs"],
+    includes = [
+        ".",
+        "include",
+    ], 
+    srcs = common_srcs,
+    conditional_srcs = {
+        "CONFIG_TZDEV_DEPLOY_TZAR":{
+            True:[
+                "core/deploy_tzar.c",
+            ],
+        },
+        "CONFIG_TZLOG":{
+            True:[
+                "core/iwlog.c",
+            ],
+        },
+        "CONFIG_TZDEV_BOOST":{
+            True:[
+                "extensions/boost.c",
+            ],
+        },
+        "CONFIG_TZDEV_CPUFREQ_TRANSITION":{
+            True:[
+                "extensions/cpufreq_trans.c",
+            ],
+        },
+        "CONFIG_TZDEV_HOTPLUG":{
+            True:[
+                "extensions/hotplug.c",
+            ],
+        },
+        "CONFIG_TZIRS":{
+            True:[
+                "extensions/irs.c",
+            ],
+        },
+        "CONFIG_TZ_SCMA":{
+            True:[
+                "extensions/scma.c",
+            ],
+        },
+        "CONFIG_TZPROFILER":{
+            True:[
+                "debug/profiler.c",
+            ],
+        },
+        "CONFIG_TZ_BOOT_LOG":{
+            True:[
+                "debug/iw_boot_log.c",
+            ],
+        },
+        "CONFIG_TZ_PANIC_DUMP":{
+            True:[
+                "debug/panic_dump.c",
+            ],
+        },
+        "CONFIG_TZ_PMF":{
+            True:[
+                "debug/pmf.c",
+            ],
+        },
+        "CONFIG_TZDEV_TRACING":{
+            True:[
+                "debug/trace.c",
+            ],
+        },
+        "CONFIG_TZDEV_DEBUG":{
+            True:[
+                "debug/kmemleak.c",
+            ],
+        },
+        "CONFIG_TZDEV_SPD":{
+            True:[
+                "core/iw_mem_impl_tz.c",
+                "core/smc_channel_impl_tz.c",
+            ],
+        },
+        "CONFIG_TZDEV_FFA":{
+            True:[
+                "core/iw_mem_impl_ffa.c",
+                "core/smc_channel_impl_ffa.c",
+            ],
+        },
+        "CONFIG_TZDEV_TVM":{
+            True:[
+                "core/tvm_shmem.c",
+                "core/iw_mem_impl_tvm.c",
+                "core/smc_channel_impl_tvm.c",
+            ],
+        },
+        "CONFIG_TZDEV_PLATFORM_DEFAULT":{
+            True:[
+                "core/platform.c",
+            ],
+        },
+        "CONFIG_TZDEV_PLATFORM_GUNYAH":{
+            True:[
+                "core/gunyah_platform.c",
+            ],
+        },
+        "CONFIG_TZDEV_FFA_DRIVER_WRAPPER":{
+            True:[
+                "core/ffa_driver_wrapper.c",
+            ],
+        },
+        "CONFIG_TZDEV_FFA_CUSTOM":{
+            True:[
+                "core/ffa_custom.c",
+            ],
+        },
+        "CONFIG_ION_FD2PHYS_VARIANT_0":{
+            True:[
+                "extensions/ion_fd2phys_v0.c",
+            ],
+        },
+        "CONFIG_ION_FD2PHYS_VARIANT_1":{
+            True:[
+                "extensions/ion_fd2phys_v1.c",
+            ],
+        },
+    },
+    out = "tzdev.ko",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/external-modules/bsp/class:sec_class",
+        "//exynos/external-modules/bsp/debug/6.12:sec_debug_mode",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)

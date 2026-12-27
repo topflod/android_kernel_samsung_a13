@@ -1,0 +1,54 @@
+load("//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
+    "ddk_module",
+)
+
+filegroup(
+    name = "aw882xx.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_headers(
+    name = "aw882xx.headers",
+    hdrs = glob([
+        "*.h",
+    ]),
+    includes = ["."],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "aw88230",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    srcs = [
+        "aw882xx.c",
+        "aw_monitor.c",
+        "aw_init.c",
+        "aw_dsp.c",
+        "aw_device.c",
+        "aw_calib.c",
+        "aw_bin_parse.c",
+        "bigdata_aw882xx_sysfs_cb.c",
+    ],
+    hdrs = [
+        ":aw882xx.headers",
+    ],
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/device/erd/erd8365/sound/soc/samsung/exynos/abox:abox_sync_ipc_aw",
+        "//exynos/device/erd/erd8365/sound/soc/samsung/exynos:sec_audio_sysfs",
+    ],
+    out = "snd-soc-smartpa-aw882xx.ko",
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+

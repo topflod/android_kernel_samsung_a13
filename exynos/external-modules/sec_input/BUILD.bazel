@@ -1,0 +1,46 @@
+load("//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
+    "ddk_module",
+)
+
+filegroup(
+    name = "sec_input.sources",
+    srcs = [
+        "sec_cmd.c",
+        "sec_input.c",
+        "sec_input_notifier.c",
+    ],
+    visibility = [
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+ddk_headers(
+    name = "sec_input.headers",
+    hdrs = glob(
+        ["*.h"]
+    ),
+    includes = ["."],
+    visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_input",
+    srcs = [":sec_input.sources"],
+    hdrs = [":sec_input.headers"],
+    out = "sec_common_fn.ko",
+    kconfig = "Kconfig",
+    defconfig = "defconfig",
+    kernel_build="//exynos/soc-series/common:exynos_kernel_build",
+    visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+exports_files([
+    "defconfig",
+])

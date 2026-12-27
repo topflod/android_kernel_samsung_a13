@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+load("//build/kernel/kleaf:kernel.bzl", "ddk_headers", "ddk_module",)
+
+filegroup(
+    name = "camera.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "is-vendor-interface",
+    out = "is-vendor-interface.ko",
+    srcs = ["is-vendor-interface.c",
+            "camera/is-vendor-interface.h",
+    ],
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/external-modules/camera:camera.pablo-core",
+        "//exynos/device/erd/erd8365/drivers/misc/drb:drb",
+        "//exynos/device/erd/erd8365:device_ddk_headers",
+        "//exynos/device/erd/erd8365/drivers/leds:leds-sm5714b",
+        "//exynos/device/erd/erd8365/drivers/knox/kg:kg_drv",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)

@@ -1,0 +1,246 @@
+/*
+ * SAMSUNG S5E9965 Display, Camera PMIC device tree source
+ *
+ * Copyright (c) 2024 Samsung Electronics Co., Ltd.
+ *             http://www.samsung.com
+ *
+ * SAMSUNG S5E9965 Display, Camera PMIC device nodes are listed in this file.
+ * EXYNOS based board files can include this file and provide
+ * values for board specfic bindings.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+&pinctrl_0 {
+	dp_pmic_irq: dp-pmic-irq {
+		samsung,pins = "gpa3-0";
+		samsung,pin-pud = <0>;
+	};
+};
+
+&hsi2c12_bus {
+	samsung,pin-pud = <3>;
+};
+
+&hsi2c_14 {
+	#address-cells = <3>;
+	#size-cells = <0>;
+	status = "okay";
+	s2mpb02_pmic@59 {
+		compatible = "s2mpb02,s2mpb02mfd";
+		reg = <0x59 0x0 0x10>;
+
+		s2mpb02,wakeup;
+		s2mpb02,irq-gpio = <&s2se911_3_gpio 0 0>;
+
+		regulators {
+			cam1_buck1: s2mpb02-buck1 {
+				regulator-name = "VDDD_0.92V_CAM";
+				regulator-min-microvolt = <925000>;
+				regulator-max-microvolt = <925000>;
+			};
+
+			cam1_buck2: s2mpb02-buck2 {
+				regulator-name = "VDDD_0.82V_SUB2";
+				regulator-min-microvolt = <825000>;
+				regulator-max-microvolt = <825000>;
+			};
+
+			cam1_bb: s2mpb02-bb {
+				regulator-name = "S2MPB02_BB";
+				regulator-min-microvolt = <2600000>;
+				regulator-max-microvolt = <4000000>;
+				regulator-always-on;
+			};
+
+			cam1_ldo1: s2mpb02-ldo1 {
+				regulator-name = "VDDPHY_1.0V_CAM";
+				regulator-min-microvolt = <1000000>;
+				regulator-max-microvolt = <1000000>;
+			};
+
+			cam1_ldo2: s2mpb02-ldo2 {
+				regulator-name = "S2MPB02_LDO2";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <1400000>;
+			};
+
+			cam1_ldo3: s2mpb02-ldo3 {
+				regulator-name = "VDDD_1.1V_WIDESUB";
+				regulator-min-microvolt = <1100000>;
+				regulator-max-microvolt = <1100000>;
+			};
+
+			cam1_ldo4: s2mpb02-ldo4 {
+				regulator-name = "S2MPB02_LDO4";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <1400000>;
+			};
+
+			cam1_ldo5: s2mpb02-ldo5 {
+				regulator-name = "S2MPB02_LDO5";
+				regulator-min-microvolt = <600000>;
+				regulator-max-microvolt = <1400000>;
+			};
+
+			cam1_ldo6: s2mpb02-ldo6 {
+				regulator-name = "VDDA_1.8V_WIDESUB";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			cam1_ldo7: s2mpb02-ldo7 {
+				regulator-name = "VDDIO_1.8V_CAM";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			cam1_ldo8: s2mpb02-ldo8 {
+				regulator-name = "VDDA_1.8V_TELESUB";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			cam1_ldo9: s2mpb02-ldo9 {
+				regulator-name = "VDDOIS_1.8V_SUB2";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			cam1_ldo10: s2mpb02-ldo10 {
+				regulator-name = "S2MPB02_LDO10";
+				regulator-min-microvolt = <1700000>;
+				regulator-max-microvolt = <1950000>;
+			};
+
+			cam1_ldo11: s2mpb02-ldo11 {
+				regulator-name = "VDDAF_3.3V_CAM";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+			};
+
+			cam1_ldo12: s2mpb02-ldo12 {
+				regulator-name = "VDDA_2.8V_WIDESUB";
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
+			};
+
+			cam1_ldo13: s2mpb02-ldo13 {
+				regulator-name = "VDDOIS_3.3V_SUB";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+			};
+
+			cam1_ldo14: s2mpb02-ldo14 {
+				regulator-name = "VDDAF_3.3V_SUB";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+			};
+
+			cam1_ldo15: s2mpb02-ldo15 {
+				regulator-name = "VDDAF_3.3V_WIDESUB";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+			};
+
+			cam1_ldo16: s2mpb02-ldo16 {
+				regulator-name = "VDDA_2.8V_SUB";
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
+			};
+
+			cam1_ldo17: s2mpb02-ldo17 {
+				regulator-name = "VDDA_AF_OIS_3.0V_SUB2";
+				regulator-min-microvolt = <3000000>;
+				regulator-max-microvolt = <3000000>;
+			};
+
+			cam1_ldo18: s2mpb02-ldo18 {
+				regulator-name = "VDDOIS_3.3V_CAM";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+			};
+		};
+	};
+};
+
+&hsi2c_15 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	s2mpb03_pmic@56 {
+		compatible = "samsung,s2mpb03pmic";
+		reg = <0x56>;
+
+		s2mpb03,wakeup;
+
+		regulators {
+			cam2_ldo1: s2mpb03-ldo1 {
+				regulator-name = "VDDD_0.82V_SUB";
+				regulator-min-microvolt = <812500>;
+				regulator-max-microvolt = <812500>;
+			};
+
+			cam2_ldo2: s2mpb03-ldo2 {
+				regulator-name = "VDDD_0.92V_VT";
+				regulator-min-microvolt = <1050000>;
+				regulator-max-microvolt = <1050000>;
+			};
+
+			cam2_ldo3: s2mpb03-ldo3 {
+				regulator-name = "VDDIO_1.8V_TELESUB";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+			};
+
+			cam2_ldo4: s2mpb03-ldo4 {
+				regulator-name = "S2MPB03_LDO4";
+				regulator-min-microvolt = <700000>;
+				regulator-max-microvolt = <1300000>;
+			};
+
+			cam2_ldo5: s2mpb03-ldo5 {
+				regulator-name = "VDDA_2.8V_SUB2";
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
+			};
+
+			cam2_ldo6: s2mpb03-ldo6 {
+				regulator-name = "VDDAFOIS_3.0V_SUB2";
+				regulator-min-microvolt = <3000000>;
+				regulator-max-microvolt = <3000000>;
+			};
+
+			cam2_ldo7: s2mpb03-ldo7 {
+				regulator-name = "VDDA_2.2V_VT";
+				regulator-min-microvolt = <2950000>;
+				regulator-max-microvolt = <2950000>;
+			};
+		};
+	};
+};
+
+&hsi2c_12 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	s2dos07_pmic@60 {
+		compatible = "samsung,s2dos07pmic";
+		reg = <0x60>;
+		s2dos07,wakeup;
+		pinctrl-names = "default";
+		pinctrl-0 = <&dp_pmic_irq>;
+		s2dos07,s2dos07_int = <&gpa3 0 0>;
+
+		regulators {
+			dp_buck1: s2dos07-buck1 {
+				regulator-name = "S2DOS07_BUCK1";
+				regulator-min-microvolt = <850000>;
+				regulator-max-microvolt = <2100000>;
+			};
+		};
+	};
+};

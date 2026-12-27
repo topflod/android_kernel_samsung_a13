@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+KERNEL_ROOT = "//exynos/device/erd/erd8365"
+COMMON_ROOT = "//exynos/soc-series/common"
+EXTERNAL_MODULE = "//exynos/external-modules"
+load("//build/kernel/kleaf:kernel.bzl", "ddk_headers", "ddk_module",)
+filegroup(
+    name = "leds.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+ddk_module(
+    name = "leds-sm5714b",
+    out = "leds-sm5714b.ko",
+    srcs = ["leds-sm5714b.c",],
+    kernel_build = COMMON_ROOT + ":exynos_kernel_build",
+    deps = [
+    "//exynos/device/erd/erd8365/drivers/mfd/sm/sm5714b:mfd_sm5714b",
+    "//exynos/device/erd/erd8365/drivers/muic/sm/sm5714b:muic_sm5714b",
+    "//exynos/device/erd/erd8365/drivers/usb/typec/sm/sm5714b:pdic_sm5714b",
+    "//exynos/device/erd/erd8365/drivers/battery/charger/sm5714b_charger:sm5714b-charger",
+    KERNEL_ROOT + ":device_ddk_headers",
+    KERNEL_ROOT+ "/drivers/muic/common:common_muic",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)

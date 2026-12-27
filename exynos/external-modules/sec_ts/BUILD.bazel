@@ -1,0 +1,44 @@
+load("//build/kernel/kleaf:kernel.bzl",
+     "ddk_headers",
+     "ddk_module",
+)
+
+filegroup(
+    name = "sec-ts.sources",
+    srcs = [
+        "sec_ts.c",
+    ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_headers(
+    name = "sec-ts.headers",
+    hdrs = [
+        "sec_ts.h",
+    ],
+    includes = ["."],
+     visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec-ts",
+    hdrs = [":sec-ts.headers"],
+    srcs = [":sec-ts.sources"],
+    kconfig = ":Kconfig",
+    defconfig = ":defconfig",
+    out = "sec_ts.ko",
+    kernel_build="//exynos/soc-series/common:exynos_kernel_build",
+    visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+exports_files([
+    "defconfig",
+])

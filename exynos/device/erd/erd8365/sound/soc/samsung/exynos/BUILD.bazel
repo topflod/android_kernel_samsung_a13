@@ -1,0 +1,83 @@
+load("//build/kernel/kleaf:kernel.bzl",
+    "ddk_module",
+)
+
+filegroup(
+    name = "exynos_audio.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "exynos_audio",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    conditional_srcs = {
+        "CONFIG_SND_SOC_SAMSUNG_EXYNOS8365_AUDIO":{
+            True:[
+                "exynos8365_audio.c",
+            ],
+        },
+    },
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos/abox:abox",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos:snd_debug_proc",
+        "//exynos/device/erd/erd8365/sound/soc/samsung/exynos:sec_audio_sysfs",
+        "//exynos/device/erd/erd8365/sound/soc/codecs/fs1816:fs1816",
+        "//exynos/device/erd/erd8365/sound/soc/codecs/aw882xx:aw88230",
+        "//exynos/device/erd/erd8365:device_ddk_headers",
+        #"//exynos/device/erd/erd8365/drivers/sti/abc:abc",
+    ],
+    out = "exynos_audio.ko",
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_audio_sysfs",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    srcs = [
+        "sec_audio_sysfs.c",
+    ],
+    hdrs = [
+        "sec_audio_sysfs.h",
+    ],
+    includes = ["."],
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos:sec_audio_exynos",
+    ],
+    out = "sec_audio_sysfs.ko",
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_audio_debug",
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    srcs = [
+        "sec_audio_debug.c",
+    ],
+    includes = ["."],
+    hdrs = [
+        "sec_audio_debug.h",
+    ],
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos:sec_audio_exynos",
+        "//exynos/device/erd/erd8365/sound/soc/samsung/exynos:sec_audio_sysfs",
+        #"//exynos/external-modules/bsp/debug/6.12:sec_debug_extra_info",
+    ],
+    out = "sec_audio_debug.ko",
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)

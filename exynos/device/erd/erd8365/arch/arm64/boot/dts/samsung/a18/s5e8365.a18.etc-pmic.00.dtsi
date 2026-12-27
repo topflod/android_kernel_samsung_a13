@@ -1,0 +1,110 @@
+/*
+ * This file only contains definitions for display, camera, and other
+ * PMICs. For AP PMIC definitions, please use the pm.xx.dtsi file.
+ */
+
+/* et5917 i2c gpio config */
+&hsi2c7_bus {
+	samsung,pins = "gpp1-6", "gpp1-7";
+	samsung,pin-function = <3>;
+	samsung,pin-pud = <3>;
+	samsung,pin-drv = <0>;
+	samsung,pin-pud-pdn = <3>;
+};
+
+&pinctrl_1 {
+	et5917_irq: et5917-irq {
+		samsung,pins = "gpm6-0";
+		samsung,pin-function = <0>;
+		samsung,pin-pud = <3>;
+		/* No PDN Register */
+	};
+};
+
+&pinctrl_3 {
+	et5917_hw_reset: et5917-hw-reset {
+		samsung,pins = "gpb0-2";
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+
+&hsi2c_7 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	et5917_pmic: et5917_pmic@61 {
+		status = "okay";
+		compatible = "etek,et5917sx";
+		reg = <0x61>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&et5917_irq &et5917_hw_reset>;
+		et5917,et5917_int = <&gpm6 0 0>;
+		et5917,et5917_int_level = <0>;
+		et5917,et5917_int_outmode = <1>;
+		interrupt-parent = <&gpm6>;
+		interrupts = <0 0>;
+		et5917,wakeup;
+
+		regulators {
+			et5917_ldo1: et5917-ldo1 {
+				regulator-name = "VDD_RCAM1_DVDD_1P05";
+				regulator-min-microvolt = <496000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-min-microamp = <1900000>;
+				regulator-max-microamp = <2500000>;
+			};
+
+			et5917_ldo2: et5917-ldo2 {
+				regulator-name = "VDD_FCAM_DVDD_1P2";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <1200000>;
+				regulator-min-microamp = <1900000>;
+				regulator-max-microamp = <2500000>;
+			};
+
+			et5917_ldo3: et5917-ldo3 {
+				regulator-name = "RCAM1_AVDD_2P8";
+				regulator-min-microvolt = <2796000>;
+				regulator-max-microvolt = <2796000>;
+				regulator-min-microamp = <750000>;
+				regulator-max-microamp = <950000>;
+			};
+
+			et5917_ldo4: et5917-ldo4 {
+				regulator-name = "VDD_AVDD_2P8";
+				regulator-min-microvolt = <2804000>;
+				regulator-max-microvolt = <2804000>;
+				regulator-min-microamp = <750000>;
+				regulator-max-microamp = <950000>;
+			};
+
+			et5917_ldo5: et5917-ldo5 {
+				regulator-name = "VDD_RCAM1_AF_2P8";
+				regulator-min-microvolt = <2804000>;
+				regulator-max-microvolt = <2804000>;
+				regulator-min-microamp = <750000>;
+				regulator-max-microamp = <950000>;
+			};
+
+			et5917_ldo6: et5917-ldo6 {
+				regulator-name = "MAIN_MICBIAS_1P8";
+				regulator-min-microvolt = <1796000>;
+				regulator-max-microvolt = <1796000>;
+				regulator-min-microamp = <750000>;
+				regulator-max-microamp = <950000>;
+			};
+
+			et5917_ldo7: et5917-ldo7 {
+				regulator-name = "VDD_CAM_VDDIO_1P8";
+				regulator-min-microvolt = <1796000>;
+				regulator-max-microvolt = <1796000>;
+				regulator-min-microamp = <750000>;
+				regulator-max-microamp = <950000>;
+			};
+		};
+	};
+};

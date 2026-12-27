@@ -1,0 +1,4424 @@
+
+/*
+ * Copyright (c) 2018 Samsung Electronics Co., Ltd.
+ *              http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+*/
+
+/dts-v1/;
+/plugin/;
+/ {
+	fragment@smd {
+		target-path = "/";
+		__overlay__ {
+			smd: samsung_mobile_device {
+				compatible = "simple-bus";
+			};
+		};
+	};
+};
+
+/* #include "../sec_pinctrl_wrapper_v2.dtsi" */      /* From sec_pinctrl_wrapper_v2.py */
+#define ___count_args(_0, _1, _2, _3, _4, _5, _6, _7, _8, x, ...) x
+
+#define __count_args(...)					\
+	___count_args(__VA_ARGS__, 7, 6, 5, 4, 3, 2, 1, 0)
+
+#define PIN_AP_FUNC_INPUT		0x0
+#define PIN_AP_FUNC_OUTPUT		0x1
+#define PIN_AP_FUNC_OUTPUT_HIGH		0x1
+#define PIN_AP_FUNC_OUTPUT_LOW		0x1
+#define PIN_AP_FUNC_INPUT_WAKEUP	0xf
+
+#define PIN_PM_FUNC_INPUT		pmic-gpio,input-enable
+#define PIN_PM_FUNC_OUTPUT		pmic-gpio,output-enable
+#define PIN_PM_FUNC_OUTPUT_HIGH		pmic-gpio,output-high
+#define PIN_PM_FUNC_OUTPUT_LOW		pmic-gpio,output-low
+
+#define PIN_AP_FUNC_PWM			0x2
+#define PIN_AP_FUNC_I2C			0x2
+
+#define PIN_PULL_NONE	0
+#define PIN_PULL_DOWN	1
+#define PIN_PULL_UP	3
+
+#define PIN_PM_PULL_NONE	pmic-gpio,pull-disable
+#define PIN_PM_PULL_DOWN	pmic-gpio,pull-down
+#define PIN_PM_PULL_UP		pmic-gpio,pull-up
+
+/*
+ * Typical GPIO
+ * 0x0 | 2 mA
+ * 0x1 | 4 mA
+ * 0x2 | 8 mA
+ * 0x3 | 12 mA
+ */
+
+#define PIN_AP_DRV_LV1	0x0
+#define PIN_AP_DRV_LV2	0x1
+#define PIN_AP_DRV_LV3	0x1
+#define PIN_AP_DRV_LV4	0x2
+#define PIN_AP_DRV_LV5	0x2
+#define PIN_AP_DRV_LV6	0x3
+#define PIN_AP_DRV_LV7	0x3
+#define PIN_AP_DRV_LV8	0x3
+
+#define PIN_PM_DRV_LV1	0x0
+#define PIN_PM_DRV_LV2	0x1
+#define PIN_PM_DRV_LV3	0x2
+#define PIN_PM_DRV_LV4	0x3
+#define PIN_PM_DRV_LV5	0x4
+#define PIN_PM_DRV_LV6	0x5
+#define PIN_PM_DRV_LV7	0x5
+#define PIN_PM_DRV_LV8	0x5
+
+#define PIN_EXPAND(pin) #pin
+
+#define GPIO_KEY_WAKEUP		gpio-key,wakeup
+#define GPIO_KEY_NONE		gpio-key,none
+#define GPIO_KEY_CAN_DISABLE	linux,can-disable
+
+#define SEC_GPIO(src, handle, type, num)	SEC_ ##src## _GPIO(type, num)
+#define SEC_AP_GPIO(type, num)	PIN_EXPAND(type##-num)
+#define SEC_PM_GPIO(type, num)	PIN_EXPAND(type ##num)
+
+#define SEC_GPIO_REF(src, handle, type, num)	SEC_ ##src## _GPIO_REF(handle, num)
+#define SEC_AP_GPIO_REF(handle, num)	&handle num
+#define SEC_PM_GPIO_REF(handle, num)	&handle num
+#define SEC_GPIO_PHANDLE_ACTIVE(src, type, num)	SEC_GPIO_PHANDLE(type, num, active)
+#define SEC_GPIO_PHANDLE_SLEEP(src, type, num)	SEC_GPIO_PHANDLE(type, num, sleep)
+#define SEC_GPIO_PHANDLE(type, num, mode)	type##_##num##_##mode
+
+#define SEC_GPIO_NUM(src, handle, type, num)	num
+
+#define SEC_GPIO_TYPE(src, handle, type, num)	&handle
+
+#define GPIO_CONFIG(src, handle, type, num, func)			GPIO_ ##src## _CONFIG(type, num, func)
+#define GPIO_CONFIG_PUD(src, handle, type, num, func, pull)		GPIO_ ##src## _CONFIG_PUD(type, num, func, pull)
+#define GPIO_CONFIG_PUD_DRV(src, handle, type, num, func, pull, drv)	GPIO_ ##src## _CONFIG_PUD_DRV(type, num, func, pull, drv)
+
+#define GPIO_AP_CONFIG(_type, _num, _func)		\
+	samsung,pins = SEC_AP_GPIO(_type, _num);	\
+	samsung,pin-function = <PIN_AP_ ##_func>
+
+#define GPIO_AP_CONFIG_PUD(_type, _num, _func, _pull)	\
+	samsung,pins = SEC_AP_GPIO(_type, _num);	\
+	samsung,pin-function = <PIN_AP_ ##_func>;	\
+	samsung,pin-pud = <PIN_ ##_pull>
+
+#define GPIO_AP_CONFIG_PUD_DRV(_type, _num, _func, _pull, _drv)	\
+	samsung,pins = SEC_AP_GPIO(_type, _num);		\
+	samsung,pin-function = <PIN_AP_ ##_func>;		\
+	samsung,pin-pud = <PIN_ ##_pull>;			\
+	samsung,pin-drv = <PIN_AP_ ##_drv>
+
+#define GPIO_PM_CONFIG(_type, _num, _func)		\
+	pins = SEC_PM_GPIO(_type, _num);			\
+	PIN_PM_ ##_func				
+
+#define GPIO_PM_CONFIG_PUD(_type, _num, _func, _pull)	\
+	pins = SEC_PM_GPIO(_type, _num);		\
+	PIN_PM_ ##_func;				\
+	PIN_PM_ ##_pull
+
+#define GPIO_PM_CONFIG_PUD_DRV(_type, _num, _func, _pull, _drv)	\
+	pins = SEC_PM_GPIO(_type, _num);			\
+	PIN_PM_ ##_func;					\
+	PIN_PM_ ##_pull;					\
+	pmic-gpio,drive-strength = <PIN_PM_ ##_drv>
+
+#define SEC_ADC(type, num) <&type num>
+#define SEC_ADC_OPT(type, num) ,<&type num>
+
+#define GPIO_KEY_CONFIG(_code, _gpio, _wakeup, _interval)	\
+	label = PIN_EXPAND(_code);							\
+	linux,code = <_code>;						\
+	gpios = <_gpio 0xf>;						\
+	GPIO_KEY_ ##_wakeup;						\
+	debounce-interval = <_interval>
+
+#define SEC_INTERFACE_REF(type, num)	&type num
+
+
+/* #include "../sensorhub_shub.dtsi" */              /* From sensorhub_shub.py */
+#if 0
+&${sensor_vdd_1p8} {
+	regulator-name = "VDD_SENSOR_1P8";
+};
+#endif
+#if 0
+&${gpio_sensor_ldo_en_parent} {
+	shub_sensor_ldo_en: shub-sensor-ldo-en {
+		samsung,pins = SEC_GPIO(${gpio_sensor_ldo_en});
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+#endif
+#if 0
+&${gpio_prox_ldo_en_parent} {
+	shub_prox_ldo_en: shub-prox-ldo-en {
+		samsung,pins = SEC_GPIO(${gpio_prox_ldo_en});
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+#endif
+#if 0
+&${gpio_pogo_int_parent} {
+	shub_pogo_int: shub-pogo-int {
+		GPIO_CONFIG_PUD_DRV(${gpio_pogo_int}, FUNC_INPUT_WAKEUP, PULL_NONE, DRV_LV1);
+	};
+};
+#endif
+#if 0
+&${gpio_hall_ic_int_parent} {
+	shub_hall_ic_int: shub-hall-ic-int {
+		samsung,pins = SEC_GPIO(${gpio_hall_ic_int});
+		samsung,pin-function = <0>;
+		samsung,pin-pud = <0>;
+	};
+};
+
+&contexthub_0 {
+    pinctrl-names = "default";
+	pinctrl-0 = <&shub_hall_ic_int>;
+};
+#endif
+
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			shub {
+				pinctrl-names = "default";
+#if 0 || 0 || 0
+				pinctrl-0 = <
+#if 0
+				&shub_sensor_ldo_en
+#endif
+#if 0
+				&shub_prox_ldo_en
+#endif
+#if 0
+				&shub_pogo_int
+#endif
+>;
+#endif
+
+#if 0
+				sensor-vdd-regulator = "VDD_SENSOR_1P8";
+#endif
+
+#if 0
+				mag-check-nfc = <SEC_GPIO_REF(${gpio_nfc_check}) 0>;
+#endif
+
+#if 0
+				pogo-int = <SEC_GPIO_REF(${gpio_pogo_int}) 0>;
+#endif
+
+#if 0
+				sensor-ldo-en = <SEC_GPIO_REF(${gpio_sensor_ldo_en}) 0>;
+#endif
+#if 0
+				prox-ldo-en = <SEC_GPIO_REF(${gpio_prox_ldo_en}) 0>;
+#endif
+			};
+		};
+	};
+};
+
+/* #include "../vibrator_vib_info.dtsi" */           /* From vibrator_vib_info.py */
+
+&smd {
+	vib_info: vibrator_info {
+		status = "okay";
+		compatible = "samsung,vib-info";
+		functions = "";
+#if 0
+		samsung,intensities = <>;
+#else
+		samsung,intensities = <>;
+#endif
+
+#if 0
+		samsung,haptic_intensities = <>;
+#else
+		samsung,haptic_intensities = <>;
+#endif
+	};
+};
+
+/* #include "../display_s6e8fc3_a18.dtsi" */         /* From display_s6e8fc3_a18.py */
+/*
+ * Samsung Exynos SoC series Panel driver
+ *
+ * Copyright (c) 2020 Samsung Electronics Co., Ltd
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#include <dt-bindings/display/panel-display.h>
+
+&dsim_modes {
+	1080x2340@90hs {
+		exynos,pmsk = <
+			0x04 0x8A 0x02 0x2762 /* p m s k */
+			0x00 0x00 0x0 0x0
+			0x0 0x0 0x0 0x0
+			0x0 0x0
+			>;
+		exynos,hs-clk = <898>;
+		exynos,esc-clk = <20>;
+		exynos,cmd_underrun_cnt = <2188>;
+	};
+	1080x2340@60hs {
+		exynos,pmsk = <
+			0x04 0x8A 0x02 0x2762 /* p m s k */
+			0x00 0x00 0x0 0x0
+			0x0 0x0 0x0 0x0
+			0x0 0x0
+			>;
+		exynos,hs-clk = <898>;
+		exynos,esc-clk = <20>;
+		exynos,cmd_underrun_cnt = <2188>;
+	};
+};
+
+/ {
+	fragment@panel_display_mode {
+		target-path = "/";
+		__overlay__ {
+			a18_panel_dsc_picture_parameter_set_fhd:
+			a18_panel_dsc_picture_parameter_set_fhd {
+					/* NOTE: Array must be 128bytes */
+					picture_parameter_set = /bits/ 8 <
+						0x11 0x00 0x00 0x89 0x30 0x80 0x09 0x24
+						0x04 0x38 0x00 0x2D 0x02 0x1C 0x02 0x1C
+						0x02 0x00 0x02 0x0E 0x00 0x20 0x04 0x5A
+						0x00 0x07 0x00 0x0C 0x02 0x2F 0x02 0x43
+						0x18 0x00 0x10 0xF0 0x03 0x0C 0x20 0x00
+						0x06 0x0B 0x0B 0x33 0x0E 0x1C 0x2A 0x38
+						0x46 0x54 0x62 0x69 0x70 0x77 0x79 0x7B
+						0x7D 0x7E 0x01 0x02 0x01 0x00 0x09 0x40
+						0x09 0xBE 0x19 0xFC 0x19 0xFA 0x19 0xF8
+						0x1A 0x38 0x1A 0x78 0x1A 0xB6 0x2A 0xF6
+						0x2B 0x34 0x2B 0x74 0x3B 0x74 0x6B 0xF4
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+					>;
+			};
+			a18_panel_display_modes:
+			a18_panel_display_modes {
+				native-mode = <&a18_panel_display_mode_1080x2340_90hs>;
+				exposed-mode = <
+					&a18_panel_display_mode_1080x2340_90hs
+					&a18_panel_display_mode_1080x2340_60hs
+				>;
+
+				/* fhd */
+				a18_panel_display_mode_1080x2340_90hs:
+				a18_panel_display_mode_1080x2340_90hs {
+					id = PANEL_DISPLAY_MODE_1080x2340_90HS;
+					width = <1080>;
+					height = <2340>;
+					/* timing parameters */
+					refresh_rate = <90>;			/* logical refresh rate */
+					refresh_mode = <REFRESH_MODE_HS>;
+					panel_refresh_rate = <90>;		/* panel internal refresh rate */
+					panel_refresh_mode = <PANEL_REFRESH_MODE_HS>;
+					panel_te_st = <0>;				/* te rising */
+					panel_te_ed = <0>;				/* te falling */
+					panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+					panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+
+					panel_video_mode;
+					panel_h_porch = <60 162 34>;
+					panel_v_porch = <18 48 2>;
+					/* dsc parameters */
+					dsc_en = <1>;			/* 0:Disable, 1:Enable */
+					dsc_cnt = <1>;			/* used DSC count */
+					dsc_slice_num = <2>;	/* count of dsc slice */
+					dsc_slice_w = <540>;	/* width of dsc slice */
+					dsc_slice_h = <45>;	/* height of dsc slice */
+					dsc_picture_parameter_set = <&a18_panel_dsc_picture_parameter_set_fhd>;
+
+					/* dsi parameters */
+					cmd_lp_ref = <1761>;
+
+					/*qos parameters */
+					disp_qos_fps = <90>;
+				};
+
+				a18_panel_display_mode_1080x2340_60hs:
+				a18_panel_display_mode_1080x2340_60hs {
+					id = PANEL_DISPLAY_MODE_1080x2340_60HS;
+					width = <1080>;
+					height = <2340>;
+					/* timing parameters */
+					refresh_rate = <60>;			/* logical refresh rate */
+					refresh_mode = <REFRESH_MODE_HS>;
+					panel_refresh_rate = <60>;		/* panel internal refresh rate */
+					panel_refresh_mode = <PANEL_REFRESH_MODE_HS>;
+					panel_te_st = <0>;				/* te rising */
+					panel_te_ed = <0>;				/* te falling */
+					panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+					panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+
+					panel_video_mode;
+					panel_h_porch = <60 162 34>;
+					panel_v_porch = <18 1252 2>;
+
+					/* dsc parameters */
+					dsc_en = <1>;			/* 0:Disable, 1:Enable */
+					dsc_cnt = <1>;			/* used DSC count */
+					dsc_slice_num = <2>;	/* count of dsc slice */
+					dsc_slice_w = <540>;	/* width of dsc slice */
+					dsc_slice_h = <45>;	/* height of dsc slice */
+					dsc_picture_parameter_set = <&a18_panel_dsc_picture_parameter_set_fhd>;
+
+					/* dsi parameters */
+					cmd_lp_ref = <7474>;
+
+					/*qos parameters */
+					disp_qos_fps = <90>;
+				};
+			};
+		};
+	};
+};
+
+
+/ {
+	fragment@panel_drv {
+		target-path = "/";
+		__overlay__ {
+			panel_drv_0: panel_drv_0 {
+				status = "okay";
+				compatible = "samsung,panel-drv";
+				panel,id = <0>;
+
+				s6e8fc3_a18_power_ctrl:
+				s6e8fc3_a18_power_ctrl {
+					actions {
+						fc3_a18_vci_on: vci-on {
+							type = <PCTRL_REGULATOR_ENABLE>;
+							reg = <&ddi_vci>;
+						};
+						fc3_a18_vdd3_on: vdd3-on {
+							type = <PCTRL_REGULATOR_ENABLE>;
+							reg = <&ddi_vdd3>;
+						};
+						fc3_a18_vci_off: vci-off {
+							type = <PCTRL_REGULATOR_DISABLE>;
+							reg = <&ddi_vci>;
+						};
+						fc3_a18_vdd3_off: vdd3-off {
+							type = <PCTRL_REGULATOR_DISABLE>;
+							reg = <&ddi_vdd3>;
+						};
+						fc3_a18_delay_1ms: delay-1ms {
+							type = <PCTRL_DELAY_MSLEEP>;
+							value = <1>;
+						};
+						fc3_a18_delay_10ms: delay-10ms {
+							type = <PCTRL_DELAY_MSLEEP>;
+							value = <10>;
+						};
+						fc3_a18_reset_high: reset-high {
+							type = <PCTRL_GPIO_ENABLE>;
+							gpio = <&disp_reset>;
+						};
+						fc3_a18_reset_low: reset-low {
+							type = <PCTRL_GPIO_DISABLE>;
+							gpio = <&disp_reset>;
+						};
+					};
+					sequences {
+						panel_boot_on = <&fc3_a18_vci_on &fc3_a18_vdd3_on>;
+						panel_power_on = <
+								&fc3_a18_vdd3_on &fc3_a18_delay_1ms &fc3_a18_vci_on &fc3_a18_delay_10ms
+								&fc3_a18_reset_high &fc3_a18_delay_1ms
+								&fc3_a18_reset_low &fc3_a18_delay_1ms
+								&fc3_a18_reset_high &fc3_a18_delay_10ms
+						>;
+						panel_power_off = <&fc3_a18_reset_low &fc3_a18_delay_1ms &fc3_a18_vci_off &fc3_a18_delay_1ms &fc3_a18_vdd3_off>;
+					};
+				};
+
+				s6e8fc3_a18_ap:s6e8fc3_a18_ap {
+					SLSI,size = <71 154>;	/* 70.848 mm x 153.504 mm */
+					SLSI,hdr_num = <0>;
+				};
+
+
+				panels {
+					s6e8fc3_a18: s6e8fc3_a18 {
+						panel-name = "s6e8fc3_a18";
+						ap-vendor-setting = <&s6e8fc3_a18_ap>;
+						display-mode = <&a18_panel_display_modes>;
+						power-ctrl = <&s6e8fc3_a18_power_ctrl>;
+						dqe-suffix = "s6e8fc3_a18";
+						id-mask = <
+							PANEL_ID(0x800003) PANEL_MASK(0xFFFFFF)
+						>;
+					};
+				};
+			};
+		};
+	};
+};
+
+
+/* #include "../common/input_booster_s5e8365.dtsi" *//* From input_booster_s5e8365.py */
+/*
+ * Samsung Mobile Input-Booster device tree
+ *
+ * Copyright (c) 2018 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+&smd {
+	input_booster {
+		status = "okay";
+		compatible = "input_booster";
+		resValcount = "3";
+		max_resource_count = "7";
+		max_cluster_count = "3";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* Each Cpu Cluster Start Cpu */
+		cpu_cluster_policy = "6,0";
+		/* < CLUSTER2, CLUSTER1, CLUSTER0, MIF, INT, HMP, UCC> */
+		ib_release_values = "0,0,0,0,0,0,0";
+		/* Select Allowed Resource Index Group */
+		allowed_resources = "1,3,4";
+		
+		/* Mode Number 
+		 *	DEFAULT_MODE = 0;
+		 *	DISABLE_MODE = 1;
+		 *	SIP_MODE = 2;
+		 *	GAME_MODE = 3;
+		 */
+
+		booster@1 {
+			booster,label = "Disable_Mode";
+			booster,mode = "1";
+			booster_key@1 {
+				input_booster,label = "Touch_Disable";
+				input_booster,type = <2>;	/* BOOSTER_DEVICE_TOUCH */
+				/* Time table */
+				input_booster,head_time = <0>;
+				input_booster,tail_time = <0>;
+				input_booster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "CPU";
+						resource,id = "1";
+						resource,value = <0 0>;
+					};
+				};
+			};
+		};
+
+		booster@2 {
+			booster,label = "Sip_Mode";
+			booster,mode = "2";
+			booster_key@1 {
+				input_booster,label = "sip_touch";
+				input_booster,type = <2>;	/* BOOSTER_DEVICE_TOUCH */
+				/* Time table */
+				input_booster,head_time = <170>;
+				input_booster,tail_time = <0>;
+				input_booster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "CPU";
+						resource,id = "1";
+						resource,value = <1152000 0>;
+					};
+				};
+			};
+		};
+
+		booster@3 {
+			booster,label = "Game_Mode";
+			booster,mode = "3";
+			booster_key@1 {
+				input_booster,label = "GAME_MT";
+				input_booster,type = <3>;	/* BOOSTER_DEVICE_MULTITOUCH */
+				/* Time table */
+				input_booster,head_time = <0>;
+				input_booster,tail_time = <0>;
+				input_booster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "CPU";
+						resource,id = "1";
+						resource,value = <0 0>;
+					};
+				};
+			};
+		};
+
+		booster@4 {
+			booster,label = "input_booster";
+			booster,mode = "0";
+
+			booster_key@1 {
+				input_booster,label = "key";
+				input_booster,type = <0>;	/* BOOSTER_DEVICE_KEY */
+
+				/* Time table */
+				input_booster,head_time = <500>;
+				input_booster,tail_time = <0>;
+
+				/* resource Table Sequentially identified with index
+				 * CLUSTER2's ID & Index : 0
+				 * CLUSTER1's ID & Index : 1
+				 * CLUSTER0's ID & Index : 2
+				 * MIF's ID & Index      : 3
+				 * INT's ID & Index      : 4
+				 * HMP's ID & Index      : 5
+				 * UCC's ID & Index      : 6
+				 */
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1344000 0>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <0 0>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+
+			booster_key@2 {
+				input_booster,label = "touchkey";
+				input_booster,type = <1>;	/* BOOSTER_DEVICE_TOUCHKEY */
+
+				/* Time table */
+				input_booster,head_time = <200>;
+				input_booster,tail_time = <0>;
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1344000 0>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <0 0>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+
+			booster_key@3 {
+				input_booster,label = "touch";
+				input_booster,type = <2>;	/* BOOSTER_DEVICE_TOUCH */
+
+				/* Time table */
+				input_booster,head_time = <130>;
+				input_booster,tail_time = <500>;
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1152000 1056000>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <1014000 1014000>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+
+			booster_key@4 {
+				input_booster,label = "multitouch";
+				input_booster,type = <3>;	/* BOOSTER_DEVICE_MULTITOUCH */
+
+				/* Time table */
+				input_booster,head_time = <1000>;
+				input_booster,tail_time = <500>;
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1344000 1056000>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <1014000 1014000>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+
+			booster_key@5 {
+				input_booster,label = "keyboard";
+				input_booster,type = <4>;	/* BOOSTER_DEVICE_KEYBOARD */
+
+				/* Time table */
+				input_booster,head_time = <130>;
+				input_booster,tail_time = <0>;
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1344000 1344000>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <1014000 1014000>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+
+			booster_key@6 {
+				input_booster,label = "MOUSE";
+				input_booster,type = <5>;	/* BOOSTER_DEVICE_MOUSE */
+
+				/* Time table */
+				input_booster,head_time = <130>;
+				input_booster,tail_time = <500>;
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1344000 768000>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <1014000 1014000>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+
+			booster_key@7 {
+				input_booster,label = "mouse_wheel";
+				input_booster,type = <6>;	/* BOOSTER_DEVICE_MOUSE */
+
+				/* Time table */
+				input_booster,head_time = <130>;
+				input_booster,tail_time = <0>;
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1344000 0>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <1014000 0>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+
+			booster_key@8 {
+				input_booster,label = "pen_hover";
+				input_booster,type = <7>;	/* BOOSTER_DEVICE_MOUSE */
+
+				/* Time table */
+				input_booster,head_time = <130>;
+				input_booster,tail_time = <500>;
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1344000 960000>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <0 0>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+
+			booster_key@9 {
+				input_booster,label = "pen";
+				input_booster,type = <8>;	/* BOOSTER_DEVICE_MOUSE */
+
+				/* Time table */
+				input_booster,head_time = <200>;
+				input_booster,tail_time = <600>;
+
+				/* Input Booster Resource Frequency */
+				inputbooster,resource {
+					compatible = "resource";
+					resource@1 {
+						resource,label = "cluster1";
+						resource,id = "1";
+						resource,value = <1728000 1152000>;
+					};
+
+					resource@4 {
+						resource,label = "mif";
+						resource,id = "3";
+						resource,value = <1014000 1014000>;
+					};
+
+					resource@5 {
+						resource,label = "int";
+						resource,id = "4";
+						resource,value = <0 0>;
+					};
+				};
+			};
+			/* If you need to add new key type, add it this position */
+		};
+	};
+};
+
+/* #include "../sm5714b_charger.dtsi" */             /* From sm5714b_charger.py */
+#if 0
+&${pogo_int_gpio_parent} {
+	pogo_int_default: pogo_int_default {
+		GPIO_CONFIG_PUD(${pogo_int_gpio}, FUNC_INPUT_WAKEUP, PULL_NONE);
+	};
+};
+#endif
+
+&smd {
+    sm5714b_charger: sm5714b-charger {
+		status = "disable";
+		compatible = "samsung,sm5714b-charger";
+
+#if 0
+		pinctrl-names = "default";
+		pinctrl-0 = <&pogo_int_default>;
+		charger,pogo_int = <SEC_GPIO_REF(${pogo_int_gpio}) 0>; /* POGO_INT */
+#endif
+	};
+
+	battery {
+		battery,otg_name = "sm5714b-otg";
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/charger/sm5714b/dts/a18/sm5714b_charger.dtsi */
+&sm5714b_charger {
+	sm5714b,chg_float_voltage_down_en = <1>;
+	sm5714b,chg_float_voltage_down_offset_mv = <20>;
+};
+
+/* #include "../nc.dtsi" */                          /* From nc.py */
+#define LEGO_IS_USE_NC
+#define LEGO_IS_USE(x, ...) !defined(LEGO_IS_USE_##x)
+
+/* #include "../sensorhub_s5e8365.dtsi" */           /* From sensorhub_s5e8365.py */
+&contexthub_0 {
+	multi-os = "disabled";
+};
+
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			shub {
+				compatible = "shub";
+			};
+		};
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/sensorhub/lsi/s5e8365/dts/sensorhub_s5e8365.a18.dtsi */
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			shub {
+				acc-lsm6dsvtr-position = <2>;
+				mag-mxg4300s-position = <0>;
+				mag-mxg4300s-array = /bits/ 8 <0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0>;
+				mag-ak09918c-position = <0>;
+				mag-ak09918c-array = /bits/ 8 <15 87 53 13 153 204 0 130 210 55 239 115 158 28 254 232 1 241 116 226 193 255 250 143 11 77 13>;
+				light-position = /bits/ 32 <43 72 9 45 3 0>;
+				brightness-array-len = <11>;
+				brightness-array = /bits/ 32 <19 48 54 58 63 67 70 73 75 77 100>;
+			};
+		};
+	};
+};
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/sensorhub/lsi/s5e8365/dts/sensorhub_s5e8365.a18.03.dtsi */
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			shub {
+				acc-lsm6dsvtr-position = <1>;
+			};
+		};
+	};
+};
+/* #include "../display_db7f2010b_a18.dtsi" */       /* From display_db7f2010b_a18.py */
+/*
+ * Samsung Exynos SoC series Panel driver
+ *
+ * Copyright (c) 2020 Samsung Electronics Co., Ltd
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#include <dt-bindings/display/panel-display.h>
+#include "../display_db7f2010b_a18_adaptive_mipi.dtsi"
+
+&dsim_modes {
+	1080x2340@90hs {
+		exynos,pmsk = <
+			0x04 0x8A 0x02 0x2762 /* p m s k */
+			0x00 0x00 0x0 0x0
+			0x0 0x0 0x0 0x0
+			0x0 0x0
+			>;
+		exynos,hs-clk = <898>;
+		exynos,esc-clk = <20>;
+		exynos,cmd_underrun_cnt = <2188>;
+	};
+	1080x2340@60hs {
+		exynos,pmsk = <
+			0x04 0x8A 0x02 0x2762 /* p m s k */
+			0x00 0x00 0x0 0x0
+			0x0 0x0 0x0 0x0
+			0x0 0x0
+			>;
+		exynos,hs-clk = <898>;
+		exynos,esc-clk = <20>;
+		exynos,cmd_underrun_cnt = <2188>;
+	};
+};
+
+&drmdsim_0 {
+	hs_pll_timing = <&db7f2010b_a18_dsim_hs_pll_timing>;
+};
+
+/ {
+	fragment@panel_display_mode {
+		target-path = "/";
+		__overlay__ {
+			db7f2010b_a18_panel_dsc_picture_parameter_set_default:
+			db7f2010b_a18_panel_dsc_picture_parameter_set_default {
+					picture_parameter_set = /bits/ 8 <
+						0x11 0x00 0x00 0x89 0x30 0x80 0x09 0x24
+						0x04 0x38 0x00 0x2D 0x02 0x1C 0x02 0x1C
+						0x02 0x00 0x02 0x0E 0x00 0x20 0x04 0x5A
+						0x00 0x07 0x00 0x0C 0x02 0x2F 0x02 0x43
+						0x18 0x00 0x10 0xF0 0x03 0x0C 0x20 0x00
+						0x06 0x0B 0x0B 0x33 0x0E 0x1C 0x2A 0x38
+						0x46 0x54 0x62 0x69 0x70 0x77 0x79 0x7B
+						0x7D 0x7E 0x01 0x02 0x01 0x00 0x09 0x40
+						0x09 0xBE 0x19 0xFC 0x19 0xFA 0x19 0xF8
+						0x1A 0x38 0x1A 0x78 0x1A 0xB6 0x2A 0xF6
+						0x2B 0x34 0x2B 0x74 0x3B 0x74 0x6B 0xF4
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+					>;
+			};
+
+			db7f2010b_a18_panel_display_modes:
+			db7f2010b_a18_panel_display_modes {
+				native-mode = <&db7f2010b_a18_panel_display_mode_1080x2340_90hs>;
+				exposed-mode = <
+					&db7f2010b_a18_panel_display_mode_1080x2340_90hs
+					&db7f2010b_a18_panel_display_mode_1080x2340_60hs
+				>;
+
+				/* fhd */
+				db7f2010b_a18_panel_display_mode_1080x2340_90hs:
+				db7f2010b_a18_panel_display_mode_1080x2340_90hs {
+					id = PANEL_DISPLAY_MODE_1080x2340_90HS;
+					width = <1080>;
+					height = <2340>;
+					/* timing parameters */
+					refresh_rate = <90>;			/* logical refresh rate */
+					refresh_mode = <REFRESH_MODE_HS>;
+					panel_refresh_rate = <90>;		/* panel internal refresh rate */
+					panel_refresh_mode = <PANEL_REFRESH_MODE_HS>;
+					panel_te_st = <0>;				/* te rising */
+					panel_te_ed = <0>;				/* te falling */
+					panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+					panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+
+					panel_video_mode;
+					panel_h_porch = <69 162 34>;
+					panel_v_porch = <26 48 2>;
+					/* dsc parameters */
+					dsc_en = <1>;			/* 0:Disable, 1:Enable */
+					dsc_cnt = <1>;			/* used DSC count */
+					dsc_slice_num = <2>;	/* count of dsc slice */
+					dsc_slice_w = <540>;	/* width of dsc slice */
+					dsc_slice_h = <45>;	/* height of dsc slice */
+					dsc_picture_parameter_set = <&db7f2010b_a18_panel_dsc_picture_parameter_set_default>;
+					/* dsi parameters */
+					cmd_lp_ref = <1761>;
+
+					/*qos parameters */
+					disp_qos_fps = <90>;
+				};
+
+				db7f2010b_a18_panel_display_mode_1080x2340_60hs:
+				db7f2010b_a18_panel_display_mode_1080x2340_60hs {
+					id = PANEL_DISPLAY_MODE_1080x2340_60HS;
+					width = <1080>;
+					height = <2340>;
+					/* timing parameters */
+					refresh_rate = <60>;			/* logical refresh rate */
+					refresh_mode = <REFRESH_MODE_HS>;
+					panel_refresh_rate = <60>;		/* panel internal refresh rate */
+					panel_refresh_mode = <PANEL_REFRESH_MODE_HS>;
+					panel_te_st = <0>;				/* te rising */
+					panel_te_ed = <0>;				/* te falling */
+					panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+					panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+
+					panel_video_mode;
+					panel_h_porch = <69 162 34>;
+					panel_v_porch = <26 1256 2>;
+
+					/* dsc parameters */
+					dsc_en = <1>;			/* 0:Disable, 1:Enable */
+					dsc_cnt = <1>;			/* used DSC count */
+					dsc_slice_num = <2>;	/* count of dsc slice */
+					dsc_slice_w = <540>;	/* width of dsc slice */
+					dsc_slice_h = <45>;	/* height of dsc slice */
+					dsc_picture_parameter_set = <&db7f2010b_a18_panel_dsc_picture_parameter_set_default>;
+
+					/* dsi parameters */
+					cmd_lp_ref = <7474>;
+
+					/*qos parameters */
+					disp_qos_fps = <90>;
+
+				};
+			};
+		};
+	};
+};
+
+
+/ {
+	fragment@panel_drv {
+		target-path = "/";
+		__overlay__ {
+			panel_drv_0: panel_drv_0 {
+				status = "okay";
+				compatible = "samsung,panel-drv";
+				panel,id = <0>;
+
+				db7f2010b_a18_power_ctrl:
+				db7f2010b_a18_power_ctrl {
+					actions {
+						db7f2010b_a18_vci_on: vci-on {
+							type = <PCTRL_REGULATOR_ENABLE>;
+							reg = <&ddi_vci>;
+						};
+						db7f2010b_a18_vdd3_on: vdd3-on {
+							type = <PCTRL_REGULATOR_ENABLE>;
+							reg = <&ddi_vdd3>;
+						};
+						db7f2010b_a18_vci_off: vci-off {
+							type = <PCTRL_REGULATOR_DISABLE>;
+							reg = <&ddi_vci>;
+						};
+						db7f2010b_a18_vdd3_off: vdd3-off {
+							type = <PCTRL_REGULATOR_DISABLE>;
+							reg = <&ddi_vdd3>;
+						};
+						db7f2010b_a18_delay_1ms: delay-1ms {
+							type = <PCTRL_DELAY_MSLEEP>;
+							value = <1>;
+						};
+						db7f2010b_a18_delay_10ms: delay-10ms {
+							type = <PCTRL_DELAY_MSLEEP>;
+							value = <10>;
+						};
+						db7f2010b_a18_reset_high: reset-high {
+							type = <PCTRL_GPIO_ENABLE>;
+							gpio = <&disp_reset>;
+						};
+						db7f2010b_a18_reset_low: reset-low {
+							type = <PCTRL_GPIO_DISABLE>;
+							gpio = <&disp_reset>;
+						};
+					};
+					sequences {
+						panel_boot_on = <&db7f2010b_a18_vci_on &db7f2010b_a18_vdd3_on>;
+						panel_power_on = <
+								&db7f2010b_a18_vdd3_on &db7f2010b_a18_delay_1ms &db7f2010b_a18_vci_on &db7f2010b_a18_delay_10ms
+								&db7f2010b_a18_reset_high &db7f2010b_a18_delay_1ms
+								&db7f2010b_a18_reset_low &db7f2010b_a18_delay_1ms
+								&db7f2010b_a18_reset_high &db7f2010b_a18_delay_10ms
+						>;
+						panel_power_off = <&db7f2010b_a18_reset_low &db7f2010b_a18_delay_1ms &db7f2010b_a18_vci_off &db7f2010b_a18_delay_10ms &db7f2010b_a18_vdd3_off>;
+					};
+				};
+
+				db7f2010b_a18_ap:db7f2010b_a18_ap {
+					MTK,size = <71 154>;       /* 70.524 x 152.802 */
+					MTK,timing,dsi-hs-clk = <898>;
+					MTK,data_lane = <4>;		/* number of using data lane */
+
+					/* DSI phy timing */
+					/* WARN: remove this if not needed. */
+					MTK,phy_timcon-lpx = <7>;
+
+					/* RDMA underflow -> DSI underrun */
+					/* ALPS08461394 */
+					MTK,disable_rdma_underflow = <1>;
+					
+					/* DB7F2010B PPS setting */
+					MTK,pps_rate_control_m = <1>;
+
+
+					SLSI,size = <71 154>;
+					SLSI,hdr_num = <0>;
+				};
+
+				panels {
+					db7f2010b_a18: db7f2010b_a18 {
+						panel-name = "db7f2010b_a18";
+						ap-vendor-setting = <&db7f2010b_a18_ap>;
+						display-mode = <&db7f2010b_a18_panel_display_modes>;
+						power-ctrl = <&db7f2010b_a18_power_ctrl>;
+						sdp-adaptive-mipi = <&db7f2010b_a18_sdp_adaptive_mipi_info>;
+						dqe-suffix = "db7f2010b_a18";
+						id-mask = <
+							PANEL_ID(0x805040) PANEL_MASK(0xFFFFF0)
+							PANEL_ID(0x000000) PANEL_MASK(0x000000)
+						>;
+					};
+				};
+			};
+		};
+	};
+};
+
+
+/* #include "../display_d2i1002a_a18.dtsi" */        /* From display_d2i1002a_a18.py */
+/*
+ * Samsung Exynos SoC series Panel driver
+ *
+ * Copyright (c) 2020 Samsung Electronics Co., Ltd
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#include <dt-bindings/display/panel-display.h>
+
+&dsim_modes {
+	1080x2340@120hs {
+		exynos,pmsk = <
+			0x04 0x8A 0x02 0x2762 /* p m s k */
+			0x00 0x00 0x0 0x0
+			0x0 0x0 0x0 0x0
+			0x0 0x0
+			>;
+		exynos,hs-clk = <898>;
+		exynos,esc-clk = <20>;
+		exynos,cmd_underrun_cnt = <2188>;
+	};
+	1080x2340@60hs {
+		exynos,pmsk = <
+			0x04 0x8A 0x02 0x2762 /* p m s k */
+			0x00 0x00 0x0 0x0
+			0x0 0x0 0x0 0x0
+			0x0 0x0
+			>;
+		exynos,hs-clk = <898>;
+		exynos,esc-clk = <20>;
+		exynos,cmd_underrun_cnt = <2188>;
+	};
+};
+
+/ {
+	fragment@panel_display_mode {
+		target-path = "/";
+		__overlay__ {
+			d2i1002a_a18_panel_dsc_picture_parameter_set_fhd:
+			d2i1002a_a18_panel_dsc_picture_parameter_set_fhd {
+					/* NOTE: Array must be 128bytes */
+					picture_parameter_set = /bits/ 8 <
+						0x11 0x00 0x00 0x89 0x30 0x80 0x09 0x24
+						0x04 0x38 0x00 0x2D 0x02 0x1C 0x02 0x1C
+						0x02 0x00 0x02 0x0E 0x00 0x20 0x04 0x5A
+						0x00 0x07 0x00 0x0C 0x02 0x2F 0x02 0x43
+						0x18 0x00 0x10 0xF0 0x03 0x0C 0x20 0x00
+						0x06 0x0B 0x0B 0x33 0x0E 0x1C 0x2A 0x38
+						0x46 0x54 0x62 0x69 0x70 0x77 0x79 0x7B
+						0x7D 0x7E 0x01 0x02 0x01 0x00 0x09 0x40
+						0x09 0xBE 0x19 0xFC 0x19 0xFA 0x19 0xF8
+						0x1A 0x38 0x1A 0x78 0x1A 0xB6 0x2A 0xF6
+						0x2B 0x34 0x2B 0x74 0x3B 0x74 0x6B 0xF4
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+						0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00
+					>;
+			};
+			d2i1002a_a18_panel_display_modes:
+			d2i1002a_a18_panel_display_modes {
+				native-mode = <&d2i1002a_a18_panel_display_mode_1080x2340_120hs>;
+				exposed-mode = <
+					&d2i1002a_a18_panel_display_mode_1080x2340_120hs
+					&d2i1002a_a18_panel_display_mode_1080x2340_60hs
+				>;
+
+				/* fhd */
+				d2i1002a_a18_panel_display_mode_1080x2340_120hs:
+				d2i1002a_a18_panel_display_mode_1080x2340_120hs {
+					id = PANEL_DISPLAY_MODE_1080x2340_120HS;
+					width = <1080>;
+					height = <2340>;
+					/* timing parameters */
+					refresh_rate = <120>;			/* logical refresh rate */
+					refresh_mode = <REFRESH_MODE_HS>;
+					panel_refresh_rate = <120>;		/* panel internal refresh rate */
+					panel_refresh_mode = <PANEL_REFRESH_MODE_HS>;
+					panel_te_st = <0>;				/* te rising */
+					panel_te_ed = <0>;				/* te falling */
+					panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+					panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+
+					panel_video_mode;
+					panel_h_porch = <30 66 16>;
+					panel_v_porch = <14 44 2>;
+					/* dsc parameters */
+					dsc_en = <1>;			/* 0:Disable, 1:Enable */
+					dsc_cnt = <1>;			/* used DSC count */
+					dsc_slice_num = <2>;	/* count of dsc slice */
+					dsc_slice_w = <540>;	/* width of dsc slice */
+					dsc_slice_h = <45>;	/* height of dsc slice */
+					dsc_picture_parameter_set = <&d2i1002a_a18_panel_dsc_picture_parameter_set_fhd>;
+
+					/* dsi parameters */
+					cmd_lp_ref = <1761>;
+
+					/*qos parameters */
+					disp_qos_fps = <120>;
+				};
+
+				d2i1002a_a18_panel_display_mode_1080x2340_60hs:
+				d2i1002a_a18_panel_display_mode_1080x2340_60hs {
+					id = PANEL_DISPLAY_MODE_1080x2340_60HS;
+					width = <1080>;
+					height = <2340>;
+					/* timing parameters */
+					refresh_rate = <60>;			/* logical refresh rate */
+					refresh_mode = <REFRESH_MODE_HS>;
+					panel_refresh_rate = <60>;		/* panel internal refresh rate */
+					panel_refresh_mode = <PANEL_REFRESH_MODE_HS>;
+					panel_te_st = <0>;				/* te rising */
+					panel_te_ed = <0>;				/* te falling */
+					panel_te_sw_skip_count = <0>;	/* s/w te modulation */
+					panel_te_hw_skip_count = <0>;	/* h/w te modulation */
+
+					panel_video_mode;
+					panel_h_porch = <30 66 16>;
+					panel_v_porch = <14 2444 2>;
+
+					/* dsc parameters */
+					dsc_en = <1>;			/* 0:Disable, 1:Enable */
+					dsc_cnt = <1>;			/* used DSC count */
+					dsc_slice_num = <2>;	/* count of dsc slice */
+					dsc_slice_w = <540>;	/* width of dsc slice */
+					dsc_slice_h = <45>;	/* height of dsc slice */
+					dsc_picture_parameter_set = <&d2i1002a_a18_panel_dsc_picture_parameter_set_fhd>;
+
+					/* dsi parameters */
+					cmd_lp_ref = <7474>;
+
+					/*qos parameters */
+					disp_qos_fps = <120>;
+				};
+			};
+		};
+	};
+};
+
+
+/ {
+	fragment@panel_drv {
+		target-path = "/";
+		__overlay__ {
+			panel_drv_0: panel_drv_0 {
+				status = "okay";
+				compatible = "samsung,panel-drv";
+				panel,id = <0>;
+
+				d2i1002a_a18_power_ctrl:
+				d2i1002a_a18_power_ctrl {
+					actions {
+						d2i_a18_vci_on: vci-on {
+							type = <PCTRL_REGULATOR_ENABLE>;
+							reg = <&ddi_vci>;
+						};
+						d2i_a18_vdd3_on: vdd3-on {
+							type = <PCTRL_REGULATOR_ENABLE>;
+							reg = <&ddi_vdd3>;
+						};
+						d2i_a18_vci_off: vci-off {
+							type = <PCTRL_REGULATOR_DISABLE>;
+							reg = <&ddi_vci>;
+						};
+						d2i_a18_vdd3_off: vdd3-off {
+							type = <PCTRL_REGULATOR_DISABLE>;
+							reg = <&ddi_vdd3>;
+						};
+						d2i_a18_delay_1ms: delay-1ms {
+							type = <PCTRL_DELAY_MSLEEP>;
+							value = <1>;
+						};
+						d2i_a18_delay_2ms: delay-2ms {
+							type = <PCTRL_DELAY_MSLEEP>;
+							value = <2>;
+						};
+						d2i_a18_delay_10ms: delay-10ms {
+							type = <PCTRL_DELAY_MSLEEP>;
+							value = <10>;
+						};
+						d2i_a18_reset_high: reset-high {
+							type = <PCTRL_GPIO_ENABLE>;
+							gpio = <&disp_reset>;
+						};
+						d2i_a18_reset_low: reset-low {
+							type = <PCTRL_GPIO_DISABLE>;
+							gpio = <&disp_reset>;
+						};
+					};
+					sequences {
+						panel_boot_on = <&d2i_a18_vci_on &d2i_a18_vdd3_on>;
+						panel_power_on = <
+								&d2i_a18_vdd3_on &d2i_a18_delay_1ms &d2i_a18_vci_on &d2i_a18_delay_10ms
+								&d2i_a18_reset_high &d2i_a18_delay_1ms
+								&d2i_a18_reset_low &d2i_a18_delay_2ms
+								&d2i_a18_reset_high &d2i_a18_delay_10ms
+						>;
+						panel_power_off = <&d2i_a18_reset_low &d2i_a18_delay_1ms &d2i_a18_vci_off &d2i_a18_delay_1ms &d2i_a18_vdd3_off>;
+					};
+				};
+
+				d2i1002a_a18_ap:d2i1002a_a18_ap {
+					SLSI,size = <71 154>;	/* 70.848 mm x 153.504 mm */
+					SLSI,hdr_num = <0>;
+				};
+
+
+				panels {
+					d2i1002a_a18: d2i1002a_a18 {
+						panel-name = "d2i1002a_a18";
+						ap-vendor-setting = <&d2i1002a_a18_ap>;
+						display-mode = <&d2i1002a_a18_panel_display_modes>;
+						power-ctrl = <&d2i1002a_a18_power_ctrl>;
+						dqe-suffix = "d2i1002a_a18";
+						id-mask = <
+							PANEL_ID(0x800000) PANEL_MASK(0xFFFFFF)
+							PANEL_ID(0x801080) PANEL_MASK(0xFFFFF0)
+						>;
+					};
+				};
+			};
+		};
+	};
+};
+
+
+/* #include "../sec_vibrator.dtsi" */                /* From sec_vibrator.py */
+
+&smd {
+	sec_vibrator {
+		status = "okay";
+		compatible = "sec_vibrator";
+
+		haptic,normal_ratio = <100>;
+		haptic,high_temp_ref = <48>;
+		haptic,high_temp_ratio = <65>;
+	};
+};
+
+
+/* #include "../abc_spec_manager_type1.dtsi" */      /* From abc_spec_manager_type1.py */
+&smd {
+	sec_abc {
+		compatible = "samsung,sec_abc";
+		status = "okay";
+		abc_spec_type1 {
+			module_list = "gpu", "gpu_qc", "gpu_qc", "camera", "camera", "vib", "tsp", "tsp_sub", "mm", "camera", "camera", "camera", "camera", "camera", "camera", "camera", "camera", "camera", "gpu", "display", "display", "display", "display", "camera";
+			name_list = "gpu_fault", "gpu_fault", "gpu_page_fault", "mipi_overflow", "i2c_fail", "int_gnd_short", "tsp_int_fault", "tsp_int_fault", "venus_hung", "mipi_error_rw1", "mipi_error_rs1", "mipi_error_rt1", "mipi_error_fw1", "mipi_error_rt2", "mipi_error_uw1", "mipi_error_rm1", "mipi_error_rb1", "mipi_error_fs1", "gpu_job_timeout", "act_section_dsierr0", "act_section_dsierr1", "dpu_underrun0", "dpu_underrun1", "icp_timeout";
+#ifndef CONFIG_SEC_FACTORY
+			threshold_cnt = <20>, <2>, <20>, <1>, <1>, <25>, <2>, <2>, <10>, <1>, <1>, <1>, <1>, <1>, <1>, <1>, <1>, <1>, <1>, <3>, <3>, <20>, <20>, <20>;
+			threshold_time = <1200>, <1200>, <1200>, <0>, <0>, <5>, <5>, <5>, <3>, <0>, <0>, <0>, <0>, <0>, <0>, <0>, <0>, <0>, <0>, <10800>, <10800>, <1200>, <1200>, <0>;
+#else
+			threshold_cnt = <20>, <2>, <20>, <4>, <4>, <25>, <2>, <2>, <10>, <4>, <4>, <4>, <4>, <4>, <4>, <4>, <4>, <4>, <1>, <3>, <3>, <20>, <20>, <20>;
+			threshold_time = <1200>, <1200>, <1200>, <120>, <120>, <5>, <5>, <5>, <3>, <120>, <120>, <120>, <120>, <120>, <120>, <120>, <120>, <120>, <0>, <10800>, <10800>, <1200>, <1200>, <0>;
+#endif
+		};
+	};
+};
+
+/* #include "../ap_slsi_s5e8365.dtsi" */             /* From ap_slsi_s5e8365.py */
+#include <dt-bindings/clock/s5e8365.h>
+#include <dt-bindings/interrupt-controller/s5e8365.h>
+#include "../../erd/erd8365-pmic.dtsi"
+
+/* #include "../display_panel_manager.dtsi" */       /* From display_panel_manager.py */
+/*
+ * Samsung Exynos SoC series Panel driver
+ *
+ * Copyright (c) 2020 Samsung Electronics Co., Ltd
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+#include <dt-bindings/display/panel-display.h>
+
+/ {
+	fragment@panel_drv {
+		target-path = "/";
+		__overlay__ {
+#if 0
+			panel_drv_0: panel_drv_0 {
+				status = "okay";
+				compatible = "samsung,panel-drv";
+				panel,id = <0>;
+#else
+			panel_drv_0: panel_drv_0 {
+				status = "okay";
+				compatible = "samsung,panel-drv";
+				panel,id = <0>;
+#endif
+
+				panel-lut {
+#if 1
+					panel_0 = <&db7f2010b_a18>;
+#endif
+#if 1
+					panel_1 = <&d2i1002a_a18>;
+#endif
+#if 1
+					panel_2 = <&s6e8fc3_a18>;
+#endif
+#if 0
+					panel_3 = <&${panel_name_3}>;
+#endif
+#if 0
+					panel_4 = <&${panel_name_4}>;
+#endif
+#if 0
+					panel_5 = <&${panel_name_5}>;
+#endif
+#if 0
+					panel_6 = <&${panel_name_6}>;
+#endif
+#if 0
+					panel_7 = <&${panel_name_7}>;
+#endif
+#if 0
+					panel_8 = <&${panel_name_8}>;
+#endif
+#if 0
+					panel_9 = <&${panel_name_9}>;
+#endif
+				};
+			};
+		};
+	};
+};
+
+
+/* #include "../usb_notifier.dtsi" */                /* From usb_notifier.py */
+
+&smd {
+	usb_notifier {
+		compatible = "samsung,usb-notifier";
+		udc = <&udc>;
+		status = "okay";
+		disable_host_wakelock;
+		disable_device_wakelock;
+#if 0
+		support_reverse_bypass_en;
+#endif
+	};
+};
+
+
+/* #include "../abc_common.dtsi" */                  /* From abc_common.py */
+&smd {
+	abc_hub {
+		compatible = "samsung,abc_hub";
+		status = "okay";
+		bootc {
+			bootc,time_spec_user = <100000>; /* user binary user build */
+			bootc,time_spec_eng = <150000>; /* user binary eng build */
+			bootc,time_spec_fac = <100000>; /* factory binary */
+		};
+	};
+};
+
+/* #include "../sm5714b_fuelgauge.dtsi" */           /* From sm5714b_fuelgauge.py */
+/*
+ * sm5714b battery device tree common
+ *
+ * Copyright (c) 2021 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+&smd {
+	sm5714b_fuelgauge: sm5714b-fuelgauge {
+		status = "okay";
+		fuelgauge,fuel_alert_soc = <1>;
+		fuelgauge,capacity_max = <1000>;
+		fuelgauge,capacity_max_margin = <300>;
+		fuelgauge,capacity_min = <0>;
+		fuelgauge,capacity_calculation_type = <0x1F>;
+		fuelgauge,using_temp_compensation;
+		fuelgauge,low_temp_limit = <100>;
+		fuelgauge,using_hw_vempty;
+		fuelgauge,sw_v_empty_voltage = <3200>;
+		fuelgauge,sw_v_empty_voltage_cisd = <3100>;
+		fuelgauge,sw_v_empty_recover_voltage = <3480>;
+		fuelgauge,capacity = <4000>;
+#if 1
+		fuelgauge,bat_id_gpio = <
+				SEC_GPIO_REF(AP,gpa1,gpa1,2) 0  /* BAT_ID_1 */
+				>;
+#elif 0
+		fuelgauge,bat_id_gpio = <
+				SEC_GPIO_REF(${bat_id_gpio_02}) 0  /* BAT_ID_2 */
+				SEC_GPIO_REF(${bat_id_gpio_01}) 0  /* BAT_ID_1 */
+				>;
+#endif
+
+	};
+};
+
+
+&smd {
+	battery {
+		battery,fgsrc_switch_name = "sm5714b-fuelgauge";
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/fuelgauge/sm5714b/dts/a18/sm5714b_fuelgauge.dtsi */
+/*
+ * sm5714b battery device tree common
+ *
+ * Copyright (c) 2021 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+&smd {
+	sm5714b-fuelgauge {
+		status = "okay";
+		fuelgauge,fuel_alert_soc = <1>;
+		fuelgauge,capacity_max = <1000>;
+		fuelgauge,capacity_max_margin = <300>;
+		fuelgauge,capacity_min = <0>;
+		fuelgauge,capacity_calculation_type = <0x1F>;
+		fuelgauge,using_temp_compensation;
+		fuelgauge,low_temp_limit = <100>;
+		fuelgauge,using_hw_vempty;
+		fuelgauge,sw_v_empty_voltage = <3200>;
+		fuelgauge,sw_v_empty_voltage_cisd = <3100>;
+		fuelgauge,sw_v_empty_recover_voltage = <3480>;
+		fuelgauge,capacity = <4500>;
+		fuelgauge,scaling_factor = <1>;
+		fuelgauge,jigvbatmode;
+		battery_params {
+			battery,id = <1>; /* default ID */
+			/*
+			 * BAT_ID_1/BAT_ID_2
+			 * 01: ATL, 00: SDI
+			 * 10: TBD (Default ATL), 11: TBD (Default ATL)
+			 */
+
+			/* 01 : ATL battery data */
+			battery1,battery_type = <4450 0x26DB>; /* batt_v_max, cap */
+			battery1,battery_table0 = <
+			0x1400 0x1AC8 0x1B61 0x1BD5 0x1C7D 0x1CF2 0x1D4F 0x1D7C
+			0x1DA0 0x1DB3 0x1DF3 0x1E1C 0x1E4B 0x1E77 0x1EB1 0x1F04
+			0x1F2A 0x1FAE 0x2035 0x20D4 0x214A 0x21C7 0x234E 0x2400>;
+			battery1,battery_table1 = <
+			0x0000 0x0080 0x0100 0x0180 0x0280 0x0380 0x0480 0x0599
+			0x0C19 0x0D19 0x1233 0x1733 0x1C4C 0x23E6 0x2B66 0x3300
+			0x3580 0x3A99 0x4233 0x49B3 0x4ECC 0x53CC 0x6400 0x64E6>;
+			battery1,battery_table2 = <
+			0x344B 0x2A2D 0x2628 0x2123 0x1E1F 0x1D1D 0x1C1C 0x1B1B
+			0x344B 0x2A2D 0x2628 0x2123 0x1E1F 0x1D1D 0x1C1C 0x1B1B>;
+			/*spare min max factor chg_factor dischg_factor manvalue*/
+			battery1,rs_value = <0x0033 0x0033 0x3800 0x010A 0x0599 0x0599 0x003A>;
+			battery1,v_alarm = <3100 200>;
+			battery1,topoff = <550>;
+			battery1,i_cal = <1 0x0 0x0800 0x0800 0 0x0 0x0815 0x0800>;
+			battery1,v_cal = <1 0 0 1 0 0 0>;
+			battery1,temp_std = <25>;
+			battery1,tem_poff = <3450 50 3450 50>;
+			battery1,aux_ctrl = <0x3322 0x5800>;
+			battery1,data_ver = <0x03>;
+			battery1,v_max_table = <0x234E 0x2325 0x22FC 0x22D3 0x2283>;
+			battery1,q_max_table = <0x26DB 0x26AE 0x2681 0x2654 0x2352>;
+
+			/* 00 : SDI battery data */
+			battery0,battery_type = <4450 0x2681>; /* batt_v_max, cap */
+			battery0,battery_table0 = <
+			0x1400 0x1A1A 0x1AE1 0x1B6E 0x1BDB 0x1C34 0x1CB9 0x1D4C
+			0x1D79 0x1D89 0x1D9A 0x1DED 0x1E17 0x1E5C 0x1E9F 0x1F09
+			0x1F60 0x1FB4 0x2040 0x20E1 0x2196 0x21D5 0x234F 0x2400>;
+			battery0,battery_table1 = <
+			0x0000 0x0019 0x0099 0x0119 0x0199 0x0219 0x0319 0x04B3
+			0x05B3 0x0733 0x0BCC 0x11E6 0x16E6 0x1E80 0x28B3 0x32CC
+			0x37E6 0x3A66 0x4200 0x4999 0x5133 0x53CC 0x6400 0x64E6>;
+			battery0,battery_table2 = <
+			0x374A 0x2D31 0x292B 0x2326 0x2021 0x1E1F 0x1D1D 0x1C1C
+			0x374A 0x2D31 0x292B 0x2326 0x2021 0x1E1F 0x1D1D 0x1C1C>;
+			/*spare min max factor chg_factor dischg_factor manvalue*/
+			battery0,rs_value = <0x0033 0x0033 0x3800 0x010A 0x0599 0x0599 0x003A>;
+			battery0,v_alarm = <3100 200>;
+			battery0,topoff = <600>;
+			battery0,i_cal = <1 0x0 0x0800 0x0800 0 0x0 0x084A 0x0800>;
+			battery0,v_cal = <1 0 0 1 0 0 0>;
+			battery0,temp_std = <25>;
+			battery0,tem_poff = <3450 50 3450 50>;
+			battery0,aux_ctrl = <0x3322 0x5800>;
+			battery0,data_ver = <0x03>;
+			battery0,v_max_table = <0x234F 0x2326 0x22FE 0x22D5 0x227B>;
+			battery0,q_max_table = <0x2681 0x2655 0x2628 0x25FB 0x22AD>;
+
+			/* 10 : TBD (Default ATL)*/
+			battery2,battery_type = <4480 0x27FD>; /* batt_v_max, cap */
+			battery2,battery_table0 = <
+			0x1400 0x1AB1 0x1B4C 0x1C08 0x1CA0 0x1D0F 0x1D5F 0x1D7D
+			0x1D88 0x1D95 0x1DA9 0x1DE1 0x1E1B 0x1E4C 0x1E9E 0x1EE9
+			0x1F2F 0x1FB8 0x2040 0x20E3 0x2199 0x2218 0x2397 0x2400>;
+			battery2,battery_table1 = <
+			0x0000 0x0080 0x0100 0x0200 0x02E6 0x03E6 0x04E6 0x05E6
+			0x0766 0x0B4C 0x0CCC 0x10B3 0x1700 0x1BE6 0x2833 0x2F99
+			0x3480 0x3966 0x40B3 0x4819 0x4F66 0x544C 0x6400 0x64E6>;
+			battery2,battery_table2 = <
+			0x293F 0x1F22 0x1C1D 0x191A 0x1718 0x1616 0x1515 0x1414
+			0x293F 0x1F22 0x1C1D 0x191A 0x1718 0x1616 0x1515 0x1414>;
+			/*spare min max factor chg_factor dischg_factor manvalue*/
+			battery2,rs_value = <0x0048 0x0048 0x3800 0x010A 0x0599 0x0599 0x0050>;
+			battery2,v_alarm = <3100 200>;
+			battery2,topoff = <490>;
+			battery2,i_cal = <1 0x0 0x0800 0x0800 0 0x0 0x07F8 0x0800>;
+			battery2,v_cal = <1 0 0 1 0 0 0>;
+			battery2,temp_std = <25>;
+			battery2,tem_poff = <3450 50 3450 50>;
+			battery2,aux_ctrl = <0x3322 0x5800>;
+			battery2,data_ver = <0x02>;
+			battery2,v_max_table = <0x2397 0x236E 0x2345 0x231C 0x22C2>;
+			battery2,q_max_table = <0x27FD 0x27CF 0x27A1 0x2772 0x2443>;
+
+			/* 11 : TBD (Default ATL)*/
+			battery3,battery_type = <4480 0x27FD>; /* batt_v_max, cap */
+			battery3,battery_table0 = <
+			0x1400 0x1AB1 0x1B4C 0x1C08 0x1CA0 0x1D0F 0x1D5F 0x1D7D
+			0x1D88 0x1D95 0x1DA9 0x1DE1 0x1E1B 0x1E4C 0x1E9E 0x1EE9
+			0x1F2F 0x1FB8 0x2040 0x20E3 0x2199 0x2218 0x2397 0x2400>;
+			battery3,battery_table1 = <
+			0x0000 0x0080 0x0100 0x0200 0x02E6 0x03E6 0x04E6 0x05E6
+			0x0766 0x0B4C 0x0CCC 0x10B3 0x1700 0x1BE6 0x2833 0x2F99
+			0x3480 0x3966 0x40B3 0x4819 0x4F66 0x544C 0x6400 0x64E6>;
+			battery3,battery_table2 = <
+			0x293F 0x1F22 0x1C1D 0x191A 0x1718 0x1616 0x1515 0x1414
+			0x293F 0x1F22 0x1C1D 0x191A 0x1718 0x1616 0x1515 0x1414>;
+			/*spare min max factor chg_factor dischg_factor manvalue*/
+			battery3,rs_value = <0x0048 0x0048 0x3800 0x010A 0x0599 0x0599 0x0050>;
+			battery3,v_alarm = <3100 200>;
+			battery3,topoff = <490>;
+			battery3,i_cal = <1 0x0 0x0800 0x0800 0 0x0 0x07F8 0x0800>;
+			battery3,v_cal = <1 0 0 1 0 0 0>;
+			battery3,temp_std = <25>;
+			battery3,tem_poff = <3450 50 3450 50>;
+			battery3,aux_ctrl = <0x3322 0x5800>;
+			battery3,data_ver = <0x02>;
+			battery3,v_max_table = <0x2397 0x236E 0x2345 0x231C 0x22C2>;
+			battery3,q_max_table = <0x27FD 0x27CF 0x27A1 0x2772 0x2443>;
+		};
+	};
+};
+
+&smd {
+	battery {
+		battery,fuelgauge_name = "sm5714b-fuelgauge";
+		battery,fgsrc_switch_name = "sm5714b-fuelgauge";
+	};
+};
+/* #include "../sm5461_charger.dtsi" */              /* From sm5461_charger.py */
+&hsi2c_1 {
+	status = "okay";
+
+	sm5461_charger: sm5461@63 {
+		compatible = "siliconmitus,sm5461";
+		reg = <0x63>;
+
+		sm5461,freq = <2>; /* 500kHz */
+		sm5461,r_ttl = <520000>;
+		sm5461,topoff = <380>;
+		sm5461,en_vbatreg = <1>;
+		sm5461,single_mode = <1>;
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/charger/sm5461/dts/a18/sm5461_charger.dtsi */
+&sm5461_charger {
+	sm5461,en_vbatreg = <0>;
+	sm5461,vbus_ctrl_mode = <2>;
+};
+
+/* #include "../sensors_sx9385.dtsi" */              /* From sensors_sx9385.py */
+#define SX9385 1
+#define SX9385_BUILT_IN 1
+#define SX9385_SUB 1
+#define SX9385_SUB_BUILT_IN 1
+#define SX9385_SUB2 1
+#define SX9385_SUB2_BUILT_IN 1
+
+#define GRIP_CH1			0x1
+#define GRIP_CH2			0x2
+#define GRIP_CH1_CH2		0x3
+#define GRIP_NONE			0
+
+#if 1
+&hsi2c_28 {
+	gpios = <SEC_GPIO_REF(AP,gpm18,gpm18,0) 0 /* sda */
+			SEC_GPIO_REF(AP,gpm17,gpm17,0) 0>; /* scl */
+	pinctrl-0 = <&grip_i2c_sda
+				 &grip_i2c_scl
+				>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+
+	sx9385: sx9385-i2c@29 {
+		compatible = "sx9385";
+		reg = <0x29>;
+		status = "okay";
+		pinctrl-names = "default";
+		pinctrl-0 = <&grip_int
+#if 1
+					 &grip_ldo_en
+#endif
+					>;
+
+		interrupt-parent = <SEC_GPIO_TYPE(AP,gpa0,gpa0,2)>;
+		interrupts = <SEC_GPIO_NUM(AP,gpa0,gpa0,2) 0 0>;
+
+#if 1
+		sx9385,ldo_en = <SEC_GPIO_REF(AP,gpp2,gpp2,6) 0>;
+#else
+		sx9385,dvdd_vreg_name = "VDD_GRIP_3P3";
+#endif
+		sx9385,nirq-gpio = <SEC_GPIO_REF(AP,gpa0,gpa0,2) 0>;
+		sx9385,unknown_sel = <0>;
+		sx9385,main-phases = <0x14>;
+		sx9385,ref-phases = <0xA>;
+#if 1
+		sx9385,set_up_channels = <GRIP_CH1_CH2>;
+#else
+		sx9385,num_of_channels = <${sx9385_main_num_of_channels}>;
+#endif
+		sx9385,num_of_refs = <2>; /* lego! */
+		sx9385,reg-num = <42>;
+		sx9385,reg-init = /bits/ 8 <
+		      0x02	0x00
+      0x04	0x00
+      0x05	0x18
+      0x07	0xc0
+      0x08	0x11
+      0x0b	0x0a
+      0x0d	0x06
+      0x0e	0x06
+      0x47	0x56
+      0x4d	0x56
+      0x54	0x56
+      0x5a	0x56
+      0x48	0x05
+      0x4e	0x05
+      0x55	0x05
+      0x5b	0x05
+      0x49	0x34
+      0x4f	0x34
+      0x56	0x34
+      0x5c	0x34
+      0x79	0x1b
+      0x7a	0x20
+      0x80	0x20
+      0x7b	0x60
+      0x7d	0x35
+      0x81	0x60
+      0x7c	0x1a
+      0x82	0x1a
+      0x83	0x35
+      0x7e	0x46
+      0x84	0x36
+      0x7f	0x1b
+      0x91	0x00
+      0x92	0x00
+      0x9e	0x00
+      0x8c	0x00
+      0x90	0x00
+      0x4a	0x10
+      0x50	0x01
+      0x57	0x40
+      0x5d	0x04
+      0x09	0x78
+		>;
+	};
+};
+
+&pinctrl_1 {
+	grip_i2c_sda: grip-i2c-sda {
+		GPIO_CONFIG_PUD_DRV(AP,gpm18,gpm18,0, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+
+	grip_i2c_scl: grip-i2c-scl {
+		GPIO_CONFIG_PUD_DRV(AP,gpm17,gpm17,0, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+};
+&pinctrl_0 {
+	grip_int: grip-int {
+		GPIO_CONFIG_PUD_DRV(AP,gpa0,gpa0,2, FUNC_INPUT_WAKEUP, PULL_NONE, DRV_LV1);
+	};
+};
+
+#if 1
+&pinctrl_3 {
+	grip_ldo_en: grip-ldo-en {
+		GPIO_CONFIG_PUD(AP,gpp2,gpp2,6, FUNC_OUTPUT_HIGH, PULL_NONE);
+	};
+};
+#endif
+#endif
+
+#if 0
+&${i2c_grip_sub} {
+	gpios = <SEC_GPIO_REF(${gpio_grip_sub_i2c_sda}) 0 /* sda */
+			SEC_GPIO_REF(${gpio_grip_sub_i2c_scl}) 0>; /* scl */
+	pinctrl-0 = <&grip_sub_i2c_sda
+				 &grip_sub_i2c_scl
+				>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	sx9385_sub: sx9385_sub-i2c@29 {
+		compatible = "sx9385_sub";
+		reg = <0x29>;
+		status = "okay";
+		pinctrl-names = "default";
+		pinctrl-0 = <&grip_sub_int
+#if 0
+					 &grip_sub_ldo_en
+#endif
+		>;
+		interrupt-parent = <SEC_GPIO_TYPE(${gpio_grip_sub_irq})>;
+		interrupts = <SEC_GPIO_NUM(${gpio_grip_sub_irq}) 0 0>;
+#if 0
+		sx9385,ldo_en = <SEC_GPIO_REF(${gpio_grip_sub_en}) 0>;
+#elif 0
+		sx9385,dvdd_vreg_name = "VDD_GRIP_SUB_3P3";
+#endif
+
+		sx9385,nirq-gpio = <SEC_GPIO_REF(${gpio_grip_sub_irq}) 0>;
+#if 1
+		sx9385,unknown_sel = <3>;
+#endif
+		sx9385,main-phases = <0x14>;
+		sx9385,ref-phases = <0xA>;
+#if 1
+		sx9385,set_up_channels = <GRIP_NONE>;
+#else
+		sx9385,num_of_channels = <${sx9385_sub_num_of_channels}>;
+#endif
+		sx9385,num_of_refs = <2>; /* lego! */
+		sx9385,reg-num = <>;
+		sx9385,reg-init = /bits/ 8 <
+		
+		>;
+	};
+};
+
+&${gpio_grip_sub_i2c_parent} {
+	grip_sub_i2c_sda: grip-sub-i2c-sda {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_sub_i2c_sda}, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+	grip_sub_i2c_scl: grip-sub-i2c-scl {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_sub_i2c_scl}, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+};
+
+&${gpio_grip_sub_irq_parent} {
+	grip_sub_int: grip-sub-int {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_sub_irq}, FUNC_INPUT_WAKEUP, PULL_NONE, DRV_LV1);
+	};
+};
+
+#if 0
+&${gpio_grip_sub_en_parent} {
+	grip_sub_ldo_en: grip-sub-ldo-en {
+		GPIO_CONFIG_PUD(${gpio_grip_sub_en}, FUNC_OUTPUT_LOW, PULL_NONE);
+	};
+};
+#endif
+#endif
+
+#if 0
+&${i2c_grip_sub2} {
+	gpios = <SEC_GPIO_REF(${gpio_grip_sub2_i2c_sda}) 0 /* sda */
+			SEC_GPIO_REF(${gpio_grip_sub2_i2c_scl}) 0>; /* scl */
+	pinctrl-0 = <&grip_sub2_i2c_sda
+				 &grip_sub2_i2c_scl
+				>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	sx9385_sub2: sx9385_sub2-i2c@29 {
+		compatible = "sx9385_sub2";
+		reg = <0x29>;
+		status = "okay";
+		pinctrl-names = "default";
+		pinctrl-0 = <&grip_sub2_int
+#if 0
+					 &grip_sub2_ldo_en
+#endif
+		>;
+		interrupt-parent = <SEC_GPIO_TYPE(${gpio_grip_sub2_irq})>;
+		interrupts = <SEC_GPIO_NUM(${gpio_grip_sub2_irq}) 0 0>;
+#if 0
+		sx9385,ldo_en = <SEC_GPIO_REF(${gpio_grip_sub2_en}) 0>;
+#elif 0
+		sx9385,dvdd_vreg_name = "VDD_GRIP_SUB2_3P3";
+#endif
+
+		sx9385,nirq-gpio = <SEC_GPIO_REF(${gpio_grip_sub2_irq}) 0>;
+#if 1
+		sx9385,unknown_sel = <3>;
+#endif
+		sx9385,main-phases = <0x14>;
+		sx9385,ref-phases = <0xA>;
+#if 1
+		sx9385,set_up_channels = <GRIP_NONE>;
+#else
+		sx9385,num_of_channels = <${sx9385_sub2_num_of_channels}>;
+#endif
+		sx9385,num_of_refs = <2>; /* lego! */
+		sx9385,reg-num = <>;
+		sx9385,reg-init = /bits/ 8 <
+		
+		>;
+	};
+};
+
+&${gpio_grip_sub2_i2c_parent} {
+	grip_sub2_i2c_sda: grip-sub2-i2c-sda {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_sub2_i2c_sda}, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+	grip_sub2_i2c_scl: grip-sub2-i2c-scl {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_sub2_i2c_scl}, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+};
+
+&${gpio_grip_sub2_irq_parent} {
+	grip_sub2_int: grip-sub2-int {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_sub2_irq}, FUNC_INPUT_WAKEUP, PULL_NONE, DRV_LV1);
+	};
+};
+
+#if 0
+&${gpio_grip_sub2_en_parent} {
+	grip_sub2_ldo_en: grip-sub2-ldo-en {
+		GPIO_CONFIG_PUD(${gpio_grip_sub2_en}, FUNC_OUTPUT_LOW, PULL_NONE);
+	};
+};
+#endif
+#endif
+
+#if 0
+&${i2c_grip_wifi} {
+	gpios = <SEC_GPIO_REF(${gpio_grip_wifi_i2c_sda}) 0 /* sda */
+			SEC_GPIO_REF(${gpio_grip_wifi_i2c_scl}) 0>; /* scl */
+	pinctrl-0 = <&grip_wifi_i2c_sda
+				 &grip_wifi_i2c_scl
+				>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	clock-frequency = <400000>;
+	pinctrl-names = "default";
+	sx9385_wifi: sx9385_wifi-i2c@29 {
+		compatible = "sx9385_wifi";
+		reg = <0x29>;
+		status = "okay";
+		pinctrl-names = "default";
+		pinctrl-0 = <&grip_wifi_int
+#if 0
+					 &grip_wifi_ldo_en
+#endif
+		>;
+		interrupt-parent = <SEC_GPIO_TYPE(${gpio_grip_wifi_irq})>;
+		interrupts = <SEC_GPIO_NUM(${gpio_grip_wifi_irq}) 0 0>;
+#if 0
+		sx9385,ldo_en = <SEC_GPIO_REF(${gpio_grip_wifi_en}) 0>;
+#elif 0
+		sx9385,dvdd_vreg_name = "VDD_GRIP_wifi_3P3";
+#endif
+
+		sx9385,nirq-gpio = <SEC_GPIO_REF(${gpio_grip_wifi_irq}) 0>;
+#if 1
+		sx9385,unknown_sel = <3>;
+#endif
+		sx9385,main-phases = <0x14>;
+		sx9385,ref-phases = <0xA>;
+#if 1
+		sx9385,set_up_channels = <GRIP_NONE>;
+#else
+		sx9385,num_of_channels = <${sx9385_wifi_num_of_channels}>;
+#endif
+		sx9385,num_of_refs = <2>; /* lego! */
+		sx9385,reg-num = <>;
+		sx9385,reg-init = /bits/ 8 <
+		
+		>;
+	};
+};
+
+&${gpio_grip_wifi_i2c_parent} {
+	grip_wifi_i2c_sda: grip-wifi-i2c-sda {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_wifi_i2c_sda}, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+	grip_wifi_i2c_scl: grip-wifi-i2c-scl {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_wifi_i2c_scl}, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+};
+
+&${gpio_grip_wifi_irq_parent} {
+	grip_wifi_int: grip-wifi-int {
+		GPIO_CONFIG_PUD_DRV(${gpio_grip_wifi_irq}, FUNC_INPUT_WAKEUP, PULL_NONE, DRV_LV1);
+	};
+};
+
+#if 0
+&${gpio_grip_wifi_en_parent} {
+	grip_wifi_ldo_en: grip-wifi-ldo-en {
+		GPIO_CONFIG_PUD(${gpio_grip_wifi_en}, FUNC_OUTPUT_LOW, PULL_NONE);
+	};
+};
+#endif
+#endif
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/sensors/sx9385/dts/sx9385_hwparam.a18.dtsi */
+&grip_i2c_sda {
+	samsung,pin-function = <2>;
+	samsung,pin-pud = <3>;
+	samsung,pin-drv = <0>;
+	samsung,pin-pud-pdn = <3>;
+};
+
+&grip_i2c_scl {
+	samsung,pin-function = <2>;
+	samsung,pin-pud = <3>;
+	samsung,pin-drv = <0>;
+	samsung,pin-pud-pdn = <3>;
+};
+
+&grip_ldo_en {
+	samsung,pin-con-pdn = <3>;
+	samsung,pin-pud-pdn = <3>;
+};
+
+/* #include "../dc_vibrator.dtsi" */                 /* From dc_vibrator.py */
+#if 1
+&pinctrl_3 {
+	vib_en_gpio: vib_en_gpio {
+		samsung,pins = SEC_GPIO(AP,gpb0,gpb0,1);
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <0>;
+		samsung,pin-pud-pdn = <1>;
+	};
+};
+#endif
+
+&smd {
+	dc_vibrator {
+		compatible = "samsung,dc_vibrator";
+		status = "okay";
+#if 1
+		pinctrl-names = "default";
+		pinctrl-0 = <&vib_en_gpio>;
+		dc_vib,gpio_en = <SEC_GPIO_REF(AP,gpb0,gpb0,1) 0>;
+#endif
+		dc_vib,motor_type = "COINDC";
+#if 0
+		dc_vib,regulator_name = "dc_vib";
+		dc_vib-supply = <&${motor_regul_vdd_3p3}>;
+#endif
+	};
+};
+
+
+/* #include "../fingerprint_ec6xx_beni.dtsi" */      /* From fingerprint_ec6xx_beni.py */
+/*
+ * Copyright (c) 2022, The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ */
+
+#if 0
+&${fps_regul_vdd_3p3} {
+	regulator-name = "VDD_BTP_3P3";
+};
+#endif
+
+#if 0
+&${fps_ldo_vdd_3p3_parent} {
+	btp_ldo: btp-ldo {
+		samsung,pins = SEC_GPIO(${fps_ldo_vdd_3p3});
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+#endif
+
+
+#if 1
+&m_ldo32 {
+	regulator-name = "VDD_BTP_3P3";
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	
+	/delete-property/ regulator-always-on;
+	/delete-property/ regulator-boot-on;
+};
+#endif
+
+&pinctrl_0 {
+	btp_irq: btp-irq {
+		samsung,pins = SEC_GPIO(AP,gpa0,gpa0,1);
+		samsung,pin-function = <0xf>;
+		samsung,pin-pud = <0>;
+		samsung,pin-drv = <3>;
+	};
+
+	btp_irq_sleep: btp-irq-sleep {
+		samsung,pins = SEC_GPIO(AP,gpa0,gpa0,1);
+		samsung,pin-function = <0>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <3>;
+	};
+};
+
+&pinctrl_1 {
+	btp_rst: btp-rst {
+		samsung,pins = SEC_GPIO(AP,gpm7,gpm7,0);
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+	};
+};
+
+&pinctrl_3 {
+	spi_fp_bus_inactive: spi-fp-bus-inactive {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,7), SEC_GPIO(AP,gpp0,gpp0,4), SEC_GPIO(AP,gpp0,gpp0,5);
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <0>;
+		samsung,pin-drv = <2>;
+		samsung,pin-val = <0>;
+	};
+
+	spi_fp_miso_inactive: spi-fp-miso-inactive {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,6);
+		samsung,pin-function = <0>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <2>;
+	};
+
+	spi_fp_clk: spi-fp-clk {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,4);
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <2>;
+	};
+
+	spi_fp_cs: spi-fp-cs {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,7);
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <3>;
+		samsung,pin-drv = <2>;
+	};
+
+	spi_fp_miso: spi-fp-miso {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,6);
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <2>;
+	};
+
+	spi_fp_mosi: spi-fp-mosi {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,5);
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <2>;
+	};
+};
+
+#if defined(CONFIG_SEC_FACTORY) || !1
+&spi_1 {
+	status = "okay";
+	pinctrl-names = "";
+#if 0
+#else
+	dma-mode;
+#endif
+#else
+&smd {
+#endif
+	etspi-spi@0 {
+		compatible = "etspi,ec6xx";
+		reg = <0>;
+		spi-max-frequency = <12500000>;
+		pinctrl-names = "default", "pins_poweron", "pins_poweroff"
+				, "pins_poweron_tz", "pins_poweroff_tz";
+#if 0
+		pinctrl-0 = <&btp_irq_sleep &btp_rst &btp_ldo>;
+#else
+		pinctrl-0 = <&btp_irq_sleep &btp_rst>;
+#endif
+		pinctrl-1 = <&btp_irq &spi_fp_clk &spi_fp_cs &spi_fp_miso &spi_fp_mosi>;
+		pinctrl-2 = <&btp_irq_sleep &spi_fp_bus_inactive &spi_fp_miso_inactive>;
+		pinctrl-3 = <&btp_irq>;
+		pinctrl-4 = <&btp_irq_sleep>;
+
+		gpio-controller;
+		#gpio-cells = <2>;
+
+		etspi-sleepPin = <SEC_GPIO_REF(AP,gpm7,gpm7,0) 0>;
+		etspi-drdyPin = <SEC_GPIO_REF(AP,gpa0,gpa0,1) 0x00>;
+#if 0
+		etspi-ldoPin = <SEC_GPIO_REF(${fps_ldo_vdd_3p3}) 0>;
+#endif
+#if 0
+		etspi-regulator = "VDD_BTP_3P3";
+		VDD_BTP_3P3-supply = <&${fps_regul_vdd_3p3}>;
+#endif
+#if 1
+		etspi-regulator = "VDD_BTP_3P3";
+		VDD_BTP_3P3-supply = <&m_ldo32>;
+#endif
+		etspi-chipid = "EC650";
+		etspi-modelinfo = "A185";
+		etspi-orient = <0>;
+		etspi-position = "52.8951,13.3600";
+
+		controller-data {
+			cs-gpio = <SEC_GPIO_REF(AP,gpp0,gpp0,7) 0>;
+			samsung,spi-feedback-delay = <0>;
+			samsung,spi-chip-select-mode = <0>;
+		};
+	};
+};
+
+
+/* #include "../sm5714b.dtsi" */                     /* From sm5714b.py */
+&pinctrl_0 {
+	if_pmic_irq: if_pmic_irq {
+		GPIO_CONFIG_PUD_DRV(AP,gpa0,gpa0,7, FUNC_INPUT, PULL_NONE, DRV_LV1);
+	};
+};
+
+&pinctrl_0 {
+	usbpd_irq: usbpd_irq {
+		GPIO_CONFIG_PUD_DRV(AP,gpa0,gpa0,3, FUNC_INPUT_WAKEUP, PULL_NONE, DRV_LV4);
+	};
+};
+
+#if 0
+&${usbpd_vbus_discharging_parent} {
+        usbpd_vbus_discharging: usbpd_vbus_discharging {
+                GPIO_CONFIG_PUD_DRV(${usbpd_vbus_discharging_gpio}, FUNC_OUTPUT_LOW, PULL_NONE, DRV_LV1);
+				samsung,pin-con-pdn = <3>;
+				samsung,pin-pud-pdn = <0>;
+        };
+};
+#endif
+
+#if 0
+&${usbpd_otg_det_parent} {
+	usbpd_otg_det: usbpd_otg_det {
+		GPIO_CONFIG_PUD_DRV(${usbpd_otg_det_gpio}, FUNC_OUTPUT_LOW, PULL_NONE, DRV_LV1);
+        samsung,pin-con-pdn = <3>;
+        samsung,pin-pud-pdn = <0>;
+	};
+};
+#endif
+
+&hsi2c_1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	clock-frequency = <400000>;
+	samsung,i2c-max-bus-freq = <400000>;
+
+	sm5714b@49{
+		status = "okay";
+		compatible = "siliconmitus,sm5714bmfd";
+		reg = <0x49>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&if_pmic_irq>;
+		sm5714b,irq-gpio = <SEC_GPIO_REF(AP,gpa0,gpa0,7) 0>;
+		sm5714b,wakeup;
+	};
+};
+
+&hsi2c_29 {
+	i2c-gpio,delay-us = <5>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	clock-frequency = <400000>;
+	samsung,i2c-max-bus-freq = <400000>;
+
+	usbpd-sm5714b@33 {
+		status = "okay";
+		compatible = "sm5714b-usbpd";
+		reg = <0x33>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&usbpd_irq
+#if 0
+				&usbpd_vbus_discharging
+#endif
+#if 0
+				&usbpd_otg_det
+#endif
+		>;
+		usbpd,usbpd_int = <SEC_GPIO_REF(AP,gpa0,gpa0,3) 0>;
+#if 0
+		usbpd,vbus_discharging = <SEC_GPIO_REF(${usbpd_vbus_discharging_gpio}) 0>;
+#endif
+#if 0
+		usbpd,otg_det = <SEC_GPIO_REF(${usbpd_otg_det_gpio}) 0>;
+#endif
+#if 0
+		vconn-en;
+#endif
+		support_pd_role_swap;
+		pdic-manager {
+			/* sink */
+			pdic,max_power = <5000>;
+			pdic_op_power = <2500>;
+			pdic_max_voltage = <6000>;
+			pdic_max_current = <2000>;
+			pdic,min_current = <500>;
+			pdic,pps_current = <3000>;
+			pdic,pps_max_vol = <16000>;
+
+			pdic,giveback = <0>;
+			pdic,usb_com_capable = <1>;
+			pdic,no_usb_suspend = <1>;
+
+			/* source */
+			source,max_voltage = <5000>;
+			source,min_voltage = <4000>;
+			source,max_power = <2500>;
+		};
+	};
+};
+
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/mfd/BENI/sm/sm5714b/sm5714b_lsi.a18.dtsi */
+&hsi2c1_bus {
+	samsung,pin-con-pdn = <3>;
+	samsung,pin-pud-pdn = <3>;
+};
+
+/* #include "../sec_auth_sle956681.dtsi" */          /* From sec_auth_sle956681.py */
+&smd {
+	sec_auth_sle956681: sec-auth-sle956681 {
+			status = "okay";
+			compatible = "samsung,sec_auth_sle956681";
+
+			authon,power_mode = "indirect";
+			//authon,power_mode = "direct";
+
+#if 1
+			authon,1tau_value = <60>;
+			authon,3tau_value = <180>;
+			authon,5tau_value = <300>;
+			authon,response_timeout_value = <1530>;
+			authon,swi_gpio = <
+				SEC_GPIO_REF(AP,gpc16,gpc16,0) 0 /* SWI_GPIO */
+#if 0
+				SEC_GPIO_REF(${swi_gpio_2}) 0 /* SWI_GPIO_2 */
+#endif
+				>;
+#endif
+#if 0
+			authon,1tau_value2 = <60>;
+			authon,3tau_value2 = <180>;
+			authon,5tau_value2 = <300>;
+#endif
+			};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/battery_auth/sle956681/a18/sec_auth_sle956681.dtsi */
+&s2mpu15_gpio {
+	sec_auth_gpio_pull_down: sec_auth_gpio_pull_down {
+		pins = "gpio_m0";
+		pmic-gpio,input-enable;
+		pmic-gpio,pull-down;
+	};
+};
+
+&sec_auth_sle956681 {
+	authon,1tau_value = <60>;
+	authon,3tau_value = <180>;
+	authon,5tau_value = <300>;
+	authon,response_timeout_value = <4500>;
+	/*EUR_DETECTION_NODE*/
+	authon,eur_detection = <&s2mpu15_gpio 0 0>;
+	pinctrl-names = "pull_down";
+	pinctrl-0 = <&sec_auth_gpio_pull_down>;
+};
+
+/* #include "../regulator-fixe-1.dtsi" */            /* From regulator-fixed.py */
+/* 
+ * This pinctrl code is only for PULL state change.
+ * IN-OUT setting is set to OUTPUT at fixed-regulator probe.
+ */
+
+&pinctrl_3 {
+        ldo_gpio1: ldo_gpio1 {
+#if 1
+		GPIO_CONFIG_PUD(AP,gpp1,gpp1,2, FUNC_OUTPUT_HIGH, PULL_NONE);
+#else
+		GPIO_CONFIG_PUD(AP,gpp1,gpp1,2, FUNC_OUTPUT_HIGH, PULL_NONE);
+#endif
+#if 0
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+#endif
+#if 1
+		
+#endif
+        };
+};
+
+&smd {
+	fixed_regulator1: fixed_regulator@1 {
+		compatible = "regulator-fixed";
+#if 1
+		regulator-name = "fixed_regulator_ddi_vci";
+#else
+		regulator-name = "fixed_regulator1";
+#endif
+		gpio = <SEC_GPIO_REF(AP,gpp1,gpp1,2) 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ldo_gpio1>;
+		enable-active-high;
+	};
+};
+
+
+/* #include "../regulator-fixe-3.dtsi" */            /* From regulator-fixed.py */
+/* 
+ * This pinctrl code is only for PULL state change.
+ * IN-OUT setting is set to OUTPUT at fixed-regulator probe.
+ */
+
+&pinctrl_0 {
+        ldo_gpio3: ldo_gpio3 {
+#if 1
+		GPIO_CONFIG_PUD(AP,gpc6,gpc6,0, FUNC_OUTPUT_LOW, PULL_NONE);
+#else
+		GPIO_CONFIG_PUD(AP,gpc6,gpc6,0, FUNC_OUTPUT_HIGH, PULL_NONE);
+#endif
+#if 1
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+#endif
+#if 1
+		
+#endif
+        };
+};
+
+&smd {
+	fixed_regulator3: fixed_regulator@3 {
+		compatible = "regulator-fixed";
+#if 1
+		regulator-name = "fixed_regulator_nfc_pvdd";
+#else
+		regulator-name = "fixed_regulator3";
+#endif
+		gpio = <SEC_GPIO_REF(AP,gpc6,gpc6,0) 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ldo_gpio3>;
+		enable-active-high;
+	};
+};
+
+
+/* #include "../regulator-fixe-2.dtsi" */            /* From regulator-fixed.py */
+/* 
+ * This pinctrl code is only for PULL state change.
+ * IN-OUT setting is set to OUTPUT at fixed-regulator probe.
+ */
+
+&pinctrl_3 {
+        ldo_gpio2: ldo_gpio2 {
+#if 1
+		GPIO_CONFIG_PUD(AP,gpp1,gpp1,3, FUNC_OUTPUT_HIGH, PULL_NONE);
+#else
+		GPIO_CONFIG_PUD(AP,gpp1,gpp1,3, FUNC_OUTPUT_HIGH, PULL_NONE);
+#endif
+#if 1
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+#endif
+#if 1
+		
+#endif
+        };
+};
+
+&smd {
+	fixed_regulator2: fixed_regulator@2 {
+		compatible = "regulator-fixed";
+#if 1
+		regulator-name = "fixed_regulator_tsp_avdd";
+#else
+		regulator-name = "fixed_regulator2";
+#endif
+		gpio = <SEC_GPIO_REF(AP,gpp1,gpp1,3) 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ldo_gpio2>;
+		enable-active-high;
+	};
+};
+
+
+/* #include "../regulator-fixe-4.dtsi" */            /* From regulator-fixed.py */
+/* 
+ * This pinctrl code is only for PULL state change.
+ * IN-OUT setting is set to OUTPUT at fixed-regulator probe.
+ */
+
+&pinctrl_3 {
+        ldo_gpio4: ldo_gpio4 {
+#if 1
+		GPIO_CONFIG_PUD(AP,gpp2,gpp2,3, FUNC_OUTPUT_HIGH, PULL_NONE);
+#else
+		GPIO_CONFIG_PUD(AP,gpp2,gpp2,3, FUNC_OUTPUT_HIGH, PULL_NONE);
+#endif
+#if 1
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+#endif
+#if 1
+		
+#endif
+        };
+};
+
+&smd {
+	fixed_regulator4: fixed_regulator@4 {
+		compatible = "regulator-fixed";
+#if 1
+		regulator-name = "fixed_regulator${#}";
+#else
+		regulator-name = "fixed_regulator4";
+#endif
+		gpio = <SEC_GPIO_REF(AP,gpp2,gpp2,3) 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ldo_gpio4>;
+		enable-active-high;
+	};
+};
+
+
+/* #include "../regulator-fixed.dtsi" */             /* From regulator-fixed.py */
+/* 
+ * This pinctrl code is only for PULL state change.
+ * IN-OUT setting is set to OUTPUT at fixed-regulator probe.
+ */
+
+&pinctrl_0 {
+        ldo_gpio0: ldo_gpio0 {
+#if 1
+		GPIO_CONFIG_PUD(AP,gpc7,gpc7,0, FUNC_OUTPUT_HIGH, PULL_NONE);
+#else
+		GPIO_CONFIG_PUD(AP,gpc7,gpc7,0, FUNC_OUTPUT_HIGH, PULL_NONE);
+#endif
+#if 0
+		samsung,pin-con-pdn = <3>;
+		samsung,pin-pud-pdn = <0>;
+#endif
+#if 1
+		
+#endif
+        };
+};
+
+&smd {
+	fixed_regulator0: fixed_regulator@0 {
+		compatible = "regulator-fixed";
+#if 1
+		regulator-name = "fixed_regulator_ddi_vdd3";
+#else
+		regulator-name = "fixed_regulator0";
+#endif
+		gpio = <SEC_GPIO_REF(AP,gpc7,gpc7,0) 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ldo_gpio0>;
+		enable-active-high;
+	};
+};
+
+
+/* #include "../sec_auth_ds28e30.dtsi" */            /* From sec_auth_ds28e30.py */
+&smd {
+	sec_auth_ds28e30: sec-auth-ds28e30 {
+			status = "okay";
+			compatible = "samsung,sec_auth_ds28e30";
+			/* read bit out low loop count , write bit out low loop count for main battery*/
+			ds28e30,rw_out_low_loop_cnt = <3 3>;
+			ds28e30,read_bit_vamm_cnt = <6>;
+			/* read bit out low loop count , write bit out low loop count for sub battery*/
+			ds28e30,rw_out_low_loop_cnt2 = <3 3>;
+			ds28e30,read_bit_vamm_cnt2 = <6>;
+#if 1
+			sec_auth_ds28e30,swi_gpio = <
+				SEC_GPIO_REF(AP,gpc16,gpc16,0) 0 /* SWI_GPIO */
+#if 0
+				SEC_GPIO_REF(${swi_gpio_2}) 0 /* SWI_GPIO_2 */
+#endif
+			>;
+#endif
+			};
+};
+
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/battery_auth/ds28e30/a18/sec_auth_ds28e30.dtsi */
+&s2mpu15_gpio {
+	sec_auth_gpio_pulldown: sec_auth_gpio_pulldown {
+		pins = "gpio_m0";
+		pmic-gpio,input-enable;
+		pmic-gpio,pull-down;
+	};
+};
+
+&smd {
+	sec_auth_ds28e30: sec-auth-ds28e30 {
+		status = "okay";
+		compatible = "samsung,sec_auth_ds28e30";
+#if 1
+		/* SWI_GPIO */
+		ds28e30,swi_gpio = <SEC_GPIO_REF(AP,gpc16,gpc16,0) 0 >;
+		/* s5e8365.dts (GPC16[0])--> Change according to AP and GPIO */
+		ds28e30,base_phys_addr = <0x11850000 0x1000>;
+		/* Control register, Data register --> Change according to AP and GPIO */
+		ds28e30,offset = <0x280 0x284>;
+		/* Control bit is 0th , Data bit is 0th --> Change according to AP and GPIO */
+		ds28e30,bit_pos = <0 0>;
+		/* Set CPU mask */
+		ds28e30,cpu_start = <4>;
+		ds28e30,cpu_end = <6>;
+#endif
+		/*EUR_DETECTION_NODE*/
+		ds28e30,eur_detection = <&s2mpu15_gpio 0 0>;
+		pinctrl-names = "pulldown";
+		pinctrl-0 = <&sec_auth_gpio_pulldown>;
+	};
+};
+
+/* #include "../sec_direct_charger.dtsi" */          /* From sec_direct_charger.py */
+
+&smd {
+	sec-direct-charger {
+		status = "okay";
+		compatible = "samsung,sec-direct-charger";
+
+		charger,battery_name = "battery";
+		charger,main_charger = "sm5714b-charger";
+		charger,direct_charger = "sm5461-charger";
+#if 0
+		charger,direct_charger_sub = "${direct_charger_name_sub}";
+#endif
+
+	#if 0
+		charger,direct_chargers =
+				"sm5461-charger",
+				"${direct_charger_name2}";
+	#endif
+
+		charger,dchg_min_current = <2000>;
+
+		charger,ta_alert_wa;
+	};
+};
+
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/common/sec_direct_charger/dts/a18/sec_direct_charger.dtsi */
+&smd {
+	pass-through {
+		start_delay = <5000>; /* msec */
+		init_delay = <5000>; /* msec */
+		min_cap = <200>; /* 0.1 % */
+		fixed_sc_cap = <900>; /* 0.1 % */
+		max_icl = <3000>; /* mA */
+	};
+};
+
+/* #include "../snvm_k250a.dtsi" */                  /* From snvm_k250a.py */
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+&pinctrl_3 {
+	snvm_i2c_on: snvm_i2c_on {
+		samsung,pins = SEC_GPIO(AP,gpp3,gpp3,0), SEC_GPIO(AP,gpp3,gpp3,1);
+		samsung,pin-function = <>;
+		samsung,pin-pud = <0>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <3>; /* PIN_PDN_PREV */
+		samsung,pin-pud-pdn = <0>;
+	};
+	snvm_i2c_off: snvm_i2c_off {
+		samsung,pins = SEC_GPIO(AP,gpp3,gpp3,0), SEC_GPIO(AP,gpp3,gpp3,1);
+		samsung,pin-function = <0>;
+		samsung,pin-pud = <1>;
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <2>; /* PIN_PDN_INPUT */
+		samsung,pin-pud-pdn = <1>;
+	};
+};
+
+&hsi2c_12 {
+	clock-frequency = <400000>;
+#if 1	
+	status = "disabled";
+#else
+	status = "okay";
+#endif
+	pinctrl-names = "default", "nvm_on","nvm_off";
+	pinctrl-0 = <&snvm_i2c_off>;
+	pinctrl-1 = <&snvm_i2c_on>;
+	pinctrl-2 = <&snvm_i2c_off>;
+	k250a@23 {
+		compatible = "sec_k250a";
+#if 1
+		1p8_pvdd-supply = <&fixed_regulator4>;
+#elif 1
+		1p8_pvdd-supply = <&snvm_pvdd_ldo>;
+#endif
+		reg = <0x23>;
+	};
+};
+
+#if 1
+/ {
+	fragment@k250a_platform {
+		target-path = "/";
+		__overlay__ {
+			k250a_platform {
+				status = "ok";
+				compatible = "sec_k250a_platform";
+#if 1
+				1p8_pvdd-supply = <&fixed_regulator4>;
+#elif 1
+				1p8_pvdd-supply = <&snvm_pvdd_ldo>;
+#endif
+			};
+		};
+	};
+};
+#endif
+
+/* #include "../display_common_oled_board.dtsi" */   /* From display_common_oled_board.py */
+/*
+ * Samsung Exynos SoC series Panel driver
+ *
+ * Copyright (c) 2020 Samsung Electronics Co., Ltd
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+
+/* MUST undef custom-defined macros at end of file */
+#if 1
+#define ERR_FG_Rising_edge
+#endif
+
+#if defined(ERR_FG_1)
+#define ERR_FG_TRUE
+#endif
+
+#if 1
+#define DISP_DET_Falling_edge_PD
+#endif
+
+#if defined(DISP_DET_1)
+#define DISP_DET_Falling_edge_PD
+#endif
+
+#if 0
+#define ADD_ID(lb) lb##0
+#else
+#define ADD_ID(lb) lb
+#endif
+
+&pinctrl_0 {
+	ADD_ID(disp_rst_default): ADD_ID(disp-rst-default) {
+		samsung,pins = SEC_GPIO(AP,gpc14,gpc14,0);
+		samsung,pin-function = <1>;	// OUT
+		samsung,pin-pud = <0>;		// NP
+		samsung,pin-con-pdn = <3>;	// PREV in sleep
+		samsung,pin-pud-pdn = <0>;	// NP in sleep
+	};
+};
+
+#if defined(DISP_DET_Falling_edge_PD)
+&pinctrl_0 {
+	ADD_ID(disp_det_default): ADD_ID(disp_det_default) {
+		samsung,pins = SEC_GPIO(AP,gpc10,gpc10,0);
+		samsung,pin-funciton = <0>;			// IN
+		samsung,pin-pud = <1>;				// PD
+		samsung,pin-con-pdn = <2>;			// IN
+		samsung,pin-pud-pdn = <1>;			// PD in sleep
+	};
+};
+#endif
+
+#if defined(DISP_DET_Falling_edge_NP)
+&pinctrl_0 {
+	ADD_ID(disp_det_default): ADD_ID(disp_det_default) {
+		samsung,pins = SEC_GPIO(AP,gpc10,gpc10,0);
+		samsung,pin-funciton = <0>;			// IN
+		samsung,pin-pud = <0>;				// NP
+		samsung,pin-con-pdn = <2>;			// IN
+		samsung,pin-pud-pdn = <0>;			// NP in sleep
+	};
+};
+#endif
+
+#if defined(ERR_FG_Rising_edge) || defined(ERR_FG_TRUE)
+&pinctrl_0 {
+	ADD_ID(err_fg_default): ADD_ID(err_fg_default) {
+		GPIO_CONFIG_PUD(AP,gpa1,gpa1,3, FUNC_INPUT, PULL_DOWN);
+	};
+};
+#endif
+
+#if defined(ERR_FG_Falling_edge)
+&pinctrl_0 {
+	ADD_ID(err_fg_default): ADD_ID(err_fg_default) {
+		GPIO_CONFIG_PUD(AP,gpa1,gpa1,3, FUNC_INPUT, PULL_UP);
+	};
+};
+#endif
+
+#if defined(ERR_FG_Falling_edge_pull_down) || defined(ERR_FG_Rising_edge_pull_down)
+&pinctrl_0 {
+	ADD_ID(err_fg_default): ADD_ID(err_fg_default) {
+		GPIO_CONFIG_PUD(AP,gpa1,gpa1,3, FUNC_INPUT, PULL_DOWN);
+	};
+};
+#endif
+
+#if defined(ERR_FG_Falling_edge_no_pull) || defined(ERR_FG_Rising_edge_no_pull)
+&pinctrl_0 {
+	ADD_ID(err_fg_default): ADD_ID(err_fg_default) {
+		GPIO_CONFIG_PUD(AP,gpa1,gpa1,3, FUNC_INPUT, PULL_NONE);
+	};
+};
+#endif
+
+#if 1
+&pinctrl_0 {
+	ADD_ID(conn_det_default): ADD_ID(conn_det_default) {
+		samsung,pins = SEC_GPIO(AP,gpc8,gpc8,0);
+		samsung,pin-funciton = <0>;			// IN
+		samsung,pin-pud = <0>;				// NP
+		samsung,pin-con-pdn = <2>;			// IN
+		samsung,pin-pud-pdn = <0>;			// NP in sleep
+	};
+};
+#endif
+#if 0
+&${disp_te_parent} {
+	ADD_ID(disp_te_default): ADD_ID(disp_te_default) {
+		samsung,pins = SEC_GPIO(${disp_te_gpio});
+		samsung,pin-funciton = <0xf>;			// INT
+		samsung,pin-pud = <1>;					// PD
+		samsung,pin-con-pdn = <3>;				// PREV in sleep
+		samsung,pin-pud-pdn = <0>;				// NP in sleep
+	};
+};
+#endif
+#if 1
+&pinctrl_1 {
+	ADD_ID(pcd_default): ADD_ID(pcd_default) {
+		GPIO_CONFIG_PUD(AP,gpm13,gpm13,0, FUNC_INPUT, PULL_DOWN);
+	};
+};
+#endif
+
+#if 0
+&${avdd_en_parent} {
+	ADD_ID(avdd_en_default): ADD_ID(avdd_en_default) {
+		samsung,pins = SEC_GPIO(${avdd_en_gpio});
+		samsung,pin-function = <1>;	// OUT
+		samsung,pin-pud = <0>;		// NP
+		samsung,pin-con-pdn = <3>;	// PREV in sleep
+		samsung,pin-pud-pdn = <0>;	// NP in sleep
+	};
+};
+#endif
+
+#if 0
+&${poc_spi_parent} {
+	ADD_ID(poc_spi_sleep_state_np): ADD_ID(poc_spi_sleep_state_np) {
+		samsung,pins = SEC_GPIO(${poc_spi_cs}), SEC_GPIO(${poc_spi_clk});
+		samsung,pin-functions = <0>;	// GPIO
+		samsung,pin-pud = <0>;		// NP
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <2>;	// INPUT in sleep
+		samsung,pin-pud-pdn = <0>;	// NP in sleep
+	};
+	ADD_ID(poc_spi_sleep_state_pd): ADD_ID(poc_spi_sleep_state_pd) {
+		samsung,pins = SEC_GPIO(${poc_spi_mosi}), SEC_GPIO(${poc_spi_miso});
+		samsung,pin-functions = <0>;	// GPIO
+		samsung,pin-pud = <1>;		// PD
+		samsung,pin-drv = <0>;
+		samsung,pin-con-pdn = <2>;	// INPUT in sleep
+		samsung,pin-pud-pdn = <1>;	// PD in sleep
+	};
+};
+#endif
+
+#if 0
+&${lcd_vendor_check_parent} {
+	ADD_ID(lcd_vendor_check_default): ADD_ID(lcd_vendor_check_default) {
+		GPIO_CONFIG_PUD(${lcd_vendor_check_gpio}, FUNC_INPUT, PULL_NONE);
+	};
+};
+#endif
+
+#if 0
+&${rst_ready_parent} {
+	ADD_ID(rst_ready_default): ADD_ID(rst_ready_default) {
+		GPIO_CONFIG_PUD(${rst_ready_gpio}, FUNC_INPUT, PULL_DOWN);
+	};
+};
+#endif
+
+#if 0
+/* no "regulator-boot-on;" */
+#else
+#if 1
+&fixed_regulator1 {
+	regulator-boot-on;
+};
+#endif
+
+#if 1
+&fixed_regulator0 {
+	regulator-boot-on;
+};
+#endif
+
+#if 0
+&${ddr_vddr_reg} {
+	regulator-boot-on;
+};
+#endif
+#endif
+
+/ {
+	fragment@panel_drv {
+		target-path = "/";
+		__overlay__ {
+#if 0
+		panel_drv_0: panel_drv_0 {
+#else
+		panel_drv_0: panel_drv_0 {
+#endif
+				pinctrl-names = "default";
+				pinctrl-0 = <
+							&ADD_ID(disp_rst_default)
+#if defined(ERR_FG_Rising_edge) || defined(ERR_FG_Falling_edge) || defined(ERR_FG_TRUE) || defined(ERR_FG_Falling_edge_pull_down) || defined(ERR_FG_Falling_edge_no_pull) || defined(ERR_FG_Rising_edge_pull_down) || defined(ERR_FG_Rising_edge_no_pull)
+							&ADD_ID(err_fg_default)
+#endif
+#if defined(DISP_DET_Falling_edge_PD) || defined(DISP_DET_Falling_edge_NP) 
+							&ADD_ID(disp_det_default)
+#endif
+#if 1
+							&ADD_ID(conn_det_default)
+#endif
+#if 0
+							&ADD_ID(disp_te_default)
+#endif
+#if 0
+							&ADD_ID(avdd_en_default)
+#endif
+#if 0
+							&ADD_ID(poc_spi_sleep_state_np)
+							&ADD_ID(poc_spi_sleep_state_pd)
+#endif
+#if 0
+							&ADD_ID(lcd_vendor_check_default)
+#endif
+#if 0
+							&ADD_ID(rst_ready_default)
+#endif
+				>;
+
+				gpios {
+					ADD_ID(disp_reset): disp-reset {
+						gpios = <SEC_GPIO_REF(AP,gpc14,gpc14,0) 1>;	/* ACTIVE_LOW */
+						dir = <0>;  /* OUT */
+						irq-type = <0x0>;   /* NONE */
+					};
+#if defined(DISP_DET_Falling_edge_PD) || defined(DISP_DET_Falling_edge_NP) 
+					ADD_ID(disp_det): disp-det {
+						gpios = <SEC_GPIO_REF(AP,gpc10,gpc10,0) 1>;  /* 0:OK, 1:NOK(active) */
+						dir = <1>;  /* IN */
+						irq-type = <0x2>;   /* FALLING EDGE */
+					};
+#endif
+#if defined(ERR_FG_Rising_edge) || defined(ERR_FG_TRUE) || defined(ERR_FG_Rising_edge_pull_down) || defined(ERR_FG_Rising_edge_no_pull)
+					ADD_ID(err_fg): err-fg {
+						gpios = <SEC_GPIO_REF(AP,gpa1,gpa1,3) 0>;		/* 0:NOK(active) 1:OK */
+						dir = <1>;				/* IN */
+						irq-type = <0x00002001>;	/* RISING EDGE | ONE_SHOT */
+					};
+
+#endif
+#if defined(ERR_FG_Falling_edge) || defined(ERR_FG_Falling_edge_pull_down) || defined(ERR_FG_Falling_edge_no_pull) 
+					ADD_ID(err_fg): err-fg {
+						gpios = <SEC_GPIO_REF(AP,gpa1,gpa1,3) 0>;		/* 0:NOK(active) 1:OK */
+						dir = <1>;				/* IN */
+						irq-type = <2>;	/* Falling EDGE | ONE_SHOT */
+					};
+#endif
+#if 1
+					ADD_ID(conn_det): conn-det {
+						gpios = <SEC_GPIO_REF(AP,gpc8,gpc8,0) 0>;
+						dir = <1>;
+						irq-type = <0x00002001>;	//RISING EDGE | ONE_SHOT
+					};
+#endif
+#if 1
+					ADD_ID(pcd): pcd {
+						gpios = <SEC_GPIO_REF(AP,gpm13,gpm13,0) 1>;		/* 0:NOK(active) 1:OK */
+						dir = <1>;				/* IN */
+						irq-type = <0x2>;   /* FALLING EDGE */
+					};
+#endif
+#if 0
+					ADD_ID(disp_te): disp-te {
+						gpios = <SEC_GPIO_REF(${disp_te_gpio}) 0>;		/* 0:NOK(active) 1:OK */
+						dir = <1>;				/* IN */
+						irq-type = <0x0>;   /* NONE */
+					};
+#endif
+#if 0
+					ADD_ID(avdd_en): avdd-en {
+						gpios = <SEC_GPIO_REF(${avdd_en_gpio}) 0>;
+						dir = <0>;
+						irq-type = <0x0>;   /* NONE */
+					};
+#endif
+#if 0
+					ADD_ID(disp_reset_ready): disp_reset_ready {
+						gpios = <SEC_GPIO_REF(${rst_ready_gpio}) 1>;		/* 0:NOK(active) 1:OK */
+						dir = <1>;				/* IN */
+						irq-type = <0x0>;   /* NONE */
+					};
+#endif
+#if 0
+					ADD_ID(pmic_det): pmic-det {
+						gpios = <SEC_GPIO_REF(${pmic_det_gpio}) 1>;		/* 0:NOK(active) 1:OK */
+						dir = <1>;				/* IN */
+						irq-type = <0x0>;	/* NONE */
+					};
+#endif
+#if 0
+					ADD_ID(pmic_sub_det): pmic-sub-det {
+						gpios = <SEC_GPIO_REF(${pmic_sub_det_gpio}) 1>; 	/* 0:NOK(active) 1:OK */
+						dir = <1>;				/* IN */
+						irq-type = <0x0>;	/* NONE */
+					};
+#endif
+				};
+
+				regulators {
+#if 1
+					ADD_ID(ddi_vci): ddi-vci {
+						regulator = <&fixed_regulator1>;
+						type = <REGULATOR_TYPE_PWR>;
+						def-voltage = <3000000>;
+					};
+#endif
+#if 1
+					ADD_ID(ddi_vdd3): ddi-vdd3 {
+						regulator = <&fixed_regulator0>;
+						type = <REGULATOR_TYPE_PWR>;
+						def-voltage = <1800000>;
+					};
+#endif
+#if 0
+					ADD_ID(ddr_vddr): ddr-vddr {
+						regulator = <&${ddr_vddr_reg}>;
+						type = <REGULATOR_TYPE_PWR>;
+						def-voltage = <1600000>;
+					};
+#endif
+#if 0
+					ADD_ID(fd_elvdd): fd-elvdd {
+						regulator = <&${fd_elvdd_reg}>;
+						type = <REGULATOR_TYPE_PWR>;
+					};
+#endif
+#if 0
+					ADD_ID(ssd_elvss): ssd-elvss {
+						regulator = <&${ssd_elvss_reg}>;
+						type = <REGULATOR_TYPE_SSD>;
+					};
+#endif
+#if 0
+					ADD_ID(dpmic_elvdd_elvss): dpmic-elvdd-elvss {
+						regulator = <&${dpmic_elvdd_elvss_reg}>;
+						type = <REGULATOR_TYPE_PWR>;
+					};
+#endif
+				};
+			};
+		};
+	};
+};
+
+
+#undef ERR_FG_TRUE
+#undef DISP_DET_Falling_edge_PD
+#undef ADD_ID
+#if 1
+#undef ERR_FG_Rising_edge
+#endif
+#if 1
+#undef DISP_DET_Falling_edge_PD
+#endif
+
+
+/* #include "../input_zt7650m.dtsi" */               /* From input_zt7650m.py */
+&pinctrl_0 {
+	tsp_int: tsp_int {
+		GPIO_CONFIG_PUD(AP,gpa0,gpa0,0, FUNC_INPUT_WAKEUP, PULL_NONE);
+		samsung,pin-con-pdn = <3>; /* Previous State */
+		samsung,pin-pud-pdn = <0>; /* NP */
+	};
+};
+
+&hsi2c_4 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	clock-frequency = <400000>;
+	tsp_zxt: touchscreen@20 {
+		status = "ok";
+		compatible = "zinitix,zt_ts_device";
+		reg = <0x20>;
+		pinctrl-names = "on_state", "off_state";
+		pinctrl-0 = <&tsp_int>;
+		pinctrl-1 = <&tsp_int>;
+		tsp_avdd_ldo-supply = <&fixed_regulator2>;
+		sec,irq_gpio = <SEC_GPIO_REF(AP,gpa0,gpa0,0) 0>;
+		sec,max_coords = <1081 2401>;
+
+		/* feature */
+		zinitix,mis_cal_check;
+		enable_settings_aot;
+		support_ear_detect_mode;
+		support_dex_mode;
+		support_open_short_test;
+
+		sec,enable_sysinput_enabled;
+		not_support_io_ldo;
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/input/sec_input_2026/touchscreen/zinitix/zt7650m/dts/input-lsi-tsp-zt7650m.a18.dtsi */
+&tsp_zxt {
+	sec,max_coords = <1080 2340>;
+	sec,bitmask_unload = <0x00FF00 0x005000>;
+
+	/delete-property/ zinitix,mis_cal_check;
+
+	/* This part is for firmware */
+	zinitix,chip_name = "ZT7650M";
+	sec,firmware_name = "zt7650m_a18.bin";
+	support_vbus_notifier;
+	work_queue_probe_enabled;
+};
+
+&hsi2c4_bus {
+	samsung,pin-con-pdn = <3>;
+	samsung,pin-pud-pdn = <3>;
+};
+/* #include "../nfc_lsi_nfc_2.dtsi" */               /* From nfc_lsi_nfc_2.py */
+/*
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ */
+
+#if 0
+#if 0
+&${ese_check_parent} {
+	ese_check_default: ese_check_default {
+		GPIO_CONFIG_PUD_DRV(${ese_check}, FUNC_INPUT, PULL_NONE, DRV_LV3);
+		samsung,pin-con-pdn = <2>; /* PIN_PDN_INPUT */
+		samsung,pin-pud-pdn = <PIN_PULL_NONE>;
+	};
+};
+#endif
+
+&${ese_spi_parent} {
+	ese_spi_bus_suspend: ese_spi_bus_suspend {
+		samsung,pins = SEC_GPIO(${ese_spi_clk}), SEC_GPIO(${ese_spi_mosi}), SEC_GPIO(${ese_spi_miso});
+		samsung,pin-function = <0>; /* INPUT */
+		samsung,pin-pud = <PIN_PULL_DOWN>; /* DOWN */
+		samsung,pin-drv = <PIN_AP_DRV_LV1>;
+		samsung,pin-con-pdn = <2>; /* PIN_PDN_INPUT */
+		samsung,pin-pud-pdn = <PIN_PULL_DOWN>;
+	};
+
+	ese_spi_cs_suspend: ese_spi_cs_suspend {
+		samsung,pins = SEC_GPIO(${ese_spi_cs});
+		samsung,pin-function = <1>; /* OUTPUT */
+		samsung,pin-pud = <PIN_PULL_NONE>; /* NONE */
+		samsung,pin-drv = <PIN_AP_DRV_LV1>;
+		samsung,pin-val = <1>;
+		samsung,pin-con-pdn = <1>; /*OUT1*/
+		samsung,pin-pud-pdn = <PIN_PULL_NONE>;
+	};
+
+	ese_spi_bus: ese_spi_bus {
+		samsung,pins = SEC_GPIO(${ese_spi_clk}), SEC_GPIO(${ese_spi_mosi}), SEC_GPIO(${ese_spi_miso});
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <PIN_PULL_NONE>;
+		samsung,pin-drv = <PIN_AP_DRV_LV1>;
+	};
+
+	ese_spi_cs: ese_spi_cs {
+		samsung,pins = SEC_GPIO(${ese_spi_cs});
+		samsung,pin-function = <1>;
+		samsung,pin-pud = <PIN_PULL_NONE>;
+		samsung,pin-drv = <PIN_AP_DRV_LV1>;
+	};
+};
+
+&${ese_spi} {
+	status = "ok";
+	pinctrl-names = "ese_active", "ese_suspend";
+	pinctrl-0 = <&ese_spi_bus &ese_spi_cs>;
+	pinctrl-1 = <&ese_spi_bus_suspend &ese_spi_cs_suspend>;
+
+	ese_spi@0 {
+#if defined(CONFIG_SEC_FACTORY_INTERPOSER) && 0
+		status = "disabled";
+#else
+		status = "ok";
+#endif
+		compatible = "ese_p3";
+		reg = <0>;
+		spi-max-frequency = <12500000>;
+#if 0
+		check_ese = <SEC_GPIO_REF(${ese_check}) 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ese_check_default>;
+#endif
+		gpio-controller;
+		#gpio-cells = <2>;
+#if 0
+		p3-vdd-supply = <&${ese_pvdd_ldo}>;
+#endif
+		ese_p3,cs-gpio = <SEC_GPIO_REF(${ese_spi_cs}) 0>;
+		controller-data {
+			samsung,spi-feedback-delay = <0>;
+			samsung,spi-chip-select-mode = <0>;
+		};
+	};
+};
+
+#if 0
+&${ese_pvdd_ldo} {
+	regulator-name = "p3-vdd";
+};
+#endif
+
+#if 0
+/ {
+	fragment@ese_platform {
+		target-path = "/";
+		__overlay__ {
+			ese_platform {
+#if defined(CONFIG_SEC_FACTORY_INTERPOSER) && 0
+				status = "disabled";
+#else
+				status = "ok";
+#endif
+				compatible = "p3_platform";
+			};
+		};
+	};
+};
+#endif
+#endif
+
+&pinctrl_3 {
+	nfc_i2c_pull_none: nfc_i2c_pull_none {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,0), SEC_GPIO(AP,gpp0,gpp0,1);
+		samsung,pin-function = <2>;
+		samsung,pin-con-pdn = <2>; /* PIN_PDN_INPUT */
+		samsung,pin-pud = <PIN_PULL_NONE>;
+		samsung,pin-pud-pdn = <PIN_PULL_NONE>;
+	};
+
+#if 1
+	nfc_i2c_no_change: nfc_i2c_no_change {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,0), SEC_GPIO(AP,gpp0,gpp0,1);
+		samsung,pin-function = <2>;
+		samsung,pin-con-pdn = <2>; /* PIN_PDN_INPUT */
+	};
+	nfc_i2c_pull_up: nfc_i2c_pull_up {
+		samsung,pins = SEC_GPIO(AP,gpp0,gpp0,0), SEC_GPIO(AP,gpp0,gpp0,1);
+		samsung,pin-function = <2>;
+		samsung,pin-con-pdn = <2>; /* PIN_PDN_INPUT */
+		samsung,pin-pud = <PIN_PULL_UP>;
+		samsung,pin-pud-pdn = <PIN_PULL_UP>;
+	};
+#endif
+};
+
+#if 0
+&${xclkout_parent} {
+	xclkout: xclkout {
+		samsung,pins = SEC_GPIO(${xclkout_gpio});
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <PIN_PULL_NONE>;
+	};
+
+	xclkout_nc: xclkout_nc {
+		samsung,pins = SEC_GPIO(${xclkout_gpio});
+		samsung,pin-function = <0>;
+		samsung,pin-pud = <PIN_PULL_DOWN>;
+	};
+};
+#endif
+
+&pinctrl_3 {
+	nfc_firm: nfc_firm {
+		GPIO_CONFIG_PUD_DRV(AP,gpg2,gpg2,0, FUNC_OUTPUT_LOW, PULL_NONE, DRV_LV3);
+		samsung,pin-con-pdn = <3>; /* PIN_PDN_PREV */
+		samsung,pin-pud-pdn = <PIN_PULL_NONE>;
+	};
+
+	nfc_firm_nc: nfc_firm_nc {
+		GPIO_CONFIG_PUD_DRV(AP,gpg2,gpg2,0, FUNC_INPUT, PULL_DOWN, DRV_LV3);
+	};
+};
+
+&pinctrl_0 {
+	nfc_en: nfc_en {
+		GPIO_CONFIG_PUD_DRV(AP,gpc3,gpc3,0, FUNC_OUTPUT_LOW, PULL_NONE, DRV_LV3);
+		samsung,pin-con-pdn = <3>; /* PIN_PDN_PREV */
+		samsung,pin-pud-pdn = <PIN_PULL_NONE>;
+	};
+
+	nfc_en_nc: nfc_en_nc {
+		GPIO_CONFIG_PUD_DRV(AP,gpc3,gpc3,0, FUNC_INPUT, PULL_DOWN, DRV_LV3);
+	};
+};
+
+&pinctrl_0 {
+#if 0
+	nfc_clk_req: nfc_clk_req {
+		samsung,pins = SEC_GPIO(AP,gpa1,gpa1,1);
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <PIN_PULL_NONE>;
+	};
+#else
+	nfc_clk_req: nfc_clk_req {
+		samsung,pins = SEC_GPIO(AP,gpa1,gpa1,1);
+		samsung,pin-function = <2>;
+		samsung,pin-pud = <PIN_PULL_DOWN>;
+	};
+#endif
+	nfc_clk_req_nc: nfc_clk_req_nc {
+		samsung,pins = SEC_GPIO(AP,gpa1,gpa1,1);
+		samsung,pin-function = <0>;
+		samsung,pin-pud = <PIN_PULL_DOWN>;
+	};
+};
+
+#if 0
+&${nfc_check_parent} {
+	nfc_check: nfc_check {
+		GPIO_CONFIG_PUD_DRV(${nfc_check}, FUNC_INPUT, PULL_NONE, DRV_LV3);
+		samsung,pin-con-pdn = <2>; /* PIN_PDN_INPUT */
+		samsung,pin-pud-pdn = <PIN_PULL_NONE>;
+	};
+};
+#endif
+
+&hsi2c_0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	status = "ok";
+	clock-frequency = <400000>; /* for HSI2C */
+	samsung,i2c-max-bus-freq = <400000>; /* for Normal HW I2C */
+	samsung,reset-before-trans;
+#if 1
+	pinctrl-names = "default", "i2c_pull_up";
+	pinctrl-0 = <&nfc_i2c_pull_up>;
+	pinctrl-1 = <&nfc_i2c_pull_up>;
+#else
+	pinctrl-names = "default";
+	pinctrl-0 = <&nfc_i2c_pull_none>;
+#endif
+	sec_nfc: sec-nfc@27 {
+#if defined(CONFIG_SEC_FACTORY_INTERPOSER) && 0
+		status = "disabled";
+#else
+		status = "ok";
+#endif
+		compatible = "sec-nfc";
+		reg = <0x27>;
+
+		interrupts = <SEC_GPIO_NUM(AP,gpa1,gpa1,0) 0 0>;
+		interrupt-parent = <SEC_GPIO_TYPE(AP,gpa1,gpa1,0)>;
+
+		sec-nfc,ven-gpio = <SEC_GPIO_REF(AP,gpc3,gpc3,0) 0>;
+		sec-nfc,firm-gpio = <SEC_GPIO_REF(AP,gpg2,gpg2,0) 0>;
+		sec-nfc,irq-gpio = <SEC_GPIO_REF(AP,gpa1,gpa1,0) 0>;
+#if 0
+		sec-nfc,check_nfc = <SEC_GPIO_REF(${nfc_check}) 0>;
+#endif
+		sec-nfc,clk_req-gpio = <SEC_GPIO_REF(AP,gpa1,gpa1,1) 0xf>;
+#if 0
+#if 0
+		sec-nfc,coldreset-gpio = <${ese_reset_pmic_gpio}>;
+#else
+		sec-nfc,coldreset-gpio = <SEC_GPIO_REF(${ese_reset}) 0>;
+#endif
+#endif
+		nfc_pvdd-supply = <&fixed_regulator3>;
+		sec-nfc,ldo_control;
+
+#if 0
+		sec-nfc,irq_all_trigger;
+#endif
+#if 0
+		sec-nfc,eint_mode;
+#endif
+#if 0
+		clocks = <&clock OSC_NFC>;
+		clock-names = "oscclk_nfc";
+		sec-nfc,nfc_ap_clk;
+#endif
+		sec-nfc,nfc_ic_type = "SEN6";
+
+		pinctrl-names = "default", "nfc_nc"
+#if 0 && 0
+		, "ese_cs_high"
+#endif
+		;
+		pinctrl-0 = <&nfc_en &nfc_firm &nfc_clk_req
+#if 0
+				&nfc_check
+#endif
+#if 0
+				&xclkout
+#endif
+				>;
+		pinctrl-1 = <&nfc_en_nc &nfc_firm_nc &nfc_clk_req_nc
+#if 0
+				&xclkout_nc
+#endif
+				>;
+#if 0 && 0
+		pinctrl-2 = <&ese_spi_cs_suspend>;
+#endif
+	};
+};
+
+&fixed_regulator3 {
+	regulator-name = "nfc_pvdd";
+};
+
+
+/* #include "../input_ft3519.dtsi" */                /* From input_ft3519.py */
+&pinctrl_0 {
+	ts_int_active: ts_int_active {
+		GPIO_CONFIG_PUD(AP,gpa0,gpa0,0, FUNC_INPUT_WAKEUP, PULL_NONE);
+	};
+
+	ts_int_suspend: ts_int_suspend {
+		GPIO_CONFIG_PUD(AP,gpa0,gpa0,0, FUNC_INPUT, PULL_NONE);
+	};
+};
+
+&hsi2c_4 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	tsp_focaltech: touchscreen@38 {
+		status = "okay";
+		compatible = "focaltech,fts";
+		reg = <0x38>;
+		pinctrl-names = "on_state", "off_state";
+		pinctrl-0 = <&ts_int_active>;
+		pinctrl-1 = <&ts_int_suspend>;
+#if LEGO_IS_USE(NC, ...)
+		tsp_io_ldo-supply = <&NC>;
+#endif
+#if LEGO_IS_USE(fixed_regulator2, ...)
+		tsp_avdd_ldo-supply = <&fixed_regulator2>;
+#endif
+		sec,irq_gpio = <SEC_GPIO_REF(AP,gpa0,gpa0,0) 0x02>;
+		support_dex_mode;
+		sec,enable_sysinput_enabled;
+		support_open_short_test;
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/input/sec_input_2026/touchscreen/focaltech/ft3519/dts/input-lsi-tsp-ft3519.a18.dtsi */
+&tsp_focaltech {
+	status = "okay";
+	not_support_io_ldo;
+	support_ear_detect_mode;
+	support_vbus_notifier;
+	support_refresh_rate_mode;
+	enable_settings_aot;
+	sec,max_coords = <1080 2340>;
+	sec,bitmask_unload = <0x00FF00 0x000000>;
+	sec,firmware_name = "ft3419_a18.bin";
+	//sec_cmd,not_support_cmds = "refresh_rate_mode";
+	focal,support_high_report;
+	work_queue_probe_enabled;
+};
+
+&hsi2c4_bus {
+	samsung,pin-con-pdn = <3>;
+	samsung,pin-pud-pdn = <3>;
+};
+
+/* #include "../battery_common.dtsi" */              /* From battery_common.py */
+#include <dt-bindings/battery/sec-battery.h>
+
+&smd {
+	sec_battery: battery {
+		status = "okay";
+		compatible = "samsung,sec-battery";
+		battery,vendor = "Battery";
+		battery,charger_name = "sec-direct-charger";
+		battery,fuelgauge_name = "sm5714b-fuelgauge";
+		battery,technology = <2>; /* POWER_SUPPLY_TECHNOLOGY_LION */
+		battery,chip_vendor = "NONE";
+
+		battery,batt_data_version = <1>;
+
+		battery,adc_check_count = <5>;
+		battery,temp_check_type = <SEC_BATTERY_TEMP_CHECK_NONE>;
+		battery,usb_temp_check_type = <SEC_BATTERY_TEMP_CHECK_NONE>;
+		battery,chg_temp_check_type = <SEC_BATTERY_TEMP_CHECK_NONE>;
+		battery,wpc_temp_check_type = <SEC_BATTERY_TEMP_CHECK_NONE>;
+		battery,lrp_temp_check_type = <SEC_BATTERY_TEMP_CHECK_NONE>;
+
+		battery,thermal_source = <SEC_BATTERY_THERMAL_SOURCE_NONE>; /* SEC_BATTERY_THERMAL_SOURCE_NONE */
+		battery,usb_thermal_source = <SEC_BATTERY_THERMAL_SOURCE_NONE>; /* SEC_BATTERY_THERMAL_SOURCE_NONE */
+		battery,chg_thermal_source = <SEC_BATTERY_THERMAL_SOURCE_NONE>; /* SEC_BATTERY_THERMAL_SOURCE_NONE */
+		battery,wpc_thermal_source = <SEC_BATTERY_THERMAL_SOURCE_NONE>; /* SEC_BATTERY_THERMAL_SOURCE_NONE */
+
+		battery,inbat_ocv_type =  <SEC_BATTERY_OCV_NONE>;
+
+		battery,polling_time = <10 30 30 30 3600>;
+
+		battery,cable_check_type = <SEC_BATTERY_CABLE_CHECK_PSY>;
+		battery,cable_source_type = <SEC_BATTERY_CABLE_SOURCE_EXTERNAL>;
+		battery,polling_type = <SEC_BATTERY_MONITOR_ACTIVE_WORKQUEUE_SLEEP_ALARM>;
+		battery,monitor_initial_count = <0>;
+
+		battery,battery_check_type = <0>; /* SEC_BATTERY_CHECK_NONE */
+
+		battery,ovp_uvlo_check_type = <SEC_BATTERY_OVP_UVLO_CHGPOLLING>; /* SEC_BATTERY_OVP_UVLO_CHGPOLLING */
+
+		battery,temp_check_count = <1>;
+
+		battery,usb_protection_temp = <610>;
+		battery,temp_gap_bat_usb = <200>;
+		battery,overheatlimit_threshold = <700>;
+		battery,overheatlimit_recovery = <680>;
+		battery,wire_warm_overheat_thresh = <500>;
+		battery,wire_normal_warm_thresh = <420>;
+		battery,wire_cool1_normal_thresh = <180>;
+		battery,wire_cool2_cool1_thresh = <150>;
+		battery,wire_cool3_cool2_thresh = <50>;
+		battery,wire_cold_cool3_thresh = <0>;
+		battery,wireless_warm_overheat_thresh = <500>;
+		battery,wireless_normal_warm_thresh = <420>;
+		battery,wireless_cool1_normal_thresh = <180>;
+		battery,wireless_cool2_cool1_thresh = <150>;
+		battery,wireless_cool3_cool2_thresh = <50>;
+		battery,wireless_cold_cool3_thresh = <0>;
+		battery,tx_high_threshold = <500>;
+		battery,tx_high_recovery = <450>;
+		battery,tx_low_threshold = <0>;
+		battery,tx_low_recovery = <50>;
+
+		battery,wire_warm_current = <1573>;	/* 0.36C */
+		battery,wire_cool1_current = <3146>;	/* 0.72C */
+		battery,wire_cool2_current = <1048>;	/* 0.24C */
+		battery,wire_cool3_current = <437>;	/* 0.1C */
+		battery,wireless_warm_current = <1048>;		/* 0.24C */
+		battery,wireless_cool1_current = <3146>;	/* 0.72C */
+		battery,wireless_cool2_current = <1048>;	/* 0.24C */
+		battery,wireless_cool3_current = <437>;		/* 0.1C */
+
+		battery,full_check_type = <SEC_BATTERY_FULLCHARGED_CHGPSY>;
+		battery,full_check_type_2nd = <SEC_BATTERY_FULLCHARGED_CHGPSY>;
+		battery,full_check_count = <1>;
+		battery,chg_gpio_full_check = <0>;
+		battery,chg_polarity_full_check = <1>;
+
+		battery,chg_high_temp = <470>;
+		battery,chg_high_temp_recovery = <450>;
+		battery,chg_input_limit_current = <1000>;
+		battery,chg_charging_limit_current = <1900>;
+
+		battery,dchg_high_temp = <520>;
+		battery,dchg_high_temp_recovery = <460>;
+		battery,dchg_high_batt_temp = <400>;
+		battery,dchg_high_batt_temp_recovery = <380>;
+		battery,dchg_input_limit_current = <1000>;
+		battery,dchg_charging_limit_current = <2000>;
+
+		battery,wpc_temp_control_source = <TEMP_CONTROL_SOURCE_BAT_THM>;
+		battery,wpc_high_temp = <400>;
+		battery,wpc_high_temp_recovery = <380>;
+		battery,wpc_input_limit_current = <800>;
+		battery,wpc_charging_limit_current = <1000>;
+		battery,wpc_temp_lcd_on_control_source = <TEMP_CONTROL_SOURCE_BAT_THM>;
+		battery,wpc_lcd_on_input_limit_current = <800>;
+
+		battery,wpc_store_high_temp = <360>;
+		battery,wpc_store_high_temp_recovery = <340>;
+		battery,wpc_store_charging_limit_current = <400>;
+		battery,wpc_store_lcd_on_high_temp = <360>;
+		battery,wpc_store_lcd_on_high_temp_rec = <300>;
+		battery,wpc_store_lcd_on_charging_limit_current = <400>;
+
+		battery,fcc_by_tx = <1200>;
+
+		battery,sleep_mode_limit_current = <800>;
+		battery,wc_full_input_limit_current = <100>;
+
+		battery,ta_alert_wa;
+
+		battery,mix_high_temp = <420>;
+		battery,mix_high_chg_temp = <500>;
+		battery,mix_high_temp_recovery = <390>;
+
+		/* battery,usb_conn_slope_avg = <9>; */
+
+		/* battery,enable_mix_v2; */
+		/* if you want to use mix_v2 concept, add "battery,enable_mix_v2;" */
+		battery,mix_v2_lrp_recov = <460>;
+		battery,mix_v2_lrp_cond = <480>;
+		battery,mix_v2_bat_cond = <480>;
+		battery,mix_v2_chg_cond = <0>;	/* 0 means no use chg thm condition */
+		battery,mix_v2_dchg_cond = <0>; /* 0 means no use dchg thm condition */
+
+		battery,full_condition_type = <(SEC_BATTERY_FULL_CONDITION_NOTIMEFULL | SEC_BATTERY_FULL_CONDITION_VCELL)>;
+		battery,full_condition_soc = <93>;
+		/* battery,full_condition_vcell = FV - 50mV set when variable is parsed */
+
+		battery,recharge_check_count = <1>;
+		battery,recharge_condition_type = <SEC_BATTERY_RECHARGE_CONDITION_VCELL>;
+		battery,recharge_condition_soc = <98>;
+		/* battery,recharge_condition_vcell = FV - 70mV set when variable is parsed */
+
+		battery,charging_reset_time = <0>;
+
+		battery,chg_float_voltage = <4350>;
+
+		battery,pre_afc_work_delay = <2000>;
+		battery,pre_wc_afc_work_delay = <4000>;
+		battery,pre_afc_input_current = <500>;
+		battery,pre_wc_afc_input_current = <500>;
+
+		battery,swelling_high_rechg_voltage = <4000>;
+		/*battery,swelling_low_rechg_voltage = FV - 150mA set when variable is parsed */
+
+		battery,siop_icl = <1200>;
+		battery,siop_fcc = <1800>;
+		battery,siop_hv_icl = <700>;
+		battery,siop_hv_icl_2nd = <550>;
+		battery,siop_hv_fcc = <1800>;
+		battery,siop_apdo_icl = <1000>;
+		battery,siop_apdo_fcc = <2000>;
+
+		battery,siop_wpc_icl = <600>;
+		battery,siop_wpc_fcc = <1000 500 100>; /* siop_level 70 10 0 */
+		battery,siop_hv_wpc_icl = <700>;
+		battery,siop_hv_wpc_fcc = <1000 500 100>; /* siop_level 70 10 0 */
+		battery,siop_store_hv_wpc_icl = <450>;
+		battery,store_mode_buckoff;
+
+		/* trig, recov */
+		battery,temp_table_LRP_45W = <385 365>;
+
+		battery,rp_current_rp1 = <500>;
+		battery,rp_current_rp2 = <1500>;
+		battery,rp_current_rp3 = <3000>;
+		battery,rp_current_rdu_rp3 = <2100>;
+		battery,rp_current_abnormal_rp3 = <1800>;
+
+		battery,pd_charging_charge_power = <15000>;
+		battery,max_charging_current = <2350>;
+
+		battery,store_mode_charging_max = <70>;
+		battery,store_mode_charging_min = <60>;
+
+		battery,wireless_cc_cv = <85>;
+		battery,wireless_otg_input_current = <900>;
+
+		/* Calculate Based on Offsets from float voltage, full_condition_vcell and recharge_condition_vcell */
+		/* if you want to use age_data_by_common_offset concept add battery,age_data_by_common_offset; */
+
+		battery,age_data_cycle = <0 300 400 700 1000>;
+		battery,age_data_full_condition_soc = <93 92 91 90 89>;
+		battery,age_data_common_offset = <0 20 40 110>;
+		/* battery,age_data_max_charging_current_offset = <0 100 200 300 400>; */
+
+		/* cycle, chg_float_voltage, recharge_condition_vcell, full_condition_vcell, full_condition_soc, step charging condition */
+		battery,age_data = <0 4350 4280 4250 93
+			300 4330 4260 4230 92
+			400 4310 4240 4210 91
+			700 4290 4220 4190 90
+			1000 4240 4170 4140 89>;
+
+
+		battery,health_condition_cycle = <900 1200 1500>;
+		battery,health_condition_asoc = <0 0 0>; /* Default ASOC Disabled */
+
+		battery,max_input_voltage = <9000>; /* mV */
+		battery,max_input_current = <3000>;  /* mA */
+
+		battery,cisd_alg_index = <8>;
+		battery,cisd_max_voltage_thr = <4400>; /* batttery ovp dettection voltage */
+		battery,ignore_cisd_index = <0 0>;
+		battery,ignore_cisd_index_d = <0 80>; /* Do not use BUCK_OFF_PER_DAY, DROP_SENSOR_PER_DAY */
+
+		battery,expired_time = <10800>;
+		battery,recharging_expired_time = <5400>;
+
+		battery,battery_full_capacity = <3300>;
+
+		battery,slow_charging_current_standard = <1000>;
+		battery,ap_wake_chg = <AP_WAKE_NONE>;
+
+		battery,max_wlc_icl_fac_15w = <1200>;
+
+		battery,ttf_capacity = <3500>;
+		battery,cv_data = <
+				3228	864	1534
+				3133	866	1524
+				3067	872	1493
+				3019	874	1483
+				2929	879	1452
+				2896	881	1442
+				2843	883	1431
+				2792	885	1421
+				2754	887	1411
+				2695	892	1380
+				2660	893	1370
+				2625	895	1360
+				2580	897	1349
+				2531	898	1339
+				2492	902	1319
+				2450	903	1309
+				2410	905	1298
+				2348	908	1278
+				2296	909	1268
+				2263	910	1257
+				2214	915	1227
+				2182	916	1216
+				2147	919	1196
+				2103	920	1186
+				2051	922	1175
+				2019	924	1155
+				1981	927	1134
+				1948	928	1124
+				1911	930	1104
+				1879	932	1093
+				1834	933	1083
+				1795	935	1063
+				1761	938	1032
+				1722	942	1001
+				1689	944	981
+				1649	946	960
+				1592	948	940
+				1532	950	919
+				1493	954	878
+				1462	955	868
+				1410	958	827
+				1362	959	817
+				1338	960	807
+				1291	964	756
+				1264	968	715
+				1237	968	704
+				1213	969	694
+				1169	974	633
+				1127	975	622
+				1105	975	612
+				1073	980	541
+				1049	982	510
+				1010	983	489
+				993	984	479
+				972	986	448
+				955	988	407
+				932	990	387
+				881	990	377
+				864	996	356
+				761	1000	307
+				710	1000	297
+				688	1000	287
+				668	1000	235
+				658	1000	215
+				647	1000	184
+				635	1000	153
+				622	1000	123
+				610	1000	92
+				596	1000	61
+				583	1000	31
+				571	1000	0
+				>;
+
+#if 0
+		io-channels = ${adc[@]}(arrayprop);
+		io-channel-names = "n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "n/a";
+#endif
+#if 0
+	/*EUR_DETECTION_NODE*/
+	battery,eur_detection = <SEC_GPIO_REF(${eur_detection}) 0 >;
+#endif
+	};
+
+	/* sec_battery_cable
+	 *   0	UNKNOWN,
+	 *   1	NONE,
+	 *   2	PREPARE_TA,
+	 *   3	TA,
+	 *   4	USB,
+	 *   5	USB_CDP,
+	 *   6	9V_TA,
+	 *   7	9V_ERR,
+	 *   8	9V_UNKNOWN,
+	 *   9	12V_TA,
+	 *  10	WIRELESS,
+	 *  11	HV_WIRELESS,
+	 *  12	PMA_WIRELESS,
+	 *  13	WIRELESS_PACK,
+	 *  14	CABLE_WIRELESS_HV_PACK,
+	 *  15	WIRELESS_STAND,
+	 *  16	WIRELESS_HV_STAND,
+	 *  17	QC20,
+	 *  18	QC30,
+	 *  19	PDIC,
+	 *  20	UARTOFF,
+	 *  21	OTG,
+	 *  22	LAN_HUB,
+	 *  23	POWER_SHARING,
+	 *  24	HMT_CONNECTED,
+	 *  25	HMT_CHARGE,
+	 *  26	HV_TA_CHG_LIMIT,
+	 *  27	WIRELESS_VEHICLE,
+	 *  28	WIRELESS_HV_VEHICLE,
+	 *  29	PREPARE_WIRELESS_HV,
+	 *  30  TIMEOUT,
+	 *  31  SMART_OTG,
+	 *  32  SMART_NOTG,
+	 *  33  WIRELESS_TX,
+	 *  34	HV_WIRELESS_20,
+	 *  35	HV_WIRELESS_20_LIMIT,
+	 *  36	WIRELESS_FAKE,
+	 *  37  PREPARE_WIRELESS_20,
+	 *  38	CABLE_PDIC_APDO,
+	 *  39  CABLE_POGO,
+	 *  40  CABLE_POGO_9V,
+	 *  41  FPDO_DC,
+	 *  42	CABLE_MAX,
+	 */
+	sec_battery_cable: cable-info {
+		default_input_current = <1800>;
+		default_charging_current = <2100>;
+		full_check_current_1st = <350>;
+		full_check_current_2nd = <200>;
+
+		current_group_1 {
+			cable_number = <
+				SEC_BATTERY_CABLE_PREPARE_TA
+				SEC_BATTERY_CABLE_PDIC
+				SEC_BATTERY_CABLE_OTG
+				SEC_BATTERY_CABLE_LAN_HUB
+				SEC_BATTERY_CABLE_POWER_SHARING>;
+			input_current = <500>;
+			charging_current = <500>;
+		};
+		current_group_2 {
+			cable_number = <
+				SEC_BATTERY_CABLE_HMT_CHARGE
+				SEC_BATTERY_CABLE_SMART_OTG>;
+			input_current = <1000>;
+			charging_current = <1000>;
+		};
+		current_group_3 {
+			cable_number = <
+				SEC_BATTERY_CABLE_USB_CDP
+				SEC_BATTERY_CABLE_SMART_NOTG>;
+			input_current = <1500>;
+			charging_current = <1500>;
+		};
+		current_group_4 {
+			cable_number = <SEC_BATTERY_CABLE_9V_TA SEC_BATTERY_CABLE_9V_ERR
+				SEC_BATTERY_CABLE_9V_UNKNOWN SEC_BATTERY_CABLE_QC20 SEC_BATTERY_CABLE_QC30>;
+			input_current = <1650>;
+			charging_current = <2350>;
+		};
+		current_group_5 {
+			cable_number = <SEC_BATTERY_CABLE_12V_TA>;
+			input_current = <1650>;
+			charging_current = <2350>;
+		};
+		current_group_6 {
+			cable_number = <
+				SEC_BATTERY_CABLE_WIRELESS
+				SEC_BATTERY_CABLE_PMA_WIRELESS
+				SEC_BATTERY_CABLE_WIRELESS_STAND
+				SEC_BATTERY_CABLE_WIRELESS_VEHICLE
+				SEC_BATTERY_CABLE_WIRELESS_FAKE>;
+			input_current = <800>;
+			charging_current = <2350>;
+		};
+		current_group_7 {
+			cable_number = <SEC_BATTERY_CABLE_WIRELESS_PACK>;
+			input_current = <700>;
+			charging_current = <2350>;
+		};
+		current_group_8 {
+			cable_number = <SEC_BATTERY_CABLE_HMT_CONNECTED>;
+			input_current = <1000>;
+			charging_current = <450>;
+		};
+		current_group_9 {
+			cable_number = <SEC_BATTERY_CABLE_HV_TA_CHG_LIMIT>;
+			input_current = <1800>;
+			charging_current = <1800>;
+		};
+		current_group_10 {
+			cable_number = <
+				SEC_BATTERY_CABLE_HV_WIRELESS
+				SEC_BATTERY_CABLE_WIRELESS_HV_PACK
+				SEC_BATTERY_CABLE_WIRELESS_HV_STAND
+				SEC_BATTERY_CABLE_WIRELESS_HV_VEHICLE
+				SEC_BATTERY_CABLE_HV_WIRELESS_20_LIMIT>;
+			input_current = <650>;
+			charging_current = <2350>;
+		};
+		current_group_11 {
+			cable_number = <
+				SEC_BATTERY_CABLE_PREPARE_WIRELESS_HV
+				SEC_BATTERY_CABLE_PREPARE_WIRELESS_20>;
+			input_current = <500>;
+			charging_current = <1200>;
+		};
+		current_group_12 {
+			cable_number = <
+				SEC_BATTERY_CABLE_NONE
+				SEC_BATTERY_CABLE_USB
+				SEC_BATTERY_CABLE_TIMEOUT>;
+			input_current = <475>;
+			charging_current = <550>;
+		};
+		current_group_13 {
+			cable_number = <SEC_BATTERY_CABLE_HV_WIRELESS_20>;
+			input_current = <1200>;
+			charging_current = <2350>;
+		};
+		current_group_14 {
+			cable_number = <SEC_BATTERY_CABLE_WIRELESS_TX>;
+			input_current = <800>;
+			charging_current = <2350>;
+		};
+	};
+	sec_battery_wireless_power_info: wireless-power-info {
+		count = <11>;
+		current_group_0 {
+			wireless_power_class = <2>;
+			vout = <9000>;
+			input_current_limit = <830>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <1500>;
+			rx_power = <7500>;
+		};
+		current_group_1 {
+			wireless_power_class = <2>;
+			vout = <10000>;
+			input_current_limit = <750>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <1500>;
+			rx_power = <7500>;
+		};
+		current_group_2 {
+			wireless_power_class = <2>;
+			vout = <11000>;
+			input_current_limit = <680>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <1500>;
+			rx_power = <7500>;
+		};
+		current_group_3 {
+			wireless_power_class = <2>;
+			vout = <12000>;
+			input_current_limit = <625>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <1500>;
+			rx_power = <7500>;
+		};
+		current_group_4 {
+			wireless_power_class = <2>;
+			vout = <9000>;
+			input_current_limit = <1330>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <2175>;
+			rx_power = <12000>;
+		};
+		current_group_5 {
+			wireless_power_class = <2>;
+			vout = <11000>;
+			input_current_limit = <1090>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <2100>;
+			rx_power = <12000>;
+		};
+		current_group_6 {
+			wireless_power_class = <2>;
+			vout = <12000>;
+			input_current_limit = <1000>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <2100>;
+			rx_power = <12000>;
+		};
+		current_group_7 {
+			wireless_power_class = <2>;
+			vout = <11000>;
+			input_current_limit = <1360>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <2300>;
+			rx_power = <15000>;
+		};
+		current_group_8 {
+			wireless_power_class = <2>;
+			vout = <12000>;
+			input_current_limit = <1250>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <2300>;
+			rx_power = <15000>;
+		};
+		current_group_9 {
+			wireless_power_class = <2>;
+			vout = <13000>;
+			input_current_limit = <1150>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <2300>;
+			rx_power = <15000>;
+		};
+		current_group_10 {
+			wireless_power_class = <2>;
+			vout = <10000>;
+			input_current_limit = <1100>;
+			fast_charging_current = <3150>;
+			ttf_charge_current = <2300>;
+			rx_power = <11000>;
+		};
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/battery/busan/common/dts/a18/battery_common.dtsi */
+#include <dt-bindings/battery/sec-battery.h>
+
+#define MAX_FV 4450
+#define MAX_FCC 3150
+#define STD_CURR 3790
+
+&sec_battery {
+	pinctrl-names = "default";
+
+	battery,chip_vendor = "LSI";
+
+	battery,temp_check_type = <SEC_BATTERY_TEMP_CHECK_TEMP>;
+	battery,chg_temp_check_type = <SEC_BATTERY_TEMP_CHECK_TEMP>;
+	battery,usb_temp_check_type = <SEC_BATTERY_TEMP_CHECK_TEMP>;
+	battery,lrp_temp_check_type = <SEC_BATTERY_TEMP_CHECK_TEMP>;
+	battery,dchg_temp_check_type = <SEC_BATTERY_TEMP_CHECK_TEMP>;
+
+	battery,thermal_source = <SEC_BATTERY_THERMAL_SOURCE_ADC>;
+	battery,chg_thermal_source = <SEC_BATTERY_THERMAL_SOURCE_ADC>;
+	battery,usb_thermal_source = <SEC_BATTERY_THERMAL_SOURCE_ADC>;
+	battery,dchg_thermal_source = <SEC_BATTERY_THERMAL_SOURCE_ADC>;
+	battery,dctp_by_cgtp;
+
+	battery,temp_table_adc = <
+		289 337 394 462 542 635 740 869 1018
+		1188 1370 1572 1794 2024 2269 2510 2742 2956
+		3156 3335 3484 3615 3720
+		>;
+	battery,temp_table_data = <
+		900 850 800 750 700 650 600 550 500
+		450 400 350 300 250 200 150 100 50
+		0 (-50) (-100) (-150) (-200)
+		>;
+
+	battery,chg_temp_table_adc = <
+		276 324 381 447 527 619 723 853 1001
+		1170 1352 1553 1774 2006 2251 2495 2728
+		2944 3147 3327 3482 3611 3718
+		>;
+	battery,chg_temp_table_data = <
+		900 850 800 750 700 650 600 550 500
+		450 400 350 300 250 200 150 100 50
+		0 (-50) (-100) (-150) (-200)
+		>;
+
+	battery,usb_temp_table_adc = <
+		290 338 395 463 544 637 742 871 1021
+		1191 1373 1575 1796 2027 2271 2513 2744 2958
+		3157 3336 3485 3615 3720
+		>;
+	battery,usb_temp_table_data = <
+		900 850 800 750 700 650 600 550 500
+		450 400 350 300 250 200 150 100 50
+		0 (-50) (-100) (-150) (-200)
+		>;
+
+	battery,support_usb_conn_check; /* USB connection protection - ver3 */
+	battery,mass_with_usb_thm;
+	battery,usb_protection_temp = <500>;
+	battery,temp_gap_bat_usb = <150>;
+
+	battery,wire_cool3_cool2_thresh = <80>;
+
+	battery,wire_cool1_normal_thresh = <180>;
+	battery,wire_warm_current = <3490>;	/* MAX_FCC */
+	battery,wire_cool1_current = <MAX_FCC>;	/* 0.72C */
+	battery,wire_cool2_current = <1150>;	/* 0.24C */
+	battery,wire_cool3_current = <450>;	/* 0.1C */
+
+	battery,chg_high_temp = <610>;
+	battery,chg_high_temp_recovery = <540>;
+	battery,chg_input_limit_current = <1000>;
+	battery,chg_charging_limit_current = <1400>;
+
+	/* 45w pwr on, 45w pwr off, 25w pwr on, 25w pwr off */
+	battery,dchg_high_temp = <1000 1000 590 590>;
+	battery,dchg_high_temp_recovery = <1000 1000 550 550>;
+	battery,dchg_high_batt_temp = <1000 1000 1000 1000>; /* DISABLED */
+	battery,dchg_high_batt_temp_recovery = <1000 1000 1000 1000>; /* DISABLED */
+	battery,dchg_dc_in_swelling;
+
+	battery,temp_table_LRP_NORMAL = <
+		400 390 /* trig_step2_LCD_OFF, recov_step2_LCD_OFF, */
+		390 380 /* trig_step1_LCD_OFF, recov_step1_LCD_OFF, */
+		385 375 /* trig_step2_LCD_ON, recov_step2_LCD_ON, */
+		375 365 /* trig_step1_LCD_ON, recov_step1_LCD_ON, */
+		1000 2400 /* st1_icl, st1_fcc, */
+		1200 1800 /* st2_icl, st2_fcc */
+		>;
+
+	battery,lrp_slope_chk;
+	battery,dc_adp_lrp_v2_type = <0x4>; /* 0x1 : 60w, 0x2 : 45w, 0x4 : 25w */
+
+	battery,temp_table_LRP_25W_V2 = <
+		410 400 /* trig_step2_LCD_OFF, recov_step2_LCD_OFF, */
+		381 371 /* trig_step1_LCD_OFF, recov_step1_LCD_OFF, */
+		400 390 /* trig_step2_LCD_ON, recov_step2_LCD_ON, */
+		380 370 /* trig_step1_LCD_ON, recov_step1_LCD_ON, */
+		350 340 /* reset_LCD_OFF, reset_LCD_ON */
+		1700 3400 /* st1_icl, st1_fcc, */
+		1100 2200 /* st2_icl, st2_fcc */
+		0 /* offset_step not use */
+		>;
+
+	battery,min_lrp_curr_offset_ma = <800>;
+
+	battery,mix_high_temp = <400>;
+	battery,mix_high_chg_temp = <480>;
+	battery,mix_high_temp_recovery = <370>;
+
+	battery,full_check_type = <SEC_BATTERY_FULLCHARGED_FG_CURRENT>;
+	battery,full_check_type_2nd = <SEC_BATTERY_FULLCHARGED_FG_CURRENT>;
+
+	battery,chg_float_voltage = <MAX_FV>;
+	battery,high_temp_float = <4200>;
+	battery,low_temp_float = <MAX_FV>;
+	battery,swelling_high_rechg_voltage = <4050>;
+
+	battery,siop_scenarios = <20>;
+	battery,siop_curr_type_num = <3>;
+	/* nv, hv, fpdo */
+	battery,siop_icl_20 = <1000 550 550>;
+	battery,siop_fcc_20 = <SIOP_DEFAULT SIOP_DEFAULT SIOP_DEFAULT>;
+
+	battery,chg_ocp_current = <0>; /* TODO: Need to check value with HW team */
+
+	battery,slow_charging_current_standard = <400>;
+	battery,max_charging_current = <MAX_FCC>;
+	battery,max_charging_charge_power = <25000>; /* 25W */
+
+
+	/* cycle, full_condition_soc, common_offset */
+	battery,age_data_by_common_offset; /* Calculate Based on Common Offset */
+	battery,age_data_cycle = <0 201 251 301 1001>;
+	battery,age_data_full_condition_soc = <93 92 91 90 89>;
+	battery,age_data_common_offset = <0 20 40 60 110>;
+	battery,en_batt_full_status_usage;
+
+
+	/* direct step charging option */
+	battery,dc_step_chg_type = <0xE9>;
+	battery,dc_step_chg_charge_power = <22000>;
+	battery,dc_step_chg_step = <3>;
+	//battery,dc_step_chg_cond_v_margin = <80>; /* mV */
+	battery,dc_step_chg_cond_vol = <4140 4260 MAX_FV>; /*STEP_CHARGING_CONDITION_VOLTAGE */
+	battery,dc_step_chg_val_vfloat = <4140 4260 MAX_FV>; /* STEP_CHARGING_CONDITION_FLOAT_VOLTAGE */
+	battery,dc_step_chg_val_iout = <5540 4730 STD_CURR>;
+	battery,dc_step_chg_iin_check_cnt = <3>;
+	battery,dc_step_chg_cond_soc = <49 66 100>; /* STEP_CHARGING_CONDITION_SOC */
+
+	battery,standard_curr = <STD_CURR>;
+	battery,expired_time = <9420>; /* 97 + 60 minutes = 157 */
+	battery,recharging_expired_time = <5400>; /* 90 minutes */
+	battery,battery_full_capacity = <5000>;
+	battery,cisd_max_voltage_thr = <5000>; /* batttery ovp dettection voltage */
+
+	battery,ttf_hv_charge_current = <2250>;
+	battery,ttf_dc25_charge_current = <4580>;
+	battery,ttf_capacity = <4900>;
+	battery,cv_data = <
+		3442	850	1832
+		2882	870	1710
+		2382	890	1205
+		1950	910	860
+		1520	930	597
+		1190	950	395
+		805	970	243
+		527	990	101
+		447	1000	0
+		>;
+
+	battery,support_vpdo;
+	battery,boosting_voltage_aicl;
+	battery,set_fledon_buckoff_state;
+	battery,ap_wake_chg = <AP_WAKE_NO_FW_PDIC>;
+	battery,usb_typec_handle_work;
+
+	io-channels = <&exynos_adc 0>, <&exynos_adc 2>, <&s2mpu15_gpadc 7>;
+	io-channel-names = "adc-temp", "adc-usb-temp", "adc-chg-temp";
+	
+	/*EUR_DETECTION_NODE*/
+	battery,eur_detection = <&s2mpu15_gpio 0 0>;
+};
+
+&sec_battery_cable {
+	default_input_current = <1800>;
+	default_charging_current = <2100>;
+	full_check_current_1st = <490>;
+	full_check_current_2nd = <245>;
+
+	current_group_4 {
+	/*
+	 * cable_number = <SEC_BATTERY_CABLE_9V_TA SEC_BATTERY_CABLE_9V_ERR
+	 * SEC_BATTERY_CABLE_9V_UNKNOWN SEC_BATTERY_CABLE_QC20 SEC_BATTERY_CABLE_QC30>;
+	 */
+		charging_current = <MAX_FCC>;
+	};
+	current_group_5 {
+	/* cable_number = <SEC_BATTERY_CABLE_12V_TA>; */
+		charging_current = <MAX_FCC>;
+	};
+};
+
+/* revision devicetree for general */
+#include "s5e8365.a18_eur_open.04.dtsi"
+
+/ {
+	compatible = "SAMSUNG,A18_EUR_OPEN","SAMSUNG,S5E8365";
+	dtbo-hw_rev = <4>;
+	dtbo-hw_rev_end = <4>;
+};

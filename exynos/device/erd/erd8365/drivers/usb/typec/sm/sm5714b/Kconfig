@@ -1,0 +1,88 @@
+#
+# sm5714b driver
+#
+
+comment "SM5714B configs"
+
+config PDIC_SM5714B
+	tristate "Using SM5714B USB PD"
+	default n
+	help
+	  If you say yes here you will get support for
+	  the SM5714B USBPD chip.
+
+config SM5714B_FACTORY_MODE
+	bool "Using SM5714B USB PD"
+	depends on PDIC_SM5714B
+	default n
+	help
+	  If you say yes here you will get support for
+	  the SM5714B FACTORY MODE.
+
+config PDIC_PD30
+	bool "support PD3.0"
+	depends on PDIC_SM5714B
+	default n
+	help
+	  If you say yes here you will get support for PD3.0
+
+config SM5714B_WATER_DETECTION_ENABLE
+	bool "Using sm5714b Type-C Water Detection"
+	depends on I2C
+	default n
+	help
+	  If you say yes here you will get support for
+	  the sm5714b Type-C Water functions.
+
+config SM5714B_SUPPORT_SBU
+	bool "Using sm5714b Type-C support sbu"
+	depends on I2C
+	default n
+	help
+	  If you say yes here you will get support for
+	  the sm5714b Type-C support sbu.
+
+config SUPPORT_USB_TYPEC_OPS
+	bool "Using TYPEC OPS since kernel 5.4 version"
+	depends on PDIC_SM5714B
+	default n
+	help
+	  If you say yes here you will get support for
+	  the sm5714b Type-C OPS.
+
+config SM5714B_DISABLE_PD
+	bool "Disable Power Delevery Operation"
+	depends on PDIC_SM5714B
+	default n
+	help
+	  If you say yes here you will get support for
+	  the Disable sm5714b PD OPS.
+
+config SM5714B_CC_I2C_VERIFY
+	bool "Using SM5714B_CC I2C panic"
+	depends on PDIC_SM5714B
+	default n
+	help
+	  If you say yes here you will get support for
+	  the SM5714B_CC_I2C_VERIFY.
+
+config SM5714B_NORMAL_DRP
+	bool "Using Type-C Normal DRP mode"
+	depends on PDIC_SM5714B
+	default n
+	help
+	  If you say yes here you will get support for
+	  the normal DRP mode in SM5714B.
+	  The device will try to set both Source and Sink mode.
+	  This feature is in typec specificaion.
+
+config SM5714B_USE_VCTRL_OTG_GPIO
+	bool "Using VCTRL OTG gpio"
+	depends on PDIC_SM5714B
+	default n
+	help
+	  If you say yes here you will get support for
+	  controlling vctrl_otg gpio.
+	  This gpio is designed to disable POGO path
+	  when OTG boost is needed.
+	  Set this gpio to high while OTG boost.

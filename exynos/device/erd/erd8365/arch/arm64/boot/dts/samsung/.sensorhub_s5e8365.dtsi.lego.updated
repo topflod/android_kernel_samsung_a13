@@ -1,0 +1,33 @@
+&contexthub_0 {
+	multi-os = "disabled";
+};
+
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			shub {
+				compatible = "shub";
+			};
+		};
+	};
+};
+
+/* /home/dpi/qb5_8814/workspace/P4_1716/kernel/kmodule/sensorhub/lsi/s5e8365/dts/sensorhub_s5e8365.a18.dtsi */
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			shub {
+				acc-lsm6dsvtr-position = <2>;
+				mag-mxg4300s-position = <0>;
+				mag-mxg4300s-array = /bits/ 8 <0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0>;
+				mag-ak09918c-position = <0>;
+				mag-ak09918c-array = /bits/ 8 <15 87 53 13 153 204 0 130 210 55 239 115 158 28 254 232 1 241 116 226 193 255 250 143 11 77 13>;
+				light-position = /bits/ 32 <43 72 9 45 3 0>;
+				brightness-array-len = <11>;
+				brightness-array = /bits/ 32 <19 48 54 58 63 67 70 73 75 77 100>;
+			};
+		};
+	};
+};

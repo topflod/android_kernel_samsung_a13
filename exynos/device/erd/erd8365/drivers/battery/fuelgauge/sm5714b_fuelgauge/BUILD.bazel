@@ -1,0 +1,31 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/battery/fuelgauge/sm5714b_fuelgauge",
+    name = "sm5714b-fuelgauge",
+    config = "CONFIG_FUELGAUGE_SM5714B",
+
+    srcs = [
+        "sm5714b_fuelgauge.c",
+    ],
+
+    hdrs = [
+        "sm5714b_fuelgauge.h",
+    ],
+
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        KERNEL_ROOT + "/drivers/battery/common:sec-battery",
+        KERNEL_ROOT + "/drivers/mfd/sm/sm5714b:mfd_sm5714b",
+    ],
+
+    qcom_deps = [
+    	"drivers/battery/common/sec-battery",
+    	"drivers/mfd/sm/sm5714b/mfd_sm5714b",
+    ],
+
+    out = "sm5714b-fuelgauge.ko",
+))
+
+exports_files(["Kconfig",])

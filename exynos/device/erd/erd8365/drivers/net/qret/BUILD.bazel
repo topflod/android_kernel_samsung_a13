@@ -1,0 +1,20 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT")
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/net/qret",
+    name = "qret",
+    config = "CONFIG_NET_QRET",
+    srcs = [
+        "qret.c",
+    ],
+    hdrs = [
+    ],
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers"
+    ],
+    qcom_deps = [
+    ],
+    out = "qret.ko",
+))
+
+exports_files(["Kconfig",])

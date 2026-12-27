@@ -1,0 +1,19 @@
+#
+# system.prop for erd8365
+#
+
+## IMS Packet Inital Start flag
+vendor.pktrouter=1
+
+# NFC
+ro.nfc.info.chipname=SLSI
+ro.vendor.nfc.feature.chipname=SLSI
+ro.product_ship=false
+ro.debug_level=0x4948
+persist.nfc.debug_enabled=true
+persist.nfc.vendor_debug_enabled=true
+persist.nfc.verbosevendorlog=enabled
+nfc.fw.dfl=DEF
+
+# BSP Property for Netflix HD
+ro.netflix.bsp_rev=EXYNOS8365-43596-1

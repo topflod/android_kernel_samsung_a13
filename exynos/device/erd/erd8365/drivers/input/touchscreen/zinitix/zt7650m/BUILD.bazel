@@ -1,0 +1,43 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/input/touchscreen/zinitix/zt7650m",
+    name = "zt7650m",
+    config = "CONFIG_TOUCHSCREEN_ZINITIX_ZT7650M",
+    srcs = [
+        "zinitix_ts.c",
+        "zinitix_sysfs.c",
+    ],
+
+    hdrs = [
+    	"zinitix_dev.h",
+        "zinitix_ts.h",
+        "zinitix_sysfs.h",
+    ],
+
+    conditional_srcs = {
+
+    },
+
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        EXTERNAL_MODULE+"/bsp/class:sec_class",
+        KERNEL_ROOT + "/drivers/input/sec_input:sec_common_fn",
+        KERNEL_ROOT + "/drivers/input/sec_input:sec_input_notifier",
+        KERNEL_ROOT + "/drivers/sti/abc:abc",
+        KERNEL_ROOT + "/drivers/tee/tui:tuihw-inf",
+        KERNEL_ROOT + "/drivers/usb/common/vbus_notifier:vbus_notifier",
+        COMMON_ROOT + "/drivers/i2c/busses:i2c-exynos5.ext",
+    ],
+
+    qcom_deps = [
+        "drivers/input/sec_input/sec_common_fn",
+        "drivers/input/sec_input/sec_input_notifier",
+        "drivers/sti/abc/abc"
+    ],
+
+    out = "zt7650m_ts.ko",
+))
+
+exports_files(["Kconfig",])

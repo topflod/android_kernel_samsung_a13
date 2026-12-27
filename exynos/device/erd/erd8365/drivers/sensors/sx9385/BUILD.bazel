@@ -1,0 +1,35 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/sensors/sx9385",
+    name = "sx9385_mod",
+    config = "CONFIG_SENSORS_SX9385_DRIVER",
+    srcs = [
+        "sx9385.c",
+    ],
+    hdrs = [
+        "sx9385.h",
+        "sx9385_notifier.h",
+    ],
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        KERNEL_ROOT + "/drivers/sensorhub:sensors-core",
+        KERNEL_ROOT + "/drivers/sensorhub:shub-common",
+        KERNEL_ROOT + "/drivers/input/misc/hall:hall_ic_notifier_module",
+        KERNEL_ROOT + "/drivers/usb/typec/manager:usb_typec_manager",
+        KERNEL_ROOT + "/drivers/usb/typec/common:pdic_notifier_module",
+    ],
+
+    qcom_deps = [
+        "drivers/sensors/sensors_core",
+        "drivers/adsp_factory/adsp_factory_module",
+        "drivers/input/misc/hall/hall_ic_notifier_module",
+        "drivers/usb/typec/manager/usb_typec_manager",
+    ],
+
+    out = "sx9385_mod.ko",
+))
+
+
+exports_files(["Kconfig",])

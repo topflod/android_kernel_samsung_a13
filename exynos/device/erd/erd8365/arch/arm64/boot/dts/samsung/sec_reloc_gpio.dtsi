@@ -1,0 +1,20 @@
+#include <dt-bindings/clock/s5e8365.h>
+
+/ {
+	fragment@model {
+		target-path = "/";
+		__overlay__ {
+			#address-cells = <2>;
+			#size-cells = <1>;
+			sec_reloc_gpio: samsung,reloc_gpio {
+				compatible = "samsung,reloc_gpio";
+				status = "okay";
+				/* see, '/sys/kernel/debug/pinctrl' */
+				sec,gpio-label = "reloc_gpio";
+				sec,reloc-base = <0>;
+				cal_id_cpucl1 = <ACPM_DVFS_CPUCL1>;
+				cal_id_g3d = <ACPM_DVFS_G3D>;
+			};
+		};
+	};
+};

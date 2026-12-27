@@ -1,0 +1,22 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/gpu/drm/samsung/panel/db7f2010b/kunit_test",
+    name = "mcd-panel-db7f2010b_a18-kunit_test",                     
+    hdrs = glob(["**/*.h"]),
+    srcs = [],
+    conditional_srcs = {                   
+        "CONFIG_DB7F2010B_A18_TEST":{
+            True:[
+                "db7f2010b_a18_test.c",
+            ]
+        },
+    },
+    slsi_deps = [
+        COMMON_ROOT+":exynos_soc_ddk_header",
+        COMMON_ROOT+"/drivers/soc/samsung/exynos/debug:exynos-getcpustate",
+    ],
+    out = "mcd-panel-db7f2010b_a18-kunit_test.ko",
+))
+exports_files(["Kconfig",])

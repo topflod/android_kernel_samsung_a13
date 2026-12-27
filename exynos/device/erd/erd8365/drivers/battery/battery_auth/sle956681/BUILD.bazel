@@ -1,0 +1,51 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/battery/battery_auth/sle956681",
+    name = "sec-auth-sle956681",
+    config = "CONFIG_BATTERY_AUTH_SLE956681",
+
+    srcs = [
+        "sec_auth_sle956681.c",
+        "libs/authon-sdk/platform/helper.c",
+        "libs/authon-sdk/platform/bitbang.c",
+        "libs/authon-sdk/ecc/ecc.c",
+        "libs/authon-sdk/host_auth/host_auth.c",
+        "libs/authon-sdk/interface/interface.c",
+        "libs/authon-sdk/interface/swi_crc/swi_crc.c",
+        "libs/authon-sdk/interface/swi_crc_bus_command.c",
+        "libs/authon-sdk/nvm/nvm.c",
+        "libs/authon-sdk/authon_api.c",
+    ],
+
+    hdrs = [
+        "sec_auth_sle956681.h",
+        "libs/authon-sdk/authon_api.h",
+        "libs/authon-sdk/authon_config.h",
+        "libs/authon-sdk/authon_status.h",
+        "libs/authon-sdk/ecc/ecc.h",
+        "libs/authon-sdk/host_auth/host_auth.h",
+        "libs/authon-sdk/interface/interface.h",
+        "libs/authon-sdk/interface/register.h",
+        "libs/authon-sdk/interface/swi_crc_bus_command.h",
+        "libs/authon-sdk/interface/swi_crc/swi_crc.h",
+        "libs/authon-sdk/nvm/nvm.h",
+        "libs/authon-sdk/platform/bitbang.h",
+        "libs/authon-sdk/platform/helper.h",
+    ],
+
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        KERNEL_ROOT + "/drivers/battery/common:sec-battery",
+		COMMON_ROOT + ":exynos_soc_ddk_header",
+    ],
+
+    qcom_deps = [
+        "drivers/battery/common/sec-battery",
+    ],
+
+    out = "sec-auth-sle956681.ko",
+))
+
+exports_files(["Kconfig",])

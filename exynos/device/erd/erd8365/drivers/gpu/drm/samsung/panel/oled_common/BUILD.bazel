@@ -1,0 +1,44 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/gpu/drm/samsung/panel/oled_common",
+    name = "usdm-panel-oled-common",                     
+    hdrs = glob(["**/*.h"]),
+    srcs = [                               
+        "oled_function.c",
+        "oled_property.c",
+        "oled_common.c",
+        "oled_common_dump.c",
+        "oled_common_cond.c",
+    ],
+    conditional_srcs = {                   
+        "CONFIG_USDM_PANEL_SELF_DISPLAY":{
+            True:[
+                "oled_common_aod.c",
+            ]
+        },
+        "CONFIG_USDM_MDNIE":{
+            True:[
+                "oled_common_mdnie.c",
+            ]
+        },
+    },
+    includes = [
+        "."
+    ],
+    slsi_deps = [
+        COMMON_ROOT+":exynos_soc_ddk_header",
+        COMMON_ROOT+"/drivers/soc/samsung/exynos/debug:exynos-getcpustate",
+        KERNEL_ROOT+"/drivers/gpu/drm/samsung/panel:mcd-panel",
+        KERNEL_ROOT + "/drivers/sti/abc:abc",
+    ],
+    out = "usdm-panel-oled-common.ko",
+    config = "CONFIG_USDM_PANEL_OLED_COMMON",
+))
+
+exports_files(["Kconfig",])
+
+exports_files(["Kconfig",])
+
+exports_files(["Kconfig",])

@@ -1,0 +1,39 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/battery/charger/sm5714b_charger",
+    name = "sm5714b-charger",
+    config = "CONFIG_CHARGER_SM5714B",
+
+    srcs = [
+        "sm5714b_charger.c", "sm5714b_charger_oper.c",
+    ],
+
+    hdrs = [
+        "sm5714b_charger.h",
+    ],
+
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        KERNEL_ROOT + "/drivers/battery/common:sec-battery",
+        KERNEL_ROOT + "/drivers/battery/common:sec-pd",
+        KERNEL_ROOT + "/drivers/battery/core:sb-core",
+        KERNEL_ROOT + "/drivers/mfd/sm/sm5714b:mfd_sm5714b",
+        KERNEL_ROOT + "/drivers/usb/notify:usb_notify_layer",
+        KERNEL_ROOT + "/drivers/sti/abc:abc",
+    ],
+
+    qcom_deps = [
+        "drivers/battery/common/sec-battery",
+        "drivers/battery/common/sec-pd",
+        "drivers/battery/core/sb-core",
+        "drivers/mfd/sm/sm5714b/mfd_sm5714b",
+        "drivers/usb/notify/usb_notify_layer",
+        "drivers/sti/abc/abc",
+    ],
+
+    out = "sm5714b-charger.ko",
+))
+
+exports_files(["Kconfig",])

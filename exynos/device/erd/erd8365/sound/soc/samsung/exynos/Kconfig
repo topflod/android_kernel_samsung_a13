@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config SND_SOC_SAMSUNG_EXYNOS_AW882XX
+    tristate "AW882XX amp support on exynos"
+    select SND_SMARTPA_AW882XX
+    select SND_AW_FEEDFORWARD
+    select SEC_SND_SYNCHRONIZED_IPC_AW
+
+config SND_SOC_SAMSUNG_EXYNOS8365_AUDIO
+        tristate "Sound card support on exynos8865 SEP"
+        select SND_SOC_SAMSUNG_ABOX
+#        select SND_SOC_SAMSUNG_VTS
+#        select SND_SOC_SAMSUNG_MAILBOX
+        select SND_SOC_SAMSUNG_SLIF

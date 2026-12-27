@@ -1,0 +1,279 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
+load("@bazel_skylib//lib:selects.bzl", "selects")
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
+load("//build/kernel/kleaf:kernel.bzl",
+    "kernel_module",
+    "ddk_headers",
+)
+package(
+    default_visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+filegroup(
+    name = "exynos_undefined",
+    srcs = [],
+)
+
+label_flag(
+    name = "exynos_kernel_build",
+    build_setting_default = ":exynos_undefined",
+)
+
+label_flag(
+    name = "exynos_soc_ddk_module",
+    build_setting_default = ":exynos_undefined",
+)
+
+label_flag(
+    name = "exynos_soc_ddk_header",
+    build_setting_default = ":exynos_undefined",
+)
+
+string_flag(
+    name = "exynos_build_variant",
+    build_setting_default = "eng",
+)
+
+config_setting(
+    name = "eng_build",
+    flag_values = {
+         ":exynos_build_variant": "eng",
+    },
+)
+
+config_setting(
+    name = "userdebug_build",
+    flag_values = {
+         ":exynos_build_variant": "userdebug",
+    },
+)
+
+config_setting(
+    name = "user_build",
+    flag_values = {
+         ":exynos_build_variant": "user",
+    },
+)
+
+string_flag(
+    name = "exynos_abi_update",
+    build_setting_default = "no",
+)
+
+config_setting(
+    name = "abi_update",
+    flag_values = {
+        ":exynos_abi_update": "yes",
+    },
+)
+
+string_flag(
+    name = "exynos_soc",
+    build_setting_default = "undefined",
+)
+
+filegroup(
+    name = "exynos.soc_kconfig",
+    srcs = glob([
+        "**/Kconfig",
+    ]) + [
+        "Kconfig.ext",
+        "//exynos/soc-series/common/drivers/clocksources:mct.kconfig",
+        "//exynos/soc-series/common/drivers/tty/serial:serial.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/chip-id:chipid.v2.kconfig",
+        "//exynos/soc-series/common/drivers/watchdog:wdt.kconfig",
+        "//exynos/soc-series/common/drivers/i3c:i3c.kconfig",
+        "//exynos/soc-series/common/drivers/spi:spi.kconfig",
+        "//exynos/soc-series/common/drivers/i2c/busses:i2c.kconfig",
+        "//exynos/soc-series/common/drivers/irqchip/exynos:gic-vh.kconfig",
+        "//exynos/soc-series/common/drivers/dma-buf/heaps/samsung:dma-buf.heaps.kconfig",
+        "//exynos/soc-series/common/drivers/iommu/samsung:iommu.kconfig",
+        "//exynos/soc-series/common/drivers/power/reset/exynos:exynos-reboot.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/debug:debug.kconfig",
+        "//exynos/soc-series/common/drivers/block/zram:vendor-zram.kconfig",
+        "//exynos/soc-series/common/drivers/pwm:pwm.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/pmu-if:exynos-pmu-if.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/cal-if:cmupmucal.kconfig",
+        "//exynos/soc-series/common/drivers/clk/samsung:clk_exynos.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/acpm:exynos-acpm.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/esca:exynos-esca.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/esca/plugins:exynos-flexpmu-dbg.kconfig",
+	# SoC PMIC
+        "//exynos/soc-series/common/drivers/mfd:mfd.kconfig",
+        "//exynos/soc-series/common/drivers/regulator:regulator.kconfig",
+        "//exynos/soc-series/common/drivers/rtc:rtc.kconfig",
+        "//exynos/soc-series/common/drivers/input/keyboard:key.kconfig",
+        "//exynos/soc-series/common/drivers/iio/adc:adc.kconfig",
+        "//exynos/soc-series/common/drivers/pinctrl:pinctrl.kconfig",
+	# SoC PMIC END
+        "//exynos/soc-series/common/drivers/dma/samsung:samsung-pdma.kconfig",
+        "//exynos/soc-series/common/drivers/devfreq:exynos-devfreq.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/pm_qos:exynos-pm-qos.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/security:security.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-wow:exynos-wow.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/ect_parser:ect_parser.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/mifgov:exynos-mifgov.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/sci:exynos-sci.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/scidbg:exynos-sci_dbg.kconfig",
+        "//exynos/soc-series/common/drivers/mfc:mfc.kconfig",
+        "//exynos/soc-series/common/drivers/apv:apv.kconfig",
+        "//exynos/soc-series/common/drivers/pinctrl/samsung:pinctrl.kconfig",
+        "//exynos/soc-series/common/drivers/mmc/host:dw_mmc.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/cpuhp:exynos-cpuhp.kconfig",
+        "//exynos/soc-series/common/drivers/vision/coresight:coresight.kconfig",
+        "//exynos/soc-series/common/drivers/vision/stm:stm.kconfig",
+        "//exynos/soc-series/common/drivers/vision:npu.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-hdcp:hdcp2.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-el2:exynos-el2.kconfig",
+        "//exynos/soc-series/common/drivers/ufs/host:ufs-exynos.kconfig",
+        "//exynos/soc-series/common/drivers/crypto/fmp:fmp.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/bcmdbg:exynos-bcm.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-pd:exynos-pd.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/cpupm:exynos-cpupm.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/dm:exynos-esca-dm.kconfig",
+        "//exynos/soc-series/common/drivers/bts:exynos-bts.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-pm:exynos-pm.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/mpam:exynos-mpam.kconfig",
+        "//exynos/soc-series/common/kernel/sched/ems:ems.kconfig",
+#        "//exynos/soc-series/common/drivers/mfd/samsung:mfd.kconfig",
+        "//exynos/soc-series/common/drivers/power/supply/samsung:ifpmic.kconfig",
+#        "//exynos/soc-series/common/drivers/leds/samsung:leds.kconfig",
+#        "//exynos/soc-series/common/drivers/misc/samsung/muic:muic.kconfig",
+#        "//exynos/soc-series/common/drivers/misc/samsung/ifconn:ifconn.kconfig",
+        "//exynos/soc-series/common/drivers/misc/samsung/hardening:exynos-kcfi.kconfig",
+        "//exynos/soc-series/common/drivers/misc/samsung/slsi_bt:slsi-bt.kconfig",
+        "//exynos/soc-series/common/drivers/misc/samsung/slsi_core:scsc-core.kconfig",
+		"//exynos/soc-series/common/drivers/misc/samsung/slsi_core:hm-scsc-core.kconfig",
+        "//exynos/soc-series/common/drivers/net/wireless:pcie_scsc_wlan.kconfig",
+        "//exynos/soc-series/common/drivers/net/wireless:scsc_wlan.kconfig",
+		"//exynos/soc-series/common/drivers/net/wireless:hm_scsc_wlan.kconfig",
+        "//exynos/soc-series/common/drivers/misc/samsung/scsc_bt:scsc_bt.kconfig",
+        "//exynos/soc-series/common/drivers/misc/samsung/hm_scsc_bt:hm_scsc_bt.kconfig",
+#        "//exynos/soc-series/common/drivers/usb/typec/samsung:usbpd.kconfig",
+        "//exynos/soc-series/common/drivers/phy/samsung/pcie:pcie_phycal_if.kconfig",
+        "//exynos/soc-series/common/drivers/pci/controller/dwc:pcie.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/ufcc:exynos-ufcc.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/xperf:xperf.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/mcinfo:exynos-mcinfo.kconfig",
+        "//exynos/soc-series/common/drivers/thermal:exynos_thermal_v2.kconfig",
+        "//exynos/soc-series/common/drivers/cpufreq:exynos-cpufreq.kconfig",
+        "//exynos/soc-series/common/drivers/scaler:scaler.kconfig",
+        # "//exynos/soc-series/common/sound/soc/samsung/exynos/codecs/s5m3500x:s5m3500x.kconfig",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos:exynos_sound.kconfig",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos/abox:abox.kconfig",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos/abox/test:audio_exynos_test.kconfig",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos/slif:slif.kconfig",
+        # "//exynos/soc-series/common/sound/soc/codecs/cs35l43:cs35l43.kconfig",
+	"//exynos/soc-series/common/sound/soc/samsung/exynos/vts:vts.kconfig",
+        "//exynos/soc-series/common/sound/soc/samsung/exynos/vts/test:vts_exynos_test.kconfig",
+        # "//exynos/soc-series/common/sound/soc/codecs/tfa986x:tfa986x.kconfig",
+        "//exynos/soc-series/common/drivers/tsmux:tsmux.kconfig",
+        "//exynos/soc-series/common/drivers/repeater:repeater.kconfig",
+        "//exynos/soc-series/common/drivers/usb/dwc3:dwc3-exynos-usb.kconfig",
+        "//exynos/soc-series/common/drivers/usb/dwc3:sec_usb_callback.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/afm:exynos-afm.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/psp:psp.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/custos:custos.kconfig",
+#        "//exynos/soc-series/common/drivers/usb/notify_lsi:notify_lsi.kconfig",
+	"//exynos/soc-series/common/kernel/sched:exynos_mpam_policy.kconfig",
+        "//exynos/soc-series/common/drivers/phy/samsung/usb:phy-exynos-usbdrd-super.kconfig",
+        "//exynos/soc-series/common/drivers/usb/gadget/function:usb_gadget_fuction.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/gnssif:gnssif.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/cpif:cpif.kconfig",
+        "//exynos/soc-series/common/drivers/staging/nanohub:nanohub.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/contexthub:contexthub.kconfig",
+        "//exynos/soc-series/common/sound/usb:exynos-usb-audio.kconfig",
+        "//exynos/external-modules/camera:camera.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/cpu-phyid:exynos-cpu-phyid.kconfig",
+	"//exynos/soc-series/common/drivers/smfc:smfc.kconfig",
+        "//exynos/soc-series/common/drivers/dpu:dpu.kconfig",
+        "//exynos/soc-series/common/drivers/dpu/panel:dpu_panel.kconfig",
+        "//exynos/soc-series/common/drivers/dpu/tests:dpu_test.kconfig",
+        "//exynos/soc-series/common/drivers/phy/samsung/mipi:phy-exynos-mipi.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/gnss_spi:gnss_spi.kconfig",
+	"//exynos/soc-series/common/drivers/soc/samsung/exynos/hts:hts.kconfig",
+	"//exynos/soc-series/common/drivers/scsi:scsi_srpmb.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/usi:usi.kconfig",
+        "//exynos/soc-series/common/drivers/nfc/samsung:sec_nfc.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/profiler:profiler.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/boottime:exynos_boottime.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-ntc:ntc.kconfig",
+        "//exynos/soc-series/common/drivers/soc/samsung/exynos/ecu:exynos-ecu.kconfig",
+        "//exynos/soc-series/common/drivers/gpu/arm:gpu.kconfig",
+	"//exynos/soc-series/common/drivers/gpu/arm/exynos/test:gpu.test.kconfig",
+        "//exynos/soc-series/common/mm/sec_mm:sec_mm.kconfig",
+    ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+filegroup(
+    name = "exynos.soc_sources",
+    srcs = glob(
+        ["**"],
+        exclude = [
+            ".*",
+            ".*/**",
+            "BUILD.bazel",
+            "**/*.bzl",
+            "build.config.*",
+        ],
+    ),
+    visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/soc-series:__subpackages__",
+    ],
+)
+
+filegroup(
+    name = "exynos.soc_headers",
+    srcs = glob([
+        "include/**/*.h",
+        "include/**/uapi/*.h",
+    ] + [
+        "Makefile.include",
+    ]),
+    visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+ddk_headers (
+    name = "exynos.soc_ddk_headers",
+    hdrs = [":exynos.soc_headers"],
+    includes = ["include"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+        "//exynos/external-modules:__subpackages__",
+    ],
+)
+
+filegroup(
+    name = "exynos.dt-bindings",
+    srcs = glob([
+        "include/dt-bindings/**",
+        "include/dtc/**",
+    ]),
+    visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/soc-series:__subpackages__",
+    ],
+)
+
+alias(
+    name = "exynos-s2mpu-compat",
+    actual = "//exynos/soc-series/common/drivers/soc/samsung/exynos/exynos-el2:exynos-s2mpu",
+    visibility = [
+        "//exynos/external-modules:__subpackages__",
+    ],
+)

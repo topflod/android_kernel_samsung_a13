@@ -1,0 +1,240 @@
+/*
+ * SAMSUNG S5E9965 board device tree source
+ *
+ * Copyright (c) 2023 Samsung Electronics Co., Ltd.
+ *		http://www.samsung.com
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+#include "s5e9965-erd9965_common.dtsi"
+#include "panel/samsung-emulation-video-panel.dtsi"
+#include "panel/samsung-s6e3haf-1440-3120-vhm-mrr-panel.dtsi"
+#include "panel/samsung-s6e3haf-1440-3120-cmd-panel.dtsi"
+
+#define BOARD_ID	0x0
+#define BOARD_REV	0x0
+
+/ {
+	compatible = "samsung,s5e9965", "samsung,ERD9965";
+	board_id = <BOARD_ID>;
+	board_rev = <BOARD_REV>;
+
+	fragment@erd9965_rev00 {
+		target-path = "/";
+		__overlay__ {
+			#address-cells = <2>;
+			#size-cells = <1>;
+
+			model = "Samsung ERD9965 board based on S5E9965";
+		}; /* end of __overlay__ */
+	}; /* end of fragment */
+}; /* end of root */
+
+&serial_0 {
+	status = "okay";
+};
+
+
+&drmdecon0 {
+	ur_en = <1>;
+	recovery-enable;
+	bts-boost-hint-debounce-frame = <1>;
+	bts-boost-hint-link = <12 400000 0 1352000>, <15 400000 0 1352000>;
+	bts-exclude-scen-names = "camera_default", "camera_heavy";
+
+	recovery-condition {
+		force {
+			send-uevent;
+		};
+	};
+
+	bts-boost-hint {
+		video_simple {
+			pixels = <6144000>;
+			yuv;
+			hdr;
+			format-match-enough;
+
+			mif_freq = <1014>;
+		};
+
+		video_uhd_simple {
+			scen_idx = <254>;
+			pixels = <8294400>;
+			yuv;
+			hdr;
+			rot;
+			format-match-enough;
+
+			mif_freq = <1352>;
+			int_freq = <332>;
+		};
+
+		video_heavy {
+			pixels = <6144000>;
+			yuv;
+			hdr;
+			total_layer = <5>;
+			format-match-enough;
+
+			mif_freq = <1352>;
+		};
+
+		slow_mo {
+			scen_idx = <254>;
+			yuv;
+			hdr10;
+			non-comp;
+			format-match-enough;
+
+			mif_freq = <3172>;
+			int_freq = <663>;
+			disp_freq = <663>;
+		};
+
+		slow_mo_uhd {
+			scen_idx = <254>;
+			pixels = <6144000>;
+			yuv;
+			hdr10;
+			non-comp;
+			format-match-enough;
+
+			mif_freq = <3738>;
+			int_freq = <663>;
+			disp_freq = <800>;
+		};
+
+		suspicious {
+			suspicious_layer;
+			non-comp;
+			format-match-enough;
+
+			total_layer = <2>;
+
+			ratio_v = <9>;
+			ratio_h = <16>;
+
+			mif_freq = <1539>;
+		};
+
+		xbgr_video_portrait {
+			xbgr_video;
+			non-comp;
+			format-match-enough;
+
+			ratio_v = <9>;
+			ratio_h = <16>;
+			total_layer = <4>;
+
+			mif_freq = <1715>;
+		};
+
+		xbgr_video_simple {
+			xbgr_video;
+			non-comp;
+			format-match-enough;
+
+			ratio_v = <16>;
+			ratio_h = <9>;
+
+			mif_freq = <1352>;
+		};
+
+		xbgr_video_heavy0 {
+			xbgr_video;
+			non-comp;
+			format-match-enough;
+
+			ratio_v = <16>;
+			ratio_h = <9>;
+			total_layer = <3>;
+
+			mif_freq = <1715>;
+			int_freq = <332>;
+			disp_freq = <400>;
+		};
+
+		xbgr_video_heavy1 {
+			xbgr_video;
+			non-comp;
+			format-match-enough;
+
+			width = <1200>;
+			ratio_v = <16>;
+			ratio_h = <16>;
+			total_layer = <3>;
+
+			mif_freq = <1715>;
+			int_freq = <332>;
+			disp_freq = <400>;
+		};
+
+		xbgr_video_heavy2 {
+			xbgr_video;
+			non-comp;
+			format-match-enough;
+
+			width = <1200>;
+			ratio_v = <4>;
+			ratio_h = <3>;
+			total_layer = <3>;
+
+			mif_freq = <1715>;
+			int_freq = <332>;
+			disp_freq = <400>;
+		};
+
+		xbgr_video_uheavy {
+			scen_idx = <254>;
+			xbgr_video;
+			non-comp;
+			format-match-enough;
+
+			width = <1200>;
+			ratio_v = <16>;
+			ratio_h = <9>;
+
+			mif_freq = <2730>;
+			int_freq = <467>;
+		};
+	};
+};
+
+&drmdsim_0 {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        drmpanel {
+                compatible = "samsung,command-ctrl";
+                /* reset, power */
+                reset-gpios = <&gpc0 0 GPIO_ACTIVE_HIGH>;
+                reg = <0>;
+                pinctrl-names = "default";
+                pinctrl-0 = <&ddi_rst>;
+		vddi-supply = <&m_ldo17>;
+		vddr-supply = <&dp_buck1>;
+		vci-supply = <&m_ldo23>;
+                default-panel = "s6e3haf_1440_3120_vhm_mrr";
+        };
+};
+
+&drmdsim_1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	drmpanel {
+		compatible = "samsung,command-ctrl";
+		/* reset, power */
+		reset-gpios = <&gpp11 0 GPIO_ACTIVE_HIGH>;
+		reg = <1>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&ddi_rst_sec>;
+
+		default-panel = "samsung_emulation_video_panel_sec";
+	};
+};

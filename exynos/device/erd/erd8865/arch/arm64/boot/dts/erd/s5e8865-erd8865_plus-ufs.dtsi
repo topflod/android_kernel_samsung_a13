@@ -1,0 +1,29 @@
+/*
+ * SAMSUNG S5E8865 SoC UFS device tree source
+ *
+ * Copyright (c) 2024 Samsung Electronics Co., Ltd.
+ *             http://www.samsung.com
+ *
+ * SAMSUNG EXYNOS8865 SoC device nodes are listed in this file.
+ * EXYNOS based board files can include this file and provide
+ * values for board specfic bindings.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ */
+
+&ufs {
+       interrupts = <GIC_SPI INTREQ__UFS_EMBD IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ0 IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ1 IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ2 IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ3 IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ4 IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ5 IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ6 IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ7 IRQ_TYPE_LEVEL_HIGH>,
+               <GIC_SPI INTREQ__UFS_EMBD_MCQ8 IRQ_TYPE_LEVEL_HIGH>;
+};
+
+

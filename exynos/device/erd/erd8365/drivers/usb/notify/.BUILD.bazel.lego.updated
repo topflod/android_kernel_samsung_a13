@@ -1,0 +1,45 @@
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/usb/notify",
+    name = "usb_notify_layer",
+    config = "CONFIG_USB_NOTIFY_LAYER",
+    srcs = [
+        "usb_notify.c",
+		"usb_notify_sysfs.c",
+		"dock_notify.c",
+        "dock_notify.h",
+		"usblog_proc_notify.c",
+    ],
+    hdrs = [
+		"usb_notify_sysfs.h",
+		"dock_notify.h",
+		"host_notify_class.h",
+	],
+    conditional_srcs = {
+        "CONFIG_USB_HOST_NOTIFY":{
+            True:[
+                "host_notify_class.c",
+            ],
+        },
+		"CONFIG_USB_EXTERNAL_NOTIFY":{
+            True:[
+                "external_notify.c",
+            ],
+        },
+		"CONFIG_USB_NOTIFY_PROC_LOG":{
+            True:[
+                "usblog_proc_notify.c",
+            ],
+        },
+    },
+    slsi_deps = [
+		"//common:all_headers_aarch64",
+        KERNEL_ROOT + ":device_ddk_headers",
+    ],
+    qcom_deps = [
+    ],
+    out = "usb_notify_layer.ko",
+))
+exports_files(["Kconfig",])

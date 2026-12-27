@@ -1,0 +1,3 @@
+#include <dt-bindings/clock/s5e8365.h>
+#include <dt-bindings/interrupt-controller/s5e8365.h>
+#include "../../erd/erd8365-pmic.dtsi"

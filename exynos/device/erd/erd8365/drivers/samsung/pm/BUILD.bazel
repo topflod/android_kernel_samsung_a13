@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+
+KERNEL_ROOT = "//exynos/device/erd/erd8365"
+COMMON_ROOT = "//exynos/soc-series/common"
+EXTERNAL_MODULE = "//exynos/external-modules"
+
+load("//build/kernel/kleaf:kernel.bzl", "ddk_headers", "ddk_module",)
+
+filegroup(
+    name = "sec_pm.kconfig",
+    srcs = ["Kconfig"],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_pm_debug",
+    out = "sec_pm_debug.ko",
+    srcs = ["sec_pm_debug.c",],
+    kernel_build = COMMON_ROOT + ":exynos_kernel_build",
+    deps = [
+        COMMON_ROOT + ":exynos_soc_ddk_header",
+        COMMON_ROOT + "/drivers/regulator:s2p_regulator",
+        COMMON_ROOT + "/drivers/soc/samsung/exynos/acpm:exynos-flexpmu-dbg",
+        EXTERNAL_MODULE + "/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_pm_cpupm",
+    out = "sec_pm_cpupm.ko",
+    srcs = ["sec_pm_cpupm.c",],
+    kernel_build = COMMON_ROOT + ":exynos_kernel_build",
+    deps = [
+        COMMON_ROOT + ":exynos_soc_ddk_header",
+        COMMON_ROOT + "/drivers/soc/samsung/cpupm:exynos-cpupm",
+        KERNEL_ROOT + ":device_ddk_headers",
+        KERNEL_ROOT+ "/drivers/muic/common:common_muic",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_pm_tmu",
+    out = "sec_pm_tmu.ko",
+    srcs = ["sec_pm_tmu.c",],
+    kernel_build = COMMON_ROOT + ":exynos_kernel_build",
+    deps = [
+        COMMON_ROOT + ":exynos_soc_ddk_header",
+        COMMON_ROOT + "/drivers/thermal:exynos_thermal_v2_acpm",
+        EXTERNAL_MODULE + "/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_pm_regulator",
+    out = "sec_pm_regulator.ko",
+    srcs = ["sec_pm_regulator.c",],
+    kernel_build = COMMON_ROOT + ":exynos_kernel_build",
+    visibility = [
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_thermistor",
+    out = "sec_thermistor.ko",
+    srcs = ["sec_thermistor.c",],
+    kernel_build = COMMON_ROOT + ":exynos_kernel_build",
+    deps = [
+        COMMON_ROOT + ":exynos_soc_ddk_header",
+        KERNEL_ROOT + ":device_ddk_headers",
+        EXTERNAL_MODULE + "/bsp/class:sec_class",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "sec_pmic_abc",
+    out = "sec_pmic_abc.ko",
+    srcs = ["sec_pmic_abc.c",],
+    kernel_build = COMMON_ROOT + ":exynos_kernel_build",
+    deps = [
+        COMMON_ROOT + ":exynos_soc_ddk_header",
+        COMMON_ROOT + "/drivers/mfd:s2p_mfd",
+        KERNEL_ROOT + ":device_ddk_headers",
+        KERNEL_ROOT + "/drivers/sti/abc:abc",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+load(":ap_module.bzl", "lego_ddk_module", "KERNEL_ROOT", "COMMON_ROOT", "EXTERNAL_MODULE")
+
+cfg = []
+cfg.append(lego_ddk_module(
+    path = "drivers/usb/typec/sm/sm5714b",
+    name = "pdic_sm5714b",
+    config = "CONFIG_PDIC_SM5714B",
+    srcs = [
+        "sm5714b_typec.c",
+        "sm5714b_pd.c",
+        "sm5714b_policy.c",
+    ],
+    hdrs = [
+    ],
+    slsi_deps = [
+        KERNEL_ROOT + ":device_ddk_headers",
+        KERNEL_ROOT + "/drivers/usb/notify:usb_notify_layer",
+        KERNEL_ROOT + "/drivers/usb/common/vbus_notifier:vbus_notifier",
+        KERNEL_ROOT + "/drivers/usb/typec/common:pdic_notifier_module",
+        KERNEL_ROOT + "/drivers/usb/typec/manager:usb_typec_manager",
+        KERNEL_ROOT + "/drivers/usb/typec/manager:if_cb_manager",
+        KERNEL_ROOT + "/drivers/battery/common:sec-pd",
+        KERNEL_ROOT + "/drivers/battery/charger/sm5714b_charger:sm5714b-charger",
+        KERNEL_ROOT + "/drivers/muic/common:common_muic",
+        KERNEL_ROOT + "/drivers/sti/abc:abc",
+    ],
+    out = "pdic_sm5714b.ko",
+))
+
+exports_files(["Kconfig",])

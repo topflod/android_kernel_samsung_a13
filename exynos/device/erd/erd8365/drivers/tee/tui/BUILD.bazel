@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+load("//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
+    "ddk_module",
+)
+
+filegroup(
+    name = "tuihw.kconfig",
+    srcs = [ "Kconfig", ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/soc-series:__subpackages__",
+    ],
+)
+
+tuihw_local_defines = [
+    "USE_TEE_CLIENT_API=1",
+]
+
+ddk_module(
+    name = "tuihw",
+    out = "tuihw.ko",
+    srcs = [
+        "main.c",
+        "stui_hal.h",
+        "stui_ioctl.h",
+        "stui_inf.h",
+        "stui_core.c",
+        "stui_core.h",
+        "stui_log.c",
+        "stui_log.h",
+        "platforms/stui_hal_display.c",
+        "platforms/stui_hal_touch.c",
+    ],
+    conditional_srcs = {
+        "CONFIG_SAMSUNG_TUI_LOWLEVEL": {
+            True: [
+                "iwd_agent.c",
+                "iwd_agent.h",
+                "tuill_defs.h",
+            ],
+        },
+    },
+    local_defines = tuihw_local_defines,
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        ":tuihw-inf",
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/soc-series/common/drivers/dpu:dpu",
+        "//exynos/device/erd/erd8365:device_ddk_headers",
+        "//exynos/device/erd/erd8365/drivers/input/sec_input:sec_common_fn",
+        "//exynos/device/erd/erd8365/drivers/tee/tzdev:tzdev",
+    ],
+    visibility = [
+        "//exynos/device:__subpackages__",
+        "//exynos/soc-series:__subpackages__",
+    ],
+)
+
+ddk_module(
+    name = "tuihw-inf",
+    out = "tuihw-inf.ko",
+    srcs = ["stui_inf.c", "stui_log.c"],
+    hdrs = ["stui_inf.h", "stui_log.h"],
+    local_defines = tuihw_local_defines,
+    kernel_build = "//exynos/soc-series/common:exynos_kernel_build",
+    deps = [
+        "//exynos/soc-series/common:exynos_soc_ddk_header",
+        "//exynos/device/erd/erd8365:device_ddk_headers",
+        "//exynos/device/erd/erd8365/drivers/tee/tzdev",
+    ],
+    visibility = [
+        "//exynos/soc-series:__subpackages__",
+        "//exynos/device:__subpackages__",
+    ],
+)

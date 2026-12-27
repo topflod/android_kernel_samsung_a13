@@ -1,0 +1,70 @@
+{
+	"parameters" : [
+	{
+		"_comment_name_" : "Camera mode - 0 POWER_LVL2",
+		"main" : 5,
+		"sub" : 0,
+		"level" : 0,
+		"param" : [
+		{ "name" : "freqboost", "cpu" : 0, "group" : 4, "value" : "-10" },
+		{ "name" : "freqboost", "cpu" : 6, "group" : 4, "value" : "0" },
+		{ "name" : "freqboost", "cpu" : 0, "group" : 10, "value" : "-15" }
+		]
+	},
+	{
+		"_comment_name_" : "Camera mode - 1 POWER_LVL1",
+		"main" : 5,
+		"sub" : 1,
+		"level" : 0,
+		"param" : [
+		{ "name" : "freqboost", "cpu" : 0, "group" : 4, "value" : "-10" },
+		{ "name" : "freqboost", "cpu" : 6, "group" : 4, "value" : "0" },
+		{ "name" : "freqboost", "cpu" : 0, "group" : 10, "value" : "-10" }
+		]
+	},
+	{
+		"_comment_name_" : "Camera mode - 2 NORMAL",
+		"main" : 5,
+		"sub" : 2,
+		"level" : 0,
+		"param" : [
+		{ "name" : "freqboost", "cpu" : 0, "group" : 4, "value" : "0" },
+		{ "name" : "freqboost", "cpu" : 6, "group" : 4, "value" : "0" },
+		{ "name" : "freqboost", "cpu" : 0, "group" : 10, "value" : "0" }
+		]
+	},
+	{
+		"_comment_name_" : "Camera mode - 3 BALANCE",
+		"main" : 5,
+		"sub" : 3,
+		"level" : 0,
+		"param" : [
+		{ "name" : "freqboost", "cpu" : 0, "group" : 4, "value" : "5" },
+		{ "name" : "freqboost", "cpu" : 6, "group" : 4, "value" : "0" },
+		{ "name" : "freqboost", "cpu" : 0, "group" : 10, "value" : "0" }
+		]
+	},
+	{
+		"_comment_name_" : "Camera mode - 4 PERFORMANCE_LVL1",
+		"main" : 5,
+		"sub" : 4,
+		"level" : 0,
+		"param" : [
+		{ "name" : "freqboost", "cpu" : 0, "group" : 4, "value" : "5" },
+		{ "name" : "freqboost", "cpu" : 6, "group" : 4, "value" : "5" },
+		{ "name" : "freqboost", "cpu" : 0, "group" : 10, "value" : "5" }
+		]
+	},
+	{
+		"_comment_name_" : "Camera mode - 5 PERFORMANCE_LVL2",
+		"main" : 5,
+		"sub" : 5,
+		"level" : 0,
+		"param" : [
+		{ "name" : "freqboost", "cpu" : 0, "group" : 4, "value" : "15" },
+		{ "name" : "freqboost", "cpu" : 6, "group" : 4, "value" : "10" },
+		{ "name" : "freqboost", "cpu" : 0, "group" : 10, "value" : "15" }
+		]
+	}
+	]
+}
