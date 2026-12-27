@@ -247,6 +247,41 @@ config BLK_SEC_STATS
 	  io_stats service when a lot of data moves, so that it can raise the
 	  lowest CPU frequency for that time (/sys/kernel/blk_sec_stats).
 
+config A13_RAM_WRITES
+	bool "Test images: keep writes to the phone's storage in RAM"
+	help
+	  No write reaches the disk named below. It is kept in RAM, and reads
+	  return it from there. All changes are gone after a restart.
+
+	  For the first Android starts on a new kernel: they use the real
+	  partitions but cannot damage them. Say N for a kernel that is meant
+	  for use.
+
+config A13_RAM_WRITES_DISK
+	string "Name of the disk"
+	depends on A13_RAM_WRITES
+	default "mmcblk0"
+
+config A13_RAM_WRITES_EXCEPT
+	string "Partitions that are written as usual"
+	depends on A13_RAM_WRITES
+	default ""
+	help
+	  Names from the GPT, with spaces between them. Empty: none.
+
+config A13_RAM_WRITES_RPMB
+	bool "Let the secure world write its RPMB storage"
+	depends on A13_RAM_WRITES
+	help
+	  The counters in the RPMB only go up, and they belong to the files of
+	  the secure world on efs and sec_efs. Both must be written for real, or
+	  neither of them.
+
+config A13_RAM_WRITES_MAX_MB
+	int "Largest amount of written data in MB"
+	depends on A13_RAM_WRITES
+	default 1024
+
 source "block/Kconfig.iosched"
 
 endif # BLOCK

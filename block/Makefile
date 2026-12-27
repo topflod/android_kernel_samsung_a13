@@ -38,6 +38,7 @@ obj-$(CONFIG_BLK_INLINE_ENCRYPTION)	+= blk-crypto.o blk-crypto-profile.o \
 					   blk-crypto-sysfs.o
 obj-$(CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK)	+= blk-crypto-fallback.o
 obj-$(CONFIG_BLOCK_HOLDER_DEPRECATED)	+= holder.o
+obj-$(CONFIG_A13_RAM_WRITES)	+= a13-ram-writes.o
 obj-$(CONFIG_BLK_SEC_COMMON)	+= blk-sec-common.o
 obj-$(CONFIG_BLK_SEC_STATS)	+= blk-sec-stat.o blk-sec-stat-pio.o \
 				   blk-sec-stat-traffic.o

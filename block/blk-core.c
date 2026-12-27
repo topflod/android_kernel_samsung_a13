@@ -869,6 +869,12 @@ void submit_bio_noacct(struct bio *bio)
 		goto not_supported;
 	}
 
+#ifdef CONFIG_A13_RAM_WRITES
+	bio = a13_ram_writes_bio(bio);
+	if (!bio)
+		return;
+#endif
+
 	if (blk_throtl_bio(bio))
 		return;
 	submit_bio_noacct_nocheck(bio);

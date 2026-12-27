@@ -515,6 +515,34 @@ static int mmc_blk_ioctl_copy_to_user(struct mmc_ioc_cmd __user *ic_ptr,
 	return 0;
 }
 
+/*
+ * These go around the block layer, where block/a13-ram-writes.c keeps writes in
+ * RAM. The secure world's storage must not change either: it would no longer
+ * fit to the files on the partitions after a restart.
+ */
+static bool mmc_blk_ioctl_changes_card(struct mmc_blk_ioc_data *idata)
+{
+	if (!IS_ENABLED(CONFIG_A13_RAM_WRITES))
+		return false;
+
+	/* RPMB: a read also sends a request frame, only a real write is reliable */
+	if (idata->rpmb)
+		return !IS_ENABLED(CONFIG_A13_RAM_WRITES_RPMB) &&
+		       idata->ic.write_flag & BIT(31);
+
+	switch (idata->ic.opcode) {
+	case MMC_SWITCH:
+	case MMC_SET_WRITE_PROT:
+	case MMC_CLR_WRITE_PROT:
+	case MMC_ERASE:
+	case MMC_LOCK_UNLOCK:
+	case MMC_PROGRAM_CID:
+	case MMC_PROGRAM_CSD:
+		return true;
+	}
+	return idata->ic.write_flag;
+}
+
 static int __mmc_blk_ioctl_cmd(struct mmc_card *card, struct mmc_blk_data *md,
 			       struct mmc_blk_ioc_data **idatas, int i)
 {
@@ -534,6 +562,12 @@ static int __mmc_blk_ioctl_cmd(struct mmc_card *card, struct mmc_blk_data *md,
 
 	if (idata->flags & MMC_BLK_IOC_DROP)
 		return 0;
+
+	if (mmc_blk_ioctl_changes_card(idata)) {
+		pr_info_ratelimited("%s: command %u refused, writes stay in RAM\n",
+				    mmc_hostname(card->host), idata->ic.opcode);
+		return -EROFS;
+	}
 
 	if (idata->flags & MMC_BLK_IOC_SBC && i > 0)
 		prev_idata = idatas[i - 1];
@@ -1242,8 +1276,14 @@ static void mmc_blk_issue_drv_op(struct mmc_queue *mq, struct request *req)
 		idata = mq_rq->drv_op_data;
 		for (i = 0, ret = 0; i < mq_rq->ioc_count; i++) {
 			ret = __mmc_blk_ioctl_cmd(card, md, idata, i);
-			if (ret)
+			if (ret) {
+				if (IS_ENABLED(CONFIG_A13_TEST_LOG) && ret != -EROFS)
+					pr_info_ratelimited("%s: command %u from %s failed: %d\n",
+							    mmc_hostname(card->host),
+							    idata[i]->ic.opcode,
+							    rpmb_ioctl ? "RPMB" : "ioctl", ret);
 				break;
+			}
 		}
 		/* Always switch back to main area after RPMB access */
 		if (rpmb_ioctl)

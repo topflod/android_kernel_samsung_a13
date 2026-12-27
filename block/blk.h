@@ -798,4 +798,6 @@ static inline void blk_unfreeze_release_lock(struct request_queue *q)
 }
 #endif
 
+struct bio *a13_ram_writes_bio(struct bio *bio);
+
 #endif /* BLK_INTERNAL_H */
