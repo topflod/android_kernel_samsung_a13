@@ -415,6 +415,42 @@ static inline int dbg_snapshot_check_eob(struct dbg_snapshot_item *item,
 	return (unlikely(cur > max)) ? -1 : 0;
 }
 
+/*
+ * Android fills the ring in a few minutes, and then the start of the boot is
+ * gone. Keep the first DSS_KEEP_SIZE bytes that this kernel wrote: when the
+ * ring comes back to them, go on behind them. last_kmsg prints the ring from
+ * the write position on, so the kept part is in the middle, with its own times.
+ */
+#define DSS_KEEP_SIZE	(SZ_512K + SZ_256K)
+
+static size_t dss_keep_start;
+static bool dss_keep_set;
+
+static bool dss_hits_kept(size_t pos, size_t size, size_t total)
+{
+	return (pos + total - dss_keep_start) % total + size >= total;
+}
+
+static void dss_keep_boot_log(struct dbg_snapshot_item *item, size_t size)
+{
+	size_t total = item->entry.size, pos = item->curr_ptr - item->head_ptr;
+
+	if (total < 2 * DSS_KEEP_SIZE)
+		return;
+
+	if (!dss_keep_set) {
+		dss_keep_start = pos % total;
+		dss_keep_set = true;
+	}
+
+	/* A record that does not fit at the end is written at the start */
+	if (dss_hits_kept(pos, size, total) ||
+	    (pos + size > total && dss_hits_kept(0, size, total))) {
+		pos = (dss_keep_start + DSS_KEEP_SIZE) % total;
+		item->curr_ptr = item->head_ptr + pos;
+	}
+}
+
 void dbg_snapshot_hook_logger(const char *buf, size_t size,
 				    unsigned int id)
 {
@@ -435,6 +471,9 @@ void dbg_snapshot_hook_logger(const char *buf, size_t size,
 			return;
 		}
 	}
+	if (IS_ENABLED(CONFIG_A13_TEST_LOG) && id == DSS_ITEM_KERNEL_ID)
+		dss_keep_boot_log(item, size);
+
 	if (dbg_snapshot_check_eob(item, size)) {
 		if (id == DSS_ITEM_KERNEL_ID)
 			dbg_snapshot_set_val_offset(1, DSS_OFFSET_CHECK_EOB);

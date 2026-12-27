@@ -47,3 +47,4 @@ obj-$(CONFIG_EXYNOS_PERF)	+= xperf/
 obj-$(CONFIG_EXYNOS_CONTENT_PATH_PROTECTION) += secmem.o
 obj-$(CONFIG_EXYNOS_MODEM_IF) += cpif/
 obj-$(CONFIG_EXYNOS_GNSS_IF)	+= gnssif/
+obj-$(CONFIG_A13_PD_CHECK)	+= a13-pd-check.o

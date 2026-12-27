@@ -276,4 +276,10 @@ source "drivers/soc/samsung/gnssif/Kconfig"
 source "drivers/soc/samsung/debug/Kconfig"
 source "drivers/soc/samsung/xperf/Kconfig"
 
+config A13_PD_CHECK
+	bool "Report register accesses to a power domain that is off"
+	depends on EXYNOS_PD && ARM64
+	help
+	  Debug option for the emulator. Slows every register access down.
+
 endif

@@ -134,6 +134,12 @@ static void exynos_pd_prepare_forced_off(struct exynos_pm_domain *pd)
 {
 }
 
+#ifdef CONFIG_A13_PD_CHECK
+void a13_pd_check_set(const char *name, bool on);
+#else
+static inline void a13_pd_check_set(const char *name, bool on) { }
+#endif
+
 static int exynos_pd_power_on(struct generic_pm_domain *genpd)
 {
 	struct exynos_pm_domain *pd = container_of(genpd, struct exynos_pm_domain, genpd);
@@ -155,6 +161,7 @@ static int exynos_pd_power_on(struct generic_pm_domain *genpd)
 
 	exynos_pd_power_on_pre(pd);
 
+	a13_pd_check_set(pd->name, true);
 	ret = pd->pd_control(pd->cal_pdid, 1);
 	if (ret) {
 		pr_err(EXYNOS_PD_PREFIX "%s cannot be powered on\n", pd->name);
@@ -212,6 +219,7 @@ static int exynos_pd_power_off(struct generic_pm_domain *genpd)
 		}
 	}
 
+	a13_pd_check_set(pd->name, false);
 	exynos_pd_power_off_post(pd);
 	pd->power_down_skipped = false;
 
