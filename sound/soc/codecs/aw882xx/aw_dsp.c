@@ -645,9 +645,9 @@ static int aw_dsp_set_afe_tx_module_enable(void *buf, int size)
 static int aw_dsp_get_afe_rx_module_enable(void *buf, int size)
 {
 #ifdef AW_MTK_PLATFORM_WITH_DSP_OPEN
-	return aw_mtk_write_data_to_dsp(AW_MSG_ID_RX_SET_ENABLE, buf, size);
+	return aw_mtk_read_data_from_dsp(AW_MSG_ID_RX_SET_ENABLE, buf, size);
 #elif defined AW_ABOX_PLATFORM
-	return aw_abox_write_data_to_dsp(AW_MSG_ID_RX_SET_ENABLE, buf, size);
+	return aw_abox_read_data_from_dsp(AW_MSG_ID_RX_SET_ENABLE, buf, size);
 #else
 	return aw_qcom_read_data_from_dsp(AW_MSG_ID_RX_SET_ENABLE, buf, size);
 #endif
@@ -656,9 +656,9 @@ static int aw_dsp_get_afe_rx_module_enable(void *buf, int size)
 static int aw_dsp_get_afe_tx_module_enable(void *buf, int size)
 {
 #ifdef AW_MTK_PLATFORM_WITH_DSP_OPEN
-	return aw_mtk_write_data_to_dsp(AW_MSG_ID_TX_SET_ENABLE, buf, size);
+	return aw_mtk_read_data_from_dsp(AW_MSG_ID_TX_SET_ENABLE, buf, size);
 #elif defined AW_ABOX_PLATFORM
-	return aw_abox_write_data_to_dsp(AW_MSG_ID_RX_SET_ENABLE, buf, size);
+	return aw_abox_read_data_from_dsp(AW_MSG_ID_TX_SET_ENABLE, buf, size);
 #else
 	return aw_qcom_read_data_from_dsp(AW_MSG_ID_TX_SET_ENABLE, buf, size);
 #endif

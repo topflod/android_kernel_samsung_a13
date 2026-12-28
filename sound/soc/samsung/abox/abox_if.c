@@ -500,6 +500,12 @@ static void abox_uaif_shutdown(struct snd_pcm_substream *substream,
 			(substream->stream == SNDRV_PCM_STREAM_CAPTURE) ?
 			'C' : 'P');
 
+	/* also off when the stream ended without a mute */
+	if (snd_soc_component_update_bits(data->cmpnt, UAIF_REG_CTRL0,
+			(substream->stream == SNDRV_PCM_STREAM_CAPTURE) ?
+			ABOX_MIC_ENABLE_MASK : ABOX_SPK_ENABLE_MASK, 0) < 0)
+		abox_err(dev, "%s: can't stop\n", __func__);
+
 	abox_if_shutdown(substream, dai);
 	abox_if_release_irq(data, substream->stream == SNDRV_PCM_STREAM_CAPTURE ?
 			ABOX_IF_IRQ_MIC_FADE_DONE : ABOX_IF_IRQ_SPK_FADE_DONE);

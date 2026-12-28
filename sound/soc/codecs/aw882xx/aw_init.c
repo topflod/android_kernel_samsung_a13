@@ -1221,6 +1221,9 @@ static int aw_pid_2055b_dev_init(struct aw882xx *aw882xx, int index)
 	aw_pa->sysst_desc.st_check = AW_PID_2055B_SYSST_CHECK;
 	aw_pa->sysst_desc.pll_check = AW_PID_2055B_IIS_CHECK;
 
+	aw_pa->i2sen_desc.reg = AW_PID_2055B_I2SCTRL1_REG;
+	aw_pa->i2sen_desc.i2sen_check = AW_PID_2055B_I2SEN_ENABLE_VALUE;
+
 	aw_pa->voltage_desc.reg = AW_PID_2055B_VBAT_REG;
 	aw_pa->voltage_desc.int_bit = AW_PID_2055B_MONITOR_INT_10BIT;
 	aw_pa->voltage_desc.vbat_range = AW_PID_2055B_MONITOR_VBAT_RANGE;

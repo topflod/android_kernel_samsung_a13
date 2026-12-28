@@ -674,16 +674,10 @@ static int aw_dev_reg_fw_update(struct aw_device *aw_dev)
 			break;
 	}
 
-	if (aw_dev->cur_prof != aw_dev->set_prof) {
-		/*clear control volume when PA change profile*/
-		vol_desc->ctl_volume = 0;
+	/* a volume that was asked for is kept when the profile changes */
+	if (aw_dev->ctrl_en == AW_CTRL_DISABLE) {
 		aw_dev->ops.aw_get_volume(aw_dev, &init_volume);
 		vol_desc->init_volume = init_volume;
-	} else {
-		if (aw_dev->ctrl_en == AW_CTRL_DISABLE) {
-			aw_dev->ops.aw_get_volume(aw_dev, &init_volume);
-			vol_desc->init_volume = init_volume;
-		}
 	}
 	/*keep min volume*/
 	aw_dev->ops.aw_set_volume(aw_dev, aw_dev->volume_desc.mute_volume);
@@ -772,13 +766,14 @@ static void aw_dev_amppd(struct aw_device *aw_dev, bool amppd)
 	aw_dev_info(aw_dev->dev, "done");
 }
 
-static void aw_dev_mute(struct aw_device *aw_dev, bool mute)
+void aw_dev_mute(struct aw_device *aw_dev, bool mute)
 {
 	struct aw_mute_desc *mute_desc = &aw_dev->mute_desc;
 
 	aw_dev_dbg(aw_dev->dev, "enter");
 
-	if (mute) {
+	/* muted by the mixer control: stay so when a stream starts */
+	if (mute || aw_dev->mute_flag) {
 		aw_dev_fade_out(aw_dev);
 		aw_dev->ops.aw_i2c_write_bits(aw_dev, mute_desc->reg,
 				mute_desc->mask,
@@ -1003,6 +998,26 @@ static int aw_dev_syspll_check(struct aw_device *aw_dev)
 	}
 
 	return ret;
+}
+
+/* The chip can have lost its registers, then its I2S input is off. */
+static int aw_dev_i2senable_check(struct aw_device *aw_dev)
+{
+	struct aw_i2sen_desc *desc = &aw_dev->i2sen_desc;
+	unsigned int reg_val = 0;
+	int ret;
+
+	if (!desc->i2sen_check)
+		return 0;
+
+	ret = aw_dev->ops.aw_i2c_read(aw_dev, desc->reg, &reg_val);
+	if (ret < 0)
+		return ret;
+	if ((reg_val & desc->i2sen_check) == desc->i2sen_check)
+		return 0;
+
+	aw_dev_err(aw_dev->dev, "i2s is off, reg_val[0x%x]", reg_val);
+	return -EINVAL;
 }
 
 static int aw_dev_sysst_check(struct aw_device *aw_dev)
@@ -1378,6 +1393,13 @@ int aw_device_start(struct aw_device *aw_dev)
 		return 0;
 	}
 
+	ret = aw_dev_i2senable_check(aw_dev);
+	if (ret < 0) {
+		ret = aw_dev_reg_update(aw_dev, true);
+		if (ret)
+			aw_dev_err(aw_dev->dev, "fw update failed");
+	}
+
 	/*set froce boost*/
 	aw_dev_boost_type_set(aw_dev);
 
@@ -1445,10 +1467,10 @@ int aw_device_start(struct aw_device *aw_dev)
 	/*set inturrupt mask*/
 	aw_dev_set_intmask(aw_dev, true);
 
+	aw_dev->status = AW_DEV_PW_ON;
 	aw_monitor_start(&aw_dev->monitor_desc);
 	aw_dev_cali_re_update(aw_dev);
 
-	aw_dev->status = AW_DEV_PW_ON;
 	aw_dev_info(aw_dev->dev, "done");
 	return 0;
 }
@@ -1485,7 +1507,10 @@ int aw_device_stop(struct aw_device *aw_dev)
 	/*set power down*/
 	aw_dev_pwd(aw_dev, true);
 
+	mutex_lock(&g_ext_dsp_prof_wr_lock);
 	ext_dsp_prof_write = AW_EXT_DSP_WRITE_NONE;
+	mutex_unlock(&g_ext_dsp_prof_wr_lock);
+
 	aw_dev_info(aw_dev->dev, "done");
 	return 0;
 }

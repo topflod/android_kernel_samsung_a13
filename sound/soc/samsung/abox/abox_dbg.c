@@ -946,14 +946,38 @@ struct abox_dbg_file_info {
 	void *base;
 	void *buf;
 	size_t size;
+	struct mutex lock;		/* for buf and open_count */
+	unsigned int open_count;
 };
+
+/* All readers share one copy: made at an open, freed at the last release. */
+static int abox_dbg_file_get(struct abox_dbg_file_info *info)
+{
+	mutex_lock(&info->lock);
+	if (!info->open_count) {
+		info->buf = vmalloc(info->size);
+		if (!info->buf) {
+			mutex_unlock(&info->lock);
+			return -ENOMEM;
+		}
+	}
+	info->open_count++;
+
+	return 0;
+}
 
 static ssize_t abox_dbg_file_read(struct file *file, char __user *buf,
 		size_t count, loff_t *pos)
 {
 	struct abox_dbg_file_info *info = abox_proc_data(file);
 
-	return simple_read_from_buffer(buf, count, pos, info->buf, info->size);
+	ssize_t ret;
+
+	mutex_lock(&info->lock);
+	ret = simple_read_from_buffer(buf, count, pos, info->buf, info->size);
+	mutex_unlock(&info->lock);
+
+	return ret;
 }
 
 static int abox_dbg_file_open_sram(struct inode *inode, struct file *file)
@@ -961,8 +985,7 @@ static int abox_dbg_file_open_sram(struct inode *inode, struct file *file)
 	struct abox_dbg_file_info *info = abox_proc_data(file);
 	struct device *dev_abox = info->abox_data->dev;
 
-	info->buf = vmalloc(info->size);
-	if (!info->buf)
+	if (abox_dbg_file_get(info))
 		return -ENOMEM;
 
 	if (pm_runtime_get_if_in_use(dev_abox) > 0) {
@@ -972,6 +995,8 @@ static int abox_dbg_file_open_sram(struct inode *inode, struct file *file)
 	} else {
 		memset(info->buf, 0x0, info->size);
 	}
+
+	mutex_unlock(&info->lock);
 
 	return simple_open(inode, file);
 }
@@ -981,8 +1006,7 @@ static int abox_dbg_file_open_dram(struct inode *inode, struct file *file)
 	struct abox_dbg_file_info *info = abox_proc_data(file);
 	struct device *dev_abox = info->abox_data->dev;
 
-	info->buf = vmalloc(info->size);
-	if (!info->buf)
+	if (abox_dbg_file_get(info))
 		return -ENOMEM;
 
 	if (pm_runtime_get_if_in_use(dev_abox) > 0) {
@@ -993,6 +1017,8 @@ static int abox_dbg_file_open_dram(struct inode *inode, struct file *file)
 		memcpy(info->buf, info->base, info->size);
 	}
 
+	mutex_unlock(&info->lock);
+
 	return simple_open(inode, file);
 }
 
@@ -1001,8 +1027,7 @@ static int abox_dbg_file_open_sfr(struct inode *inode, struct file *file)
 	struct abox_dbg_file_info *info = abox_proc_data(file);
 	struct device *dev_abox = info->abox_data->dev;
 
-	info->buf = vmalloc(info->size);
-	if (!info->buf)
+	if (abox_dbg_file_get(info))
 		return -ENOMEM;
 
 	if (pm_runtime_get_if_in_use(dev_abox) > 0) {
@@ -1012,6 +1037,8 @@ static int abox_dbg_file_open_sfr(struct inode *inode, struct file *file)
 		memset(info->buf, 0x0, info->size);
 	}
 
+	mutex_unlock(&info->lock);
+
 	return simple_open(inode, file);
 }
 
@@ -1020,8 +1047,7 @@ static int abox_dbg_file_open_gpr(struct inode *inode, struct file *file)
 	struct abox_dbg_file_info *info = abox_proc_data(file);
 	struct device *dev_abox = info->abox_data->dev;
 
-	info->buf = vmalloc(info->size);
-	if (!info->buf)
+	if (abox_dbg_file_get(info))
 		return -ENOMEM;
 
 	if (pm_runtime_get_if_in_use(dev_abox) > 0) {
@@ -1031,6 +1057,8 @@ static int abox_dbg_file_open_gpr(struct inode *inode, struct file *file)
 		memset(info->buf, 0x0, info->size);
 	}
 
+	mutex_unlock(&info->lock);
+
 	return simple_open(inode, file);
 }
 
@@ -1039,8 +1067,7 @@ static int abox_dbg_file_open_gicd(struct inode *inode, struct file *file)
 	struct abox_dbg_file_info *info = abox_proc_data(file);
 	struct device *dev_abox = info->abox_data->dev;
 
-	info->buf = vmalloc(info->size);
-	if (!info->buf)
+	if (abox_dbg_file_get(info))
 		return -ENOMEM;
 
 	if (pm_runtime_get_if_in_use(dev_abox) > 0) {
@@ -1051,6 +1078,8 @@ static int abox_dbg_file_open_gicd(struct inode *inode, struct file *file)
 		memset(info->buf, 0x0, info->size);
 	}
 
+	mutex_unlock(&info->lock);
+
 	return simple_open(inode, file);
 }
 
@@ -1058,7 +1087,12 @@ static int abox_dbg_file_release(struct inode *inode, struct file *file)
 {
 	struct abox_dbg_file_info *info = abox_proc_data(file);
 
-	vfree(info->buf);
+	mutex_lock(&info->lock);
+	if (!--info->open_count) {
+		vfree(info->buf);
+		info->buf = NULL;
+	}
+	mutex_unlock(&info->lock);
 
 	return 0;
 }
@@ -1135,6 +1169,7 @@ static int abox_dbg_create_file(struct abox_dbg_file_info *info,
 	info->io_base = io_base;
 	info->base = base;
 	info->size = size;
+	mutex_init(&info->lock);
 	info->file = abox_proc_create_file(info->name, 0444, parent, info->fops,
 			info, info->size);
 

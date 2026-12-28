@@ -250,7 +250,7 @@ int aw882xx_i2c_write_bits(struct aw882xx *aw882xx,
 		return ret;
 	}
 	reg_val &= mask;
-	reg_val |= reg_data;
+	reg_val |= (reg_data & (~mask));
 	ret = aw882xx_i2c_write(aw882xx, reg_addr, reg_val);
 	if (ret < 0) {
 		aw_dev_err(aw882xx->dev, "i2c read error, ret=%d", ret);
@@ -701,18 +701,53 @@ static int aw882xx_volume_put(struct snd_kcontrol *kcontrol,
 	vol_desc->init_volume = value;
 	aw882xx->aw_pa->ctrl_en = AW_CTRL_ENABLE;
 
-	aw882xx->aw_pa->ops.aw_set_volume(aw882xx->aw_pa, vol_desc->ctl_volume);
+	/* without a stream the start applies it */
+	if (aw882xx->pstream)
+		aw882xx->aw_pa->ops.aw_set_volume(aw882xx->aw_pa,
+						  vol_desc->ctl_volume);
 
 	return 0;
 }
 
+static int aw882xx_hmute_get(struct snd_kcontrol *kcontrol,
+			     struct snd_ctl_elem_value *ucontrol)
+{
+	aw_snd_soc_codec_t *codec =
+		aw_componet_codec_ops.kcontrol_codec(kcontrol);
+	struct aw882xx *aw882xx =
+		aw_componet_codec_ops.codec_get_drvdata(codec);
+
+	ucontrol->value.integer.value[0] = aw882xx->aw_pa->mute_flag;
+
+	return 0;
+}
+
+static int aw882xx_hmute_set(struct snd_kcontrol *kcontrol,
+			     struct snd_ctl_elem_value *ucontrol)
+{
+	aw_snd_soc_codec_t *codec =
+		aw_componet_codec_ops.kcontrol_codec(kcontrol);
+	struct aw882xx *aw882xx =
+		aw_componet_codec_ops.codec_get_drvdata(codec);
+	bool mute = !!ucontrol->value.integer.value[0];
+
+	mutex_lock(&aw882xx->lock);
+	aw882xx->aw_pa->mute_flag = mute;
+	if (aw882xx->pstream && aw882xx->aw_pa->status == AW_DEV_PW_ON)
+		aw_dev_mute(aw882xx->aw_pa, mute);
+	mutex_unlock(&aw882xx->lock);
+
+	aw_dev_info(aw882xx->dev, "mute_flag[%d]", mute);
+
+	return 0;
+}
 
 static int aw882xx_dynamic_create_controls(struct aw882xx *aw882xx)
 {
 	struct snd_kcontrol_new *aw882xx_dev_control = NULL;
 	char *kctl_name = NULL;
 
-	aw882xx_dev_control = devm_kzalloc(aw882xx->codec->dev, sizeof(struct snd_kcontrol_new) * 3, GFP_KERNEL);
+	aw882xx_dev_control = devm_kzalloc(aw882xx->codec->dev, sizeof(struct snd_kcontrol_new) * 4, GFP_KERNEL);
 	if (aw882xx_dev_control == NULL) {
 		aw_dev_err(aw882xx->codec->dev, "kcontrol malloc failed!");
 		return -ENOMEM;
@@ -754,8 +789,20 @@ static int aw882xx_dynamic_create_controls(struct aw882xx *aw882xx)
 	aw882xx_dev_control[2].get = aw882xx_volume_get;
 	aw882xx_dev_control[2].put = aw882xx_volume_put;
 
+	kctl_name = devm_kzalloc(aw882xx->codec->dev, AW_NAME_BUF_MAX, GFP_KERNEL);
+	if (!kctl_name)
+		return -ENOMEM;
+
+	snprintf(kctl_name, AW_NAME_BUF_MAX, "aw_dev_%d_hmute", aw882xx->index);
+
+	aw882xx_dev_control[3].name = kctl_name;
+	aw882xx_dev_control[3].iface = SNDRV_CTL_ELEM_IFACE_MIXER;
+	aw882xx_dev_control[3].info = aw882xx_switch_info;
+	aw882xx_dev_control[3].get = aw882xx_hmute_get;
+	aw882xx_dev_control[3].put = aw882xx_hmute_set;
+
 	aw_componet_codec_ops.add_codec_controls(aw882xx->codec,
-						aw882xx_dev_control, 3);
+						aw882xx_dev_control, 4);
 
 	return 0;
 }

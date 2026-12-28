@@ -590,6 +590,8 @@ static int abox_dma_close(struct snd_soc_component *component,
 	abox_info(dev, "%s\n", __func__);
 
 	data->substream = NULL;
+	/* hw_free, which drops it as well, is not called without hw_params */
+	abox_request_cpu_gear_dai(dev, data->abox_data, cpu_dai, 0);
 
 	return 0;
 }

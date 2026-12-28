@@ -153,6 +153,11 @@ struct aw_sysst_desc {
 	unsigned int pll_check;
 };
 
+struct aw_i2sen_desc {
+	unsigned int reg;
+	unsigned int i2sen_check;
+};
+
 struct aw_profctrl_desc {
 	unsigned int reg;
 	unsigned int mask;
@@ -207,6 +212,7 @@ struct aw_container {
 };
 
 struct aw_device {
+	bool mute_flag;
 	int index;
 	int status;
 	int bstcfg_enable;
@@ -240,6 +246,7 @@ struct aw_device {
 	struct aw_txen_desc txen_desc;
 	struct aw_vcalb_desc vcalb_desc;
 	struct aw_sysst_desc sysst_desc;
+	struct aw_i2sen_desc i2sen_desc;
 	struct aw_profctrl_desc profctrl_desc;
 	struct aw_bstctrl_desc bstctrl_desc;
 	struct aw_cco_mux_desc cco_mux_desc;
@@ -264,6 +271,7 @@ int aw_device_start(struct aw_device *aw_dev);
 int aw_device_stop(struct aw_device *aw_dev);
 int aw_dev_reg_update(struct aw_device *aw_dev, bool force);
 int aw_device_irq_reinit(struct aw_device *aw_dev);
+void aw_dev_mute(struct aw_device *aw_dev, bool mute);
 
 /*profile*/
 int aw_dev_prof_update(struct aw_device *aw_dev, bool force);

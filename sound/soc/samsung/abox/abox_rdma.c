@@ -265,6 +265,7 @@ static int abox_rdma_mailbox_send_cmd(struct device *dev, unsigned int cmd)
 	struct device *dev_abox = dma_data->dev_abox;
 	struct abox_compr_data *data = &dma_data->compr_data;
 	ABOX_IPC_MSG msg;
+	unsigned int ack;
 	u64 timeout;
 	int ret;
 
@@ -287,6 +288,13 @@ static int abox_rdma_mailbox_send_cmd(struct device *dev, unsigned int cmd)
 		ret = -EFAULT;
 		break;
 	}
+
+	if (cmd == CMD_COMPR_EOS || cmd == CMD_COMPR_STOP) {
+		ack = abox_rdma_mailbox_read(dev, COMPR_ACK);
+		if (ack != cmd)
+			abox_err(dev, "%s(%#x): ack=%#x\n", __func__, cmd, ack);
+	}
+
 	/* clear ACK */
 	abox_rdma_mailbox_write(dev, COMPR_ACK, 0);
 
@@ -683,6 +691,8 @@ static int abox_rdma_compr_open(struct snd_soc_component *component,
 	abox_request_cpu_gear_dai(dev, abox_data, cpu_dai, abox_data->cpu_gear_min);
 
 	abox_rdma_compr_set_hw_params(stream);
+	/* the firmware can be paused while it plays the rest of a song */
+	snd_compr_use_pause_in_draining(stream);
 
 	return 0;
 }

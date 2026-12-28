@@ -437,12 +437,12 @@ static ssize_t abox_qos_read_qos(char *buf, size_t size, struct abox_qos *qos)
 	unsigned long flags;
 
 #if IS_ENABLED(CONFIG_EXYNOS_PM_QOS)
-	offset += snprintf(buf + offset, size - offset,
+	offset += scnprintf(buf + offset, size - offset,
 			"name=%s, requested=%u, value=%u\n",
 			qos->name, qos->val,
 			exynos_pm_qos_request(qos->qos_class));
 #else
-	offset += snprintf(buf + offset, size - offset,
+	offset += scnprintf(buf + offset, size - offset,
 			"name=%s, requested=%u, value=%u\n",
 			qos->name, qos->val, pm_qos_request(qos->qos_class));
 #endif
@@ -451,12 +451,12 @@ static ssize_t abox_qos_read_qos(char *buf, size_t size, struct abox_qos *qos)
 		unsigned long long time = req->updated;
 		unsigned long rem = do_div(time, NSEC_PER_SEC);
 
-		offset += snprintf(buf + offset, size - offset,
+		offset += scnprintf(buf + offset, size - offset,
 				"%#X\t%u\t%s updated at %llu.%09lus\n",
 				req->id, req->val, req->name, time, rem);
 	}
 	spin_unlock_irqrestore(&abox_qos_lock, flags);
-	offset += snprintf(buf + offset, size - offset, "\n");
+	offset += scnprintf(buf + offset, size - offset, "\n");
 
 	return offset;
 }
@@ -470,7 +470,7 @@ static ssize_t abox_qos_read_file(struct file *file, char __user *user_buf,
 #endif /* CONFIG_SND_SOC_SAMSUNG_AUDIO */
 {
 	struct abox_qos **p_qos;
-	const size_t size = PAGE_SIZE, len = ARRAY_SIZE(abox_qos_array);
+	const size_t size = SZ_16K, len = ARRAY_SIZE(abox_qos_array);
 	char *buf = kmalloc(size, GFP_KERNEL);
 	ssize_t ret = 0;
 

@@ -576,10 +576,7 @@ void aw_monitor_start(struct aw_monitor_desc *monitor_desc)
 	aw_check_bop_status(aw_dev);
 
 #ifdef AW_ABOX_PLATFORM
-
-	if (delayed_work_pending(&aw882xx->abox_work))
-		aw_dev_info(aw_dev->dev, "abox_work is running");
-	else if (aw_dev->channel == AW_DEV_CH_PRI_L)
+	if (aw_dev->channel == AW_DEV_CH_PRI_L)
 		queue_delayed_work(aw882xx->work_queue,
 					&aw882xx->abox_work, 0);
 #endif
@@ -600,11 +597,9 @@ int aw_monitor_stop(struct aw_monitor_desc *monitor_desc)
 	struct aw882xx *aw882xx = (struct aw882xx *)aw_dev->private_data;
 
 	aw_dev_info(aw_dev->dev, "enter");
-	if (delayed_work_pending(&monitor_desc->delay_work))
-		cancel_delayed_work_sync(&monitor_desc->delay_work);
-
-	if (delayed_work_pending(&aw882xx->abox_work))
-		cancel_delayed_work_sync(&aw882xx->abox_work);
+	/* also when they run right now: they queue themselves again */
+	cancel_delayed_work_sync(&monitor_desc->delay_work);
+	cancel_delayed_work_sync(&aw882xx->abox_work);
 
 	return 0;
 
