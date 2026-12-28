@@ -619,8 +619,6 @@ static int gdc_v4l2_s_ext_ctrls(struct file * file, void * priv,
 	struct v4l2_control ctrl;
 	gdc_dbg("v4l2_s_ext_ctrl\n");
 
-	BUG_ON(!ctx);
-
 	for (i = 0; i < ctrls->count; i++) {
 		ext_ctrl = (ctrls->controls + i);
 
@@ -872,6 +870,7 @@ static int gdc_power_clk_enable(struct gdc_dev *gdc)
 	if (ret < 0) {
 		dev_err(gdc->dev,
 			"%s=%d: Failed to enable local power\n", __func__, ret);
+		pm_runtime_put_noidle(gdc->dev);
 		return ret;
 	}
 
@@ -998,18 +997,20 @@ static void gdc_job_finish(struct gdc_dev *gdc, struct gdc_ctx *ctx)
 
 	}
 	clear_bit(CTX_RUN, &ctx->flags);
+	clear_bit(CTX_ABORT, &ctx->flags);
 
 	src_vb = v4l2_m2m_src_buf_remove(ctx->m2m_ctx);
 	dst_vb = v4l2_m2m_dst_buf_remove(ctx->m2m_ctx);
 
-	BUG_ON(!src_vb || !dst_vb);
-
-	v4l2_m2m_buf_done(src_vb, VB2_BUF_STATE_ERROR);
-	v4l2_m2m_buf_done(dst_vb, VB2_BUF_STATE_ERROR);
+	if (src_vb)
+		v4l2_m2m_buf_done(src_vb, VB2_BUF_STATE_ERROR);
+	if (dst_vb)
+		v4l2_m2m_buf_done(dst_vb, VB2_BUF_STATE_ERROR);
 
 	v4l2_m2m_job_finish(gdc->m2m.m2m_dev, ctx->m2m_ctx);
 
 	spin_unlock_irqrestore(&gdc->slock, flags);
+	wake_up(&gdc->wait);
 }
 
 static int gdc_release(struct file *file)
@@ -1072,32 +1073,38 @@ static void gdc_watchdog(struct timer_list *t)
 	unsigned long flags;
 
 	gdc_dbg("timeout watchdog\n");
-	if (atomic_read(&gdc->wdt.cnt) >= GDC_WDT_CNT) {
-		camerapp_hw_gdc_sw_reset(gdc->regs_base);
 
-		atomic_set(&gdc->wdt.cnt, 0);
-		clear_bit(DEV_RUN, &gdc->state);
-
-		spin_lock_irqsave(&gdc->ctxlist_lock, flags);
-		ctx = gdc->current_ctx;
-		gdc->current_ctx = NULL;
-		spin_unlock_irqrestore(&gdc->ctxlist_lock, flags);
-
-		BUG_ON(!ctx);
-		gdc_job_finish(gdc, ctx);
-		gdc_clk_power_disable(gdc);
+	spin_lock_irqsave(&gdc->slock, flags);
+	if (!test_bit(DEV_RUN, &gdc->state)) {
+		spin_unlock_irqrestore(&gdc->slock, flags);
+		gdc_dbg("gdc finished job\n");
 		return;
 	}
 
-	if (test_bit(DEV_RUN, &gdc->state)) {
+	if (atomic_read(&gdc->wdt.cnt) < GDC_WDT_CNT) {
 		camerapp_gdc_sfr_dump(gdc->regs_base);
 		atomic_inc(&gdc->wdt.cnt);
-		dev_err(gdc->dev, "gdc is still running\n");
 		mod_timer(&gdc->wdt.timer, jiffies + GDC_TIMEOUT);
-	} else {
-		gdc_dbg("gdc finished job\n");
+		spin_unlock_irqrestore(&gdc->slock, flags);
+		dev_err(gdc->dev, "gdc is still running\n");
+		return;
 	}
 
+	camerapp_hw_gdc_sw_reset(gdc->regs_base);
+	atomic_set(&gdc->wdt.cnt, 0);
+	clear_bit(DEV_RUN, &gdc->state);
+
+	spin_lock(&gdc->ctxlist_lock);
+	ctx = gdc->current_ctx;
+	gdc->current_ctx = NULL;
+	spin_unlock(&gdc->ctxlist_lock);
+
+	gdc_clk_power_disable(gdc);
+	spin_unlock_irqrestore(&gdc->slock, flags);
+
+	dev_err(gdc->dev, "gdc did not finish, job dropped\n");
+	if (ctx)
+		gdc_job_finish(gdc, ctx);
 }
 
 static int gdc_run_next_job(struct gdc_dev *gdc)
@@ -1130,14 +1137,18 @@ static int gdc_run_next_job(struct gdc_dev *gdc)
 	 */
 	gdc_dbg("gdc hw setting\n");
 
-	BUG_ON(test_bit(DEV_RUN, &gdc->state));
-
 	s_frame = &ctx->s_frame;
 	d_frame = &ctx->d_frame;
 
-	ret = gdc_power_clk_enable(gdc);
+	if (WARN_ON_ONCE(test_bit(DEV_RUN, &gdc->state)))
+		ret = -EBUSY;
+	else
+		ret = gdc_power_clk_enable(gdc);
 	if (ret) {
-		pm_runtime_put(gdc->dev);
+		spin_lock_irqsave(&gdc->ctxlist_lock, flags);
+		gdc->current_ctx = NULL;
+		spin_unlock_irqrestore(&gdc->ctxlist_lock, flags);
+		gdc_job_finish(gdc, ctx);
 		return ret;
 	}
 	gdc_dbg("gdc clk enable\n");
@@ -1151,6 +1162,8 @@ static int gdc_run_next_job(struct gdc_dev *gdc)
 	camerapp_hw_gdc_update_param(gdc->regs_base, gdc);
 	gdc_dbg("gdc tpu param update done\n");
 
+	/* A job that needed a second look must not count against the next one */
+	atomic_set(&gdc->wdt.cnt, 0);
 	set_bit(DEV_RUN, &gdc->state);
 	set_bit(CTX_RUN, &ctx->flags);
 
@@ -1193,15 +1206,16 @@ static irqreturn_t gdc_irq_handler(int irq, void *priv)
 	gdc_dbg("irq handler\n");
 	spin_lock(&gdc->slock);
 
-	clear_bit(DEV_RUN, &gdc->state);
-
 	/*
 	 * ok to access gdc->current_ctx withot ctxlist_lock held
 	 * because it is not modified until gdc_run_next_job() is called.
 	 */
 	ctx = gdc->current_ctx;
-
-	BUG_ON(!ctx);
+	if (!ctx) {
+		/* The watchdog dropped the job, the clocks are off */
+		spin_unlock(&gdc->slock);
+		return IRQ_HANDLED;
+	}
 
 	irq_status = camerapp_hw_gdc_get_intr_status_and_clear(gdc->regs_base);
 
@@ -1210,20 +1224,20 @@ static irqreturn_t gdc_irq_handler(int irq, void *priv)
 
 		gdc_dbg("intr = %x\n", irq_status);
 
+		clear_bit(DEV_RUN, &gdc->state);
 		del_timer(&gdc->wdt.timer);
+		atomic_set(&gdc->wdt.cnt, 0);
 
 		gdc_clk_power_disable(gdc);
 
 		clear_bit(CTX_RUN, &ctx->flags);
 
-		BUG_ON(ctx != v4l2_m2m_get_curr_priv(gdc->m2m.m2m_dev));
-
 		src_vb = v4l2_m2m_src_buf_remove(ctx->m2m_ctx);
 		dst_vb = v4l2_m2m_dst_buf_remove(ctx->m2m_ctx);
+		if (!src_vb || !dst_vb)
+			dev_err(gdc->dev, "job without buffers\n");
 
-		BUG_ON(!src_vb || !dst_vb);
-
-		if (__gdc_measure_hw_latency) {
+		if (__gdc_measure_hw_latency && dst_vb) {
 			struct v4l2_m2m_buffer *mb =
 				container_of(dst_vb, typeof(*mb), vb);
 			struct vb2_gdc_buffer *svb =
@@ -1233,12 +1247,10 @@ static irqreturn_t gdc_irq_handler(int irq, void *priv)
 				(__u32)ktime_us_delta(ktime_get(), svb->ktime);
 		}
 
-		v4l2_m2m_buf_done(src_vb,
-				GDC_INT_OK(irq_status) ?
-				VB2_BUF_STATE_DONE : VB2_BUF_STATE_ERROR);
-		v4l2_m2m_buf_done(dst_vb,
-				GDC_INT_OK(irq_status) ?
-				VB2_BUF_STATE_DONE : VB2_BUF_STATE_ERROR);
+		if (src_vb)
+			v4l2_m2m_buf_done(src_vb, VB2_BUF_STATE_DONE);
+		if (dst_vb)
+			v4l2_m2m_buf_done(dst_vb, VB2_BUF_STATE_DONE);
 
 		/* Wake up from CTX_ABORT state */
 		clear_bit(CTX_ABORT, &ctx->flags);

@@ -70,6 +70,7 @@ static u32 sensor_gc02m1_fsync_master_size;
 static const u32 *sensor_gc02m1_fsync_slave;
 static u32 sensor_gc02m1_fsync_slave_size;
 static int check_uninit_value = 0;
+static u16 sensor_gc02m1_fcount;	/* frames before the last stream off */
 
 static bool sensor_gc02m1_check_master_stream_off(struct is_core *core)
 {
@@ -510,64 +511,65 @@ int sensor_gc02m1_cis_set_size(struct v4l2_subdev *subdev, cis_shared_data *cis_
 
 
 	/* 1. page_select */
+	I2C_MUTEX_LOCK(cis->i2c_lock);
 	ret = is_sensor_addr8_write8(client, 0xfe, 0x00);
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	/*2 byte address for writing the start_x*/
 	ret = is_sensor_addr8_write8(client, 0x0b, (start_x >> 8));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	ret = is_sensor_addr8_write8(client, 0x0c, (start_x & 0xff));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	/*2 byte address for writing the start_y*/
 	ret = is_sensor_addr8_write8(client, 0x09, (start_y >> 8));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	ret = is_sensor_addr8_write8(client, 0x0a, (start_y & 0xff));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	/*2 byte address for writing the end_x*/
 	ret = is_sensor_addr8_write8(client, 0x0f, (end_x >> 8));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 	ret = is_sensor_addr8_write8(client, 0x10, (end_x & 0xff));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	/*2 byte address for writing the end_y*/
 	ret = is_sensor_addr8_write8(client, 0x0d, (end_y >> 8));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 	ret = is_sensor_addr8_write8(client, 0x0e, (end_y & 0xff));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	/* 3. page_select */
 	ret = is_sensor_addr8_write8(client, 0xfe, 0x01);
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	/* 4. output address setting width*/
 	ret = is_sensor_addr8_write8(client, 0x97, (cis_data->cur_width >> 8));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 	ret = is_sensor_addr8_write8(client, 0x98, (cis_data->cur_width & 0xff));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	/* 4. output address setting height*/
 	ret = is_sensor_addr8_write8(client, 0x95, (cis_data->cur_height >> 8));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 	ret = is_sensor_addr8_write8(client, 0x96, (cis_data->cur_height & 0xff));
 	if (ret < 0)
-		goto p_err;
+		goto p_i2c_err;
 
 	cis_data->frame_time = (cis_data->line_readOut_time * cis_data->cur_height / 1000);
 	cis->cis_data->rolling_shutter_skew = (cis->cis_data->cur_height - 1) * cis->cis_data->line_readOut_time;
@@ -579,6 +581,8 @@ int sensor_gc02m1_cis_set_size(struct v4l2_subdev *subdev, cis_shared_data *cis_
 	dbg_sensor(2, "[%s] time %lu us\n", __func__, (end.tv_sec - st.tv_sec) * 1000000 + (end.tv_usec - st.tv_usec));
 #endif
 
+p_i2c_err:
+	I2C_MUTEX_UNLOCK(cis->i2c_lock);
 p_err:
 	return ret;
 }
@@ -729,7 +733,8 @@ int sensor_gc02m1_cis_stream_off(struct v4l2_subdev *subdev)
 		goto p_err;
 	}
 
-	info("%s: frame_count(0x%x)\n", __func__, (sensor_fcount_msb << 8) | sensor_fcount_lsb);
+	sensor_gc02m1_fcount = (sensor_fcount_msb << 8) | sensor_fcount_lsb;
+	info("%s: frame_count(0x%x)\n", __func__, sensor_gc02m1_fcount);
 
 	/* Sensor stream off */
 	ret = is_sensor_addr8_write8(client, 0x3e, 0x00);
@@ -1235,6 +1240,9 @@ u32 sensor_gc02m1_cis_calc_dgain_code(u32 input_gain, u32 permile)
 	u32 calc_value = 0;
 	u32 digital_gain = 0;
 
+	if (!permile)
+		return 1024;
+
 	calc_value = input_gain * 1000 / permile;
 	digital_gain = (calc_value * 1024) / 1000;
 
@@ -1277,8 +1285,6 @@ int sensor_gc02m1_cis_set_analog_gain(struct v4l2_subdev *subdev, u32 input_agai
 	cis_data = cis->cis_data;
 
 	analog_gain = sensor_gc02m1_cis_calc_again_code(input_again );
-	analog_permile = sensor_gc02m1_cis_calc_again_permile(analog_gain);
-	digital_gain = sensor_gc02m1_cis_calc_dgain_code(input_again, analog_permile);
 
 	if (analog_gain < cis->cis_data->min_analog_gain[0]) {
 		info("[%s] not proper analog_gain value, reset to min_analog_gain\n", __func__);
@@ -1289,6 +1295,11 @@ int sensor_gc02m1_cis_set_analog_gain(struct v4l2_subdev *subdev, u32 input_agai
 		info("[%s] not proper analog_gain value, reset to max_analog_gain\n", __func__);
 		analog_gain = cis->cis_data->max_analog_gain[0];
 	}
+
+	/* What the analog step does not reach, 1024 = 1.0 */
+	analog_permile = sensor_gc02m1_cis_calc_again_permile(analog_gain);
+	digital_gain = sensor_gc02m1_cis_calc_dgain_code(input_again, analog_permile);
+	digital_gain = clamp_t(u32, digital_gain, 1024, 0xfff);
 
 	dbg_sensor(2, "[MOD:D:%d] %s, input_again = %d us, analog_gain(%#x), digital_gain(%#x)\n",
 			cis->id, __func__, input_again, analog_gain, digital_gain);
@@ -1305,15 +1316,12 @@ int sensor_gc02m1_cis_set_analog_gain(struct v4l2_subdev *subdev, u32 input_agai
 		goto p_err;
 
 	/* Digital gain int */
-	if (digital_gain >= 1280)
-		ret = is_sensor_addr8_write8(client, 0xb1, 0x05);
-	else
-		ret = is_sensor_addr8_write8(client, 0xb1, 0x04);
+	ret = is_sensor_addr8_write8(client, 0xb1, digital_gain >> 8);
 	if (ret < 0)
 		goto p_err;
 
 	/* Digital gain decimal */
-	ret = is_sensor_addr8_write8(client, 0xb2, digital_gain);
+	ret = is_sensor_addr8_write8(client, 0xb2, digital_gain & 0xff);
 	if (ret < 0)
 		goto p_err;
 
@@ -1870,18 +1878,27 @@ int sensor_gc02m1_cis_wait_streamoff(struct v4l2_subdev *subdev)
 		goto p_err;
 	}
 
+	/*
+	 * The frame counter reads 0 when the sensor is off, but also during its
+	 * first frame. Let that one end.
+	 */
+	if (sensor_gc02m1_fcount == 0) {
+		poll_time_ms = cis_data->cur_frame_us_time / 1000;
+		poll_time_ms = poll_time_ms ? min(poll_time_ms, 125U) : 33;
+		msleep(poll_time_ms);
+	}
+
 	/* Checking stream off */
 	do {
+		I2C_MUTEX_LOCK(cis->i2c_lock);
 		/* Page Selection */
 		is_sensor_addr8_write8(client, 0xfe, 0x00);
 		ret = is_sensor_addr8_read8(client, 0xe1, &sensor_fcount_msb);
+		if (ret >= 0)
+			ret = is_sensor_addr8_read8(client, 0xe2, &sensor_fcount_lsb);
+		I2C_MUTEX_UNLOCK(cis->i2c_lock);
 		if (ret < 0) {
-			err("i2c transfer fail addr(%x), val(%x), ret = %d\n", 0xe1, sensor_fcount_msb, ret);
-			break;
-		}
-		ret = is_sensor_addr8_read8(client, 0xe2, &sensor_fcount_lsb);
-		if (ret < 0) {
-			err("i2c transfer fail addr(%x), val(%x), ret = %d\n", 0xe2, sensor_fcount_lsb, ret);
+			err("i2c transfer fail (frame counter), ret = %d\n", ret);
 			break;
 		}
 		sensor_fcount = (sensor_fcount_msb << 8) | sensor_fcount_lsb;
@@ -1889,7 +1906,7 @@ int sensor_gc02m1_cis_wait_streamoff(struct v4l2_subdev *subdev)
 		if (sensor_fcount == 0) /* stream off done */
 			break;
 
-		usleep_range(POLL_TIME_MS, POLL_TIME_MS);
+		usleep_range(POLL_TIME_US, POLL_TIME_US + 10);
 		poll_time_ms += POLL_TIME_MS;
 
 		dbg_sensor(1, "[MOD:D:%d] %s, sensor_fcount(%d), (poll_time_ms(%d) < STREAM_OFF_POLL_TIME_MS(%d))\n",
@@ -1955,16 +1972,15 @@ int sensor_gc02m1_cis_wait_streamon(struct v4l2_subdev *subdev)
 
 	/* Checking stream on */
 	do {
+		I2C_MUTEX_LOCK(cis->i2c_lock);
 		/* Page Selection */
 		is_sensor_addr8_write8(client, 0xfe, 0x00);
 		ret = is_sensor_addr8_read8(client, 0xe1, &sensor_fcount_msb);
+		if (ret >= 0)
+			ret = is_sensor_addr8_read8(client, 0xe2, &sensor_fcount_lsb);
+		I2C_MUTEX_UNLOCK(cis->i2c_lock);
 		if (ret < 0) {
-			err("i2c transfer fail addr(%x), val(%x), ret = %d\n", 0xe1, sensor_fcount_msb, ret);
-			break;
-		}
-		ret = is_sensor_addr8_read8(client, 0xe2, &sensor_fcount_lsb);
-		if (ret < 0) {
-			err("i2c transfer fail addr(%x), val(%x), ret = %d\n", 0xe2, sensor_fcount_lsb, ret);
+			err("i2c transfer fail (frame counter), ret = %d\n", ret);
 			break;
 		}
 		next_frame_value = (sensor_fcount_msb << 8) | sensor_fcount_lsb;
@@ -1973,7 +1989,7 @@ int sensor_gc02m1_cis_wait_streamon(struct v4l2_subdev *subdev)
 
 		cur_frame_value = next_frame_value;
 
-		usleep_range(POLL_TIME_MS, POLL_TIME_MS);
+		usleep_range(POLL_TIME_US, POLL_TIME_US + 10);
 		poll_time_ms += POLL_TIME_MS;
 		dbg_sensor(1, "[MOD:D:%d] %s, sensor_fcount(%d), (poll_time_ms(%d) < STREAM_ON_POLL_TIME_MS(%d))\n",
 				cis->id, __func__, cur_frame_value, poll_time_ms, STREAM_ON_POLL_TIME_MS);

@@ -967,8 +967,12 @@ static int is_tmu_notifier(struct notifier_block *nb,
 		resourcemgr->limited_fps = 0;
 		break;
 	case ISP_THROTTLING:
-		resourcemgr->tmu_state = ISP_THROTTLING;
 		fps = isp_cooling_get_fps(0, *(unsigned long *)data);
+		if (fps == ISP_FPS_INVALID) {
+			warn("[RSC] THROTTLING : no limit for this level");
+			fps = 60;
+		}
+		resourcemgr->tmu_state = fps >= 60 ? ISP_NORMAL : ISP_THROTTLING;
 
 		/* The FPS can be defined to any specific value. */
 		if (fps >= 60) {

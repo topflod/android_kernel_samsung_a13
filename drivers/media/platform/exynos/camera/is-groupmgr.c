@@ -648,7 +648,7 @@ static void is_group_cancel(struct is_group *group,
 	ldr_framemgr = GET_FRAMEMGR(ldr_vctx);
 	if (!ldr_framemgr) {
 		mgerr("ldr_framemgr is NULL", group, group);
-		BUG();
+		return;
 	}
 
 p_retry:
@@ -687,6 +687,13 @@ p_retry:
 		usleep_range(1000, 1000);
 		wait_count--;
 		goto p_retry;
+	}
+
+	if (ldr_frame->state == FS_COMPLETE || ldr_frame->state == FS_FREE) {
+		mgrwarn("frame is done already (state %d), no cancel",
+			group, group, ldr_frame, ldr_frame->state);
+		is_group_unlock(group, flags, IS_DEVICE_MAX, true);
+		return;
 	}
 
 	is_group_subdev_cancel(group, ldr_frame, IS_DEVICE_MAX, FS_REQUEST, false);

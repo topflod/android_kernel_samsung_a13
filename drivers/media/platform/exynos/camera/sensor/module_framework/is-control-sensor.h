@@ -23,6 +23,8 @@
 
 #define CAM2P0_UCTL_LIST_SIZE   (NUM_OF_FRAME_480FPS + 1)	/* This value must be larger than NUM_OF_FRAME */
 #define EXPECT_DM_NUM		(CAM2P0_UCTL_LIST_SIZE)
+/* Settings are reported for this many frames ahead, for the case of a late one */
+#define SENSOR_DM_UPDATE_MARGIN	(2)
 
 /* Helper function */
 u64 is_sensor_convert_us_to_ns(u32 usec);

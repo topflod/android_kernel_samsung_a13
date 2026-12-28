@@ -109,6 +109,7 @@ int sensor_module_power_reset(struct v4l2_subdev *subdev, struct is_device_senso
 int sensor_module_init(struct v4l2_subdev *subdev, u32 val)
 {
 	int ret = 0;
+	int retry;
 	struct is_module_enum *module;
 	struct is_device_sensor_peri *sensor_peri = NULL;
 	struct exynos_platform_is_module *pdata = NULL;
@@ -258,7 +259,13 @@ int sensor_module_init(struct v4l2_subdev *subdev, u32 val)
 		if (!sensor_peri->reuse_3a_value)
 			sensor_peri->actuator->position = 0;
 
-		ret = v4l2_subdev_call(subdev_actuator, core, init, 0);
+		for (retry = 0; retry < 10; retry++) {
+			ret = v4l2_subdev_call(subdev_actuator, core, init, 0);
+			if (!ret)
+				break;
+			err("actuator init failed (%d), try %d", ret, retry + 1);
+			msleep(100);
+		}
 		if (ret) {
 			err("v4l2_actuator_call(init) is fail(%d)", ret);
 			goto p_err;

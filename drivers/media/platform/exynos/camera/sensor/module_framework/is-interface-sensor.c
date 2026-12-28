@@ -1845,8 +1845,11 @@ int apply_sensor_setting(struct is_sensor_interface *itf)
 	device = v4l2_get_subdev_hostdata(subdev_module);
 	FIMC_BUG(!device);
 
-	/* sensor control */
-	is_sensor_ctl_frame_evt(device);
+	/* Nothing may reach a sensor that is being stopped */
+	mutex_lock(&sensor_peri->cis.stream_off_lock);
+	if (sensor_peri->cis.cis_data->stream_on)
+		is_sensor_ctl_frame_evt(device);
+	mutex_unlock(&sensor_peri->cis.stream_off_lock);
 
 p_err:
 	return 0;
@@ -2725,6 +2728,11 @@ int request_direct_flash(struct is_sensor_interface *itf,
 	sensor_peri = container_of(itf, struct is_device_sensor_peri, sensor_interface);
 	FIMC_BUG(!sensor_peri);
 
+	if (!sensor_peri->flash) {
+		err("no flash");
+		return -ENXIO;
+	}
+
 	vsync_cnt = get_vsync_count(itf);
 
 	dbg_flash("[%s] mode(%d), on(%d), intensity(%d), time(%d)\n", __func__, mode, on, intensity, time);
@@ -2789,6 +2797,11 @@ int request_flash_expo_gain(struct is_sensor_interface *itf,
 
 	sensor_peri = container_of(itf, struct is_device_sensor_peri, sensor_interface);
 	FIMC_BUG(!sensor_peri);
+
+	if (!sensor_peri->flash) {
+		err("no flash");
+		return -ENXIO;
+	}
 
 	sensor_peri->flash->flash_ae.flash_capture_cnt = flash_ae->flash_capture_cnt;
 
@@ -3445,6 +3458,11 @@ int set_mainflash_duration(struct is_sensor_interface *itf, u32 mainflash_durati
 
 	sensor_peri = container_of(itf, struct is_device_sensor_peri, sensor_interface);
 	WARN_ON(!sensor_peri);
+
+	if (!sensor_peri->flash) {
+		err("no flash");
+		return -ENXIO;
+	}
 
 	vsync_cnt = get_vsync_count(itf);
 

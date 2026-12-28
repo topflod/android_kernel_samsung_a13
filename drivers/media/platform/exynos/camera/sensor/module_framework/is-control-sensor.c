@@ -427,6 +427,10 @@ int is_sensor_ctl_update_gains(struct is_device_sensor *device,
 	u32 sensitivity = 0;
 	camera2_sensor_ctl_t *sensor_ctrl = NULL;
 	camera2_sensor_uctl_t *sensor_uctrl = NULL;
+	camera2_sensor_uctl_t *cur;
+	camera2_sensor_dm_t *dm;
+	camera2_sensor_udm_t *udm;
+	u32 loop_cnt, i, idx;
 
 	FIMC_BUG(!device);
 	FIMC_BUG(!module_ctl);
@@ -457,51 +461,49 @@ int is_sensor_ctl_update_gains(struct is_device_sensor *device,
 			err("[SSDRV] Invalid sensitivity\n");
 	}
 
+	loop_cnt = max_t(u32, sensor_peri->cis.cis_data->num_of_frame, 1) * SENSOR_DM_UPDATE_MARGIN;
+	dm = sensor_peri->cis.expecting_sensor_dm;
+	udm = sensor_peri->cis.expecting_sensor_udm;
+	cur = &sensor_peri->cis.cur_sensor_uctrl;
+
 	if (adj_again.val != 0 && adj_dgain.val != 0 && sensitivity != 0) {
-		sensor_peri->cis.cur_sensor_uctrl.sensitivity = sensitivity;
-		sensor_peri->cis.expecting_sensor_dm[dm_index[0]].sensitivity = sensitivity;
+		cur->sensitivity = sensitivity;
+		cur->analogGain = adj_again.short_val;
+		cur->digitalGain = adj_dgain.short_val;
+		cur->longAnalogGain = adj_again.long_val;
+		cur->longDigitalGain = adj_dgain.long_val;
+		cur->shortAnalogGain = adj_again.short_val;
+		cur->shortDigitalGain = adj_dgain.short_val;
+		cur->midAnalogGain = adj_again.middle_val;
+		cur->midDigitalGain = adj_dgain.middle_val;
 
-		sensor_peri->cis.cur_sensor_uctrl.analogGain = adj_again.short_val;
-		sensor_peri->cis.cur_sensor_uctrl.digitalGain = adj_dgain.short_val;
-		sensor_peri->cis.cur_sensor_uctrl.longAnalogGain = adj_again.long_val;
-		sensor_peri->cis.cur_sensor_uctrl.longDigitalGain = adj_dgain.long_val;
-		sensor_peri->cis.cur_sensor_uctrl.shortAnalogGain = adj_again.short_val;
-		sensor_peri->cis.cur_sensor_uctrl.shortDigitalGain = adj_dgain.short_val;
-		sensor_peri->cis.cur_sensor_uctrl.midAnalogGain = adj_again.middle_val;
-		sensor_peri->cis.cur_sensor_uctrl.midDigitalGain = adj_dgain.middle_val;
+		for (i = 0; i < loop_cnt; i++) {
+			idx = (dm_index[0] + i) % EXPECT_DM_NUM;
 
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].analogGain
-									= adj_again.short_val;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].digitalGain
-									= adj_dgain.short_val;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].longAnalogGain
-									= adj_again.long_val;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].longDigitalGain
-									= adj_dgain.long_val;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].shortAnalogGain
-									= adj_again.short_val;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].shortDigitalGain
-									= adj_dgain.short_val;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].midAnalogGain
-									= adj_again.middle_val;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].midDigitalGain
-									= adj_dgain.middle_val;
+			dm[idx].sensitivity = sensitivity;
+			udm[idx].analogGain = adj_again.short_val;
+			udm[idx].digitalGain = adj_dgain.short_val;
+			udm[idx].longAnalogGain = adj_again.long_val;
+			udm[idx].longDigitalGain = adj_dgain.long_val;
+			udm[idx].shortAnalogGain = adj_again.short_val;
+			udm[idx].shortDigitalGain = adj_dgain.short_val;
+			udm[idx].midAnalogGain = adj_again.middle_val;
+			udm[idx].midDigitalGain = adj_dgain.middle_val;
+		}
 	} else {
-		sensor_peri->cis.expecting_sensor_dm[dm_index[0]].sensitivity =
-			sensor_peri->cis.expecting_sensor_dm[dm_index[1]].sensitivity;
+		for (i = 0; i < loop_cnt; i++) {
+			idx = (dm_index[0] + i) % EXPECT_DM_NUM;
 
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].analogGain =
-			sensor_peri->cis.expecting_sensor_udm[dm_index[1]].analogGain;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].digitalGain =
-			sensor_peri->cis.expecting_sensor_udm[dm_index[1]].digitalGain;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].longAnalogGain =
-			sensor_peri->cis.expecting_sensor_udm[dm_index[1]].longAnalogGain;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].longDigitalGain =
-			sensor_peri->cis.expecting_sensor_udm[dm_index[1]].longDigitalGain;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].shortAnalogGain =
-			sensor_peri->cis.expecting_sensor_udm[dm_index[1]].shortAnalogGain;
-		sensor_peri->cis.expecting_sensor_udm[dm_index[0]].shortDigitalGain =
-			sensor_peri->cis.expecting_sensor_udm[dm_index[1]].shortDigitalGain;
+			dm[idx].sensitivity = dm[dm_index[1]].sensitivity;
+			udm[idx].analogGain = udm[dm_index[1]].analogGain;
+			udm[idx].digitalGain = udm[dm_index[1]].digitalGain;
+			udm[idx].longAnalogGain = udm[dm_index[1]].longAnalogGain;
+			udm[idx].longDigitalGain = udm[dm_index[1]].longDigitalGain;
+			udm[idx].shortAnalogGain = udm[dm_index[1]].shortAnalogGain;
+			udm[idx].shortDigitalGain = udm[dm_index[1]].shortDigitalGain;
+			udm[idx].midAnalogGain = udm[dm_index[1]].midAnalogGain;
+			udm[idx].midDigitalGain = udm[dm_index[1]].midDigitalGain;
+		}
 	}
 p_err:
 	return ret;
@@ -515,6 +517,7 @@ static int is_sensor_ctl_adjust_exposure(struct is_device_sensor *device,
 	int ret = 0;
 	struct is_module_enum *module = NULL;
 	struct is_device_sensor_peri *sensor_peri = NULL;
+	u32 min_expo = 0;
 
 	FIMC_BUG(!device);
 	FIMC_BUG(!module_ctl);
@@ -538,6 +541,17 @@ static int is_sensor_ctl_adjust_exposure(struct is_device_sensor *device,
 	} else {
 		expo->val = expo->short_val = applied_ae_setting->exposure;
 		expo->middle_val = 0;
+	}
+
+	/* The sensor can not go below this, so it must not be reported either */
+	if (!CALL_CISOPS(&sensor_peri->cis, cis_get_min_exposure_time,
+			 sensor_peri->subdev_cis, &min_expo)) {
+		if (expo->long_val)
+			expo->long_val = max(expo->long_val, min_expo);
+		if (expo->middle_val)
+			expo->middle_val = max(expo->middle_val, min_expo);
+		if (expo->short_val)
+			expo->short_val = max(expo->short_val, min_expo);
 	}
 
 p_err:
@@ -585,7 +599,7 @@ int is_sensor_ctl_update_exposure(struct is_device_sensor *device,
 	FIMC_BUG(!module);
 	sensor_peri = (struct is_device_sensor_peri *)module->private_data;
 
-	loop_cnt = sensor_peri->cis.cis_data->num_of_frame;
+	loop_cnt = max_t(u32, sensor_peri->cis.cis_data->num_of_frame, 1) * SENSOR_DM_UPDATE_MARGIN;
 
 	if (expo.long_val != 0 && expo.short_val != 0) {
 		sensor_peri->cis.cur_sensor_uctrl.exposureTime = is_sensor_convert_us_to_ns(expo.short_val);

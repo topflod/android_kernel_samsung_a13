@@ -1346,7 +1346,7 @@ int is_hardware_config_lock(struct is_hw_ip *hw_ip, u32 instance, u32 framenum)
 	struct is_framemgr *framemgr;
 	struct is_hardware *hardware;
 	struct is_device_sensor *sensor;
-	u32 sensor_fcount;
+	u32 sensor_fcount, shot_fcount;
 	u32 log_count;
 	struct is_group *group, *head, *dev_head;
 
@@ -1365,13 +1365,15 @@ int is_hardware_config_lock(struct is_hw_ip *hw_ip, u32 instance, u32 framenum)
 	hardware = hw_ip->hardware;
 	sensor = group->device->sensor;
 	sensor_fcount = sensor->fcount;
+	/* When one of the two is late, the larger one is right */
+	shot_fcount = max(sensor_fcount, framenum) + 1;
 
 retry_get_frame:
 	framemgr_e_barrier(framemgr, 0);
 
 	if (!framemgr->queued_count[FS_HW_REQUEST]) {
 		/* There is no request. Generate internal shot. */
-		ret = make_internal_shot(hw_ip, instance, framenum + 1, &frame, framemgr);
+		ret = make_internal_shot(hw_ip, instance, shot_fcount, &frame, framemgr);
 		if (ret == INTERNAL_SHOT_EXIST) {
 			framemgr_x_barrier(framemgr, 0);
 
@@ -1391,7 +1393,7 @@ retry_get_frame:
 	} else if (framemgr->queued_count[FS_HW_REQUEST] / framemgr->batch_num > head->asyn_shots) {
 		/* There are pending requests. */
 		frame = get_frame(framemgr, FS_HW_REQUEST);
-		if (frame->fcount < sensor_fcount + 1) {
+		if (frame->fcount < shot_fcount) {
 			/* It's too old frame. Flush it */
 			msinfo_hw("LATE_SHOT (%d)[F:%d][G:0x%x][B:0x%lx][O:0x%lx][C:0x%lx]\n",
 				instance, hw_ip,

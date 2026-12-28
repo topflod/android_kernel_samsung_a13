@@ -105,6 +105,7 @@ struct is_cis {
 	u32				max_fps;
 	struct mutex			*i2c_lock;
 	struct mutex			control_lock;
+	struct mutex			stream_off_lock;
 	bool				use_pdaf;
 
 	/* Long Term Exposure Mode(LTE mode) structure */
