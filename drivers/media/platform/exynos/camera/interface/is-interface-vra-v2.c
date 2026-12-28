@@ -13,7 +13,9 @@
 #include <linux/fs.h>
 #include <linux/slab.h>
 #include <linux/uaccess.h>
-#include "is-vra-net-array-v3_2.h"
+#include <linux/vmalloc.h>
+#include <linux/zstd.h>
+#include "is-vra-net-array.h"
 #include "is-hw-vra-v2.h"
 
 struct is_lib_vra *g_lib_vra;
@@ -248,6 +250,35 @@ void is_lib_vra_frame_end_process(void *post_frame_info)
 	return;
 }
 
+/*
+ * The network of the face detection is 3.7 MB. The kernel lies unpacked in the
+ * boot partition, so it is packed on its own (to 0.8 MB) and unpacked here, once
+ * for every start of the face detection.
+ */
+static int is_lib_vra_unpack_net_array(void *to, size_t size)
+{
+	size_t packed = vra_net_array_zst_end - vra_net_array_zst;
+	size_t work_size = zstd_dctx_workspace_bound();
+	void *work = vmalloc(work_size);
+	void *buf = vmalloc(size);
+	size_t ret;
+	int err = -ENOMEM;
+
+	if (work && buf) {
+		ret = zstd_decompress_dctx(zstd_init_dctx(work, work_size), buf, size,
+					   vra_net_array_zst, packed);
+		err = (zstd_is_error(ret) || ret != size) ? -EINVAL : 0;
+		if (!err)
+			memcpy(to, buf, size);
+	}
+	if (err)
+		err_lib("no face detection network (%d)", err);
+
+	vfree(buf);
+	vfree(work);
+	return err;
+}
+
 int __nocfi is_lib_vra_alloc_memory(struct is_lib_vra *lib_vra, ulong dma_addr)
 {
 	u32 size;
@@ -258,10 +289,15 @@ int __nocfi is_lib_vra_alloc_memory(struct is_lib_vra *lib_vra, ulong dma_addr)
 		return -EINVAL;
 	}
 
-	size = ARRAY_SIZE(vra_network_array);
+	size = VRA_NET_ARRAY_SIZE;
 	lib_vra->dma_net_array_size = size;
 	lib_vra->dma_net_array_heap = is_alloc_vra_net_array(size);
-	memcpy(lib_vra->dma_net_array_heap, vra_network_array, size);
+	if (!lib_vra->dma_net_array_heap) {
+		err_lib("no memory for the face detection network");
+		return -ENOMEM;
+	}
+	if (is_lib_vra_unpack_net_array(lib_vra->dma_net_array_heap, size))
+		return -EINVAL;
 
 	lib_vra->dma_net_array.total_size = lib_vra->dma_net_array_size;
 	lib_vra->dma_net_array.base_adr   = lib_vra->dma_net_array_heap;

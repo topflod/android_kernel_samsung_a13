@@ -181,7 +181,7 @@ static bool __somac_tasks(int src_cpu, int dst_cpu, unsigned long time)
 	return true;
 }
 
-static int somac_interval = 4; /* 4 ticks = 16 ms, as on the A18: moving costs too */
+static int somac_interval = HZ / 60; /* ticks for 16 ms, as on the A18 (4 at 250 Hz): moving costs too */
 static int somac_turn = 0;
 
 void somac_tasks(void)

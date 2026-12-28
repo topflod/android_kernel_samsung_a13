@@ -96,7 +96,7 @@ static int kerror_die(struct notifier_block *nb, unsigned long action, void *dat
 
 	for (i = 0; i < 31; i++) {
 		reg = args->regs->regs[i];
-		if (!virt_addr_valid(reg) || !PageSlab(virt_to_page((void *)reg)))
+		if (!virt_addr_valid((void *)reg) || !PageSlab(virt_to_page((void *)reg)))
 			continue;
 		pr_info("x%d %px", i, (void *)reg);
 		mem_dump_obj((void *)reg);

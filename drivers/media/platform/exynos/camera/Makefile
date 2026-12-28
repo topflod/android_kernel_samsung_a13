@@ -125,6 +125,23 @@ fimc-is-$(CONFIG_VIDEO_EXYNOS_PABLO_ISP) += interface/is-interface-ischain.o \
 fimc-is-$(CONFIG_PABLO_V8_1_0) += interface/is-interface-vra.o
 fimc-is-$(CONFIG_PABLO_V8_10_0) += interface/is-interface-vra.o
 fimc-is-$(CONFIG_PABLO_V8_20_0) += interface/is-interface-vra-v2.o
+fimc-is-$(CONFIG_PABLO_V8_20_0) += interface/is-vra-net-array.o
+
+# The network of the face detection, packed (see is_lib_vra_unpack_net_array())
+vra-net := interface/is-vra-net-array
+targets += $(vra-net)-raw.o $(vra-net).bin $(vra-net).bin.zst
+
+OBJCOPYFLAGS_is-vra-net-array.bin := -O binary -j .rodata
+$(obj)/$(vra-net).bin: $(obj)/$(vra-net)-raw.o FORCE
+	$(call if_changed,objcopy)
+
+quiet_cmd_vra_zstd = ZSTD    $@
+      cmd_vra_zstd = $(ZSTD) -q -f -19 -o $@ $<
+$(obj)/$(vra-net).bin.zst: $(obj)/$(vra-net).bin FORCE
+	$(call if_changed,vra_zstd)
+
+AFLAGS_interface/is-vra-net-array.o := -DVRA_NET_ARRAY_ZST='"$(obj)/$(vra-net).bin.zst"'
+$(obj)/$(vra-net).o: $(obj)/$(vra-net).bin.zst
 fimc-is-$(CONFIG_PABLO_V9_1_0) += interface/is-interface-vra.o
 
 # ischain
