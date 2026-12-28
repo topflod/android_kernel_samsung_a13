@@ -359,6 +359,14 @@ struct nvt_ts_data {
 	u16 lpwg_dump_buf_size;
 #endif
 	struct notifier_block nb;
+	/*
+	 * Screen state from the framebuffer, used only while nothing has
+	 * written to the "enabled" node (ROMs without Samsung's input service).
+	 */
+	struct notifier_block fb_nb;
+	struct work_struct fb_work;
+	bool fb_screen_on;
+	bool sysinput_seen;
 #if IS_ENABLED(CONFIG_VBUS_NOTIFIER)
 	struct notifier_block vbus_nb;
 	struct delayed_work work_vbus;

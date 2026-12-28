@@ -5926,6 +5926,13 @@ static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 
 	input_info(true, &ts->client->dev, "%s: %d %d\n", __func__, buff[0], buff[1]);
 
+	/* Samsung's input service drives the chip, the framebuffer fallback stops */
+	if (!READ_ONCE(ts->sysinput_seen)) {
+		WRITE_ONCE(ts->sysinput_seen, true);
+		if (smp_load_acquire(&ts->fb_nb.notifier_call))
+			cancel_work_sync(&ts->fb_work);
+	}
+
 	/* handle same sequence : buff[0] = DISPLAY_STATE_ON, DISPLAY_STATE_DOZE, DISPLAY_STATE_DOZE_SUSPEND */
 	if (buff[0] == DISPLAY_STATE_DOZE || buff[0] == DISPLAY_STATE_DOZE_SUSPEND)
 		buff[0] = DISPLAY_STATE_ON;

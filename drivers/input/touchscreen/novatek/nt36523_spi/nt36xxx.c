@@ -26,6 +26,7 @@
 #include <linux/input/mt.h>
 #include <linux/of_gpio_legacy.h>
 #include <linux/of_irq.h>
+#include <linux/fb.h>
 
 #include "nt36xxx.h"
 #if NVT_TOUCH_ESD_PROTECT
@@ -2821,6 +2822,58 @@ static int nvt_notifier_call(struct notifier_block *n, unsigned long data, void 
 }
 #endif
 
+/*
+ * Samsung's ROM turns the touch off and on through the "enabled" node, from
+ * its input service. ROMs without that service never write it, so the chip
+ * stayed in the state it was in when the screen went off: sometimes scanning,
+ * sometimes off, and never in the double tap mode. Until the node is used
+ * once, follow the framebuffer instead. Resuming loads the firmware (about
+ * 300 ms), so both directions run on a work item and not in the notifier.
+ */
+static void nvt_fb_work(struct work_struct *work)
+{
+	struct nvt_ts_data *data = container_of(work, struct nvt_ts_data, fb_work);
+	struct device *dev = &data->client->dev;
+
+	if (READ_ONCE(data->sysinput_seen))
+		return;
+
+	if (READ_ONCE(data->fb_screen_on)) {
+		if (data->power_status != POWER_ON_STATUS) {
+			nvt_ts_early_resume(dev);
+			nvt_ts_resume(dev);
+		}
+	} else if (data->power_status == POWER_ON_STATUS) {
+		nvt_ts_suspend(dev);
+	}
+}
+
+static int nvt_fb_notifier_call(struct notifier_block *nb, unsigned long event, void *v)
+{
+	struct nvt_ts_data *data = container_of(nb, struct nvt_ts_data, fb_nb);
+	struct fb_event *evdata = v;
+	int blank;
+
+	if (event != FB_EVENT_BLANK || !evdata || !evdata->data || !evdata->info)
+		return NOTIFY_DONE;
+	/* only the main display */
+	if (evdata->info->node)
+		return NOTIFY_DONE;
+	if (READ_ONCE(data->sysinput_seen))
+		return NOTIFY_DONE;
+
+	blank = *(int *)evdata->data;
+	if (blank == FB_BLANK_UNBLANK)
+		WRITE_ONCE(data->fb_screen_on, true);
+	else if (blank == FB_BLANK_POWERDOWN)
+		WRITE_ONCE(data->fb_screen_on, false);
+	else
+		return NOTIFY_DONE;
+
+	queue_work(system_highpri_wq, &data->fb_work);
+	return NOTIFY_OK;
+}
+
 #if IS_ENABLED(CONFIG_VBUS_NOTIFIER)
 static void nvt_vbus_work(struct work_struct *work)
 {
@@ -3259,6 +3312,12 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	panel_notifier_register(&ts->nb);
 #endif
 
+	ts->fb_screen_on = true;
+	INIT_WORK(&ts->fb_work, nvt_fb_work);
+	smp_store_release(&ts->fb_nb.notifier_call, nvt_fb_notifier_call);
+	if (fb_register_client(&ts->fb_nb))
+		input_err(true, &client->dev, "%s: no screen state notifier\n", __func__);
+
 #if IS_ENABLED(CONFIG_SAMSUNG_TUI)
 	stui_tsp_init(nvt_stui_tsp_enter, nvt_stui_tsp_exit, nvt_stui_tsp_type);
 	input_info(true, &client->dev,"secure touch support\n");
@@ -3400,6 +3459,9 @@ static void nvt_ts_remove(struct spi_device *client)
 #if NVT_TOUCH_PROC
 	nvt_flash_proc_deinit();
 #endif
+
+	fb_unregister_client(&ts->fb_nb);
+	cancel_work_sync(&ts->fb_work);
 
 #if IS_ENABLED(CONFIG_VBUS_NOTIFIER)
 	vbus_notifier_unregister(&ts->vbus_nb);
