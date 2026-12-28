@@ -69,6 +69,8 @@ struct sock_desc {
 	struct mutex lock;
 	char listen_name[TZ_FILE_NAME_LEN];
 	unsigned int is_kern;
+	/* the program it was made for, NULL for the kernel */
+	struct pid *owner;
 	unsigned int is_interruptible;
 	struct mm_struct *mm;
 	struct tz_cmsghdr_cred cred;

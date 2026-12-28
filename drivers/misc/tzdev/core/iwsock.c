@@ -37,6 +37,8 @@
 #include "core/wait.h"
 
 #define MAX_NUM_SOCKETS			(BITS_PER_INT * 16)
+/* One program must not take all of them */
+#define MAX_SOCK_PER_PROGRAM		96
 #define IWD_SOCKET_EVENTS_BUF_NUM_PAGES						\
 		(round_up(							\
 			sizeof(struct iwd_sock_events_buf),			\
@@ -139,6 +141,7 @@ static void tz_iwsock_free_resources(struct sock_desc *sd)
 {
 	tz_iwio_free_iw_channel(sd->iwd_buf);
 
+	put_pid(sd->owner);
 	kfree(sd);
 }
 
@@ -166,11 +169,32 @@ void tz_iwsock_put_sd(struct sock_desc *sd)
 		tz_iwsock_free_resources(sd);
 }
 
+static bool tz_iwsock_owner_full(struct pid *owner)
+{
+	struct sock_desc *sd;
+	unsigned int cnt = 0;
+	int id;
+
+	if (!owner)
+		return false;
+
+	idr_for_each_entry(&tzdev_sock_map, sd, id)
+		if (sd->owner == owner && ++cnt >= MAX_SOCK_PER_PROGRAM)
+			return true;
+
+	return false;
+}
+
 static int tz_iwsock_publish_sd(struct sock_desc *sd)
 {
 	int sid;
 
 	mutex_lock(&tzdev_sock_map_lock);
+
+	if (tz_iwsock_owner_full(sd->owner)) {
+		mutex_unlock(&tzdev_sock_map_lock);
+		return -ENOSPC;
+	}
 
 	sid = sysdep_idr_alloc_in_range(&tzdev_sock_map, sd, 0, MAX_NUM_SOCKETS);
 	if (sid >= 0) {
@@ -380,6 +404,8 @@ struct sock_desc *tz_iwsock_socket(unsigned int is_kern, unsigned int is_interru
 	sd->max_msg_size = DEFAULT_MAX_MSG_SIZE;
 
 	sd->is_kern = is_kern;
+	if (!is_kern)
+		sd->owner = get_pid(task_tgid(current));
 	sd->is_interruptible = is_interruptible;
 
 	sd->state = TZ_SK_NEW;

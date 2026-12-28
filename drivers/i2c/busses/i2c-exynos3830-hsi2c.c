@@ -724,6 +724,26 @@ static irqreturn_t exynos5_i2c_irq(int irqno, void *dev_id)
 		!(i2c->msg->flags & I2C_M_RD))
 		exynos5_i2c_stop(i2c);
 
+	/* The last bytes of a read can come in after the FIFO was emptied above */
+	if ((reg_val & HSI2C_INT_TRANSFER_DONE) &&
+		(i2c->msg_ptr < i2c->msg->len) &&
+		(i2c->msg->flags & I2C_M_RD)) {
+		while (i2c->msg_ptr < i2c->msg->len &&
+		       !(readl(i2c->regs + HSI2C_FIFO_STATUS) & 0x1000000))
+			i2c->msg->buf[i2c->msg_ptr++] =
+				(unsigned char)readl(i2c->regs + HSI2C_RX_DATA);
+
+		if (i2c->msg_ptr >= i2c->msg->len) {
+			writel(readl(i2c->regs + HSI2C_INT_ENABLE) &
+			       ~HSI2C_INT_RX_ALMOSTFULL_EN,
+			       i2c->regs + HSI2C_INT_ENABLE);
+			exynos5_i2c_stop(i2c);
+		} else {
+			dev_err(i2c->dev, "read ended with %d of %d bytes\n",
+				i2c->msg_ptr, i2c->msg->len);
+		}
+	}
+
 out:
 	writel(reg_val, i2c->regs +  HSI2C_INT_STATUS);
 
@@ -751,10 +771,10 @@ static int exynos5_i2c_xfer_msg(struct exynos5_i2c *i2c,
 	i2c->trans_done = 0;
 
 	/* (length * (bits + ack) * (s/ms) * / freq) * (tolerance) */
-	timeout_max = (i2c->msg->len * 9 * 1000 / i2c->clock_frequency) * 2;
-	/* Minimum timeout is 100ms */
-	if (timeout_max < 100)
-		timeout_max = 100;
+	timeout_max = (i2c->msg->len * 9 * 1000 / i2c->clock_frequency) * 4;
+	/* Minimum timeout is 300ms */
+	if (timeout_max < 300)
+		timeout_max = 300;
 
 	reinit_completion(&i2c->msg_complete);
 

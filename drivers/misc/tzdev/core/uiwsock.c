@@ -363,8 +363,11 @@ static unsigned int tz_uiwsock_poll(struct file *filp, poll_table *wait)
 
 	poll_wait(filp, &sd->wq, wait);
 
+	/* Another thread may be connecting or closing it right now */
+	mutex_lock(&sd->lock);
+
 	if (sd->state != TZ_SK_CONNECTED && sd->state != TZ_SK_LISTENING)
-		return 0;
+		goto out;
 
 	switch (sd->iwd_buf->nwd_state) {
 	case BUF_SK_NEW:
@@ -393,9 +396,12 @@ static unsigned int tz_uiwsock_poll(struct file *filp, poll_table *wait)
 		break;
 
 	case BUF_SK_CLOSED:
-		BUG();
+		mask |= POLLHUP;
+		break;
 	}
 
+out:
+	mutex_unlock(&sd->lock);
 	return mask;
 }
 
