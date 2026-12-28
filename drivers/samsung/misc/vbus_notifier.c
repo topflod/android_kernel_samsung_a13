@@ -56,15 +56,13 @@ int vbus_notifier_unregister(struct notifier_block *nb)
 }
 EXPORT_SYMBOL(vbus_notifier_unregister);
 
-static int vbus_notifier_notify(void)
+static int vbus_notifier_notify(vbus_notifier_cmd_t cmd, vbus_status_t type)
 {
 	int ret = 0;
 
-	pr_info("%s: CMD=%d, DATA=%d\n", __func__, vbus_notifier.cmd,
-			vbus_notifier.vbus_type);
+	pr_info("%s: CMD=%d, DATA=%d\n", __func__, cmd, type);
 
-	ret = blocking_notifier_call_chain(&vbus_notifier_head,
-			vbus_notifier.cmd, &(vbus_notifier.vbus_type));
+	ret = blocking_notifier_call_chain(&vbus_notifier_head, cmd, &type);
 
 	switch (ret) {
 	case NOTIFY_STOP_MASK:
@@ -85,22 +83,27 @@ static int vbus_notifier_notify(void)
 
 void vbus_notifier_handle(vbus_status_t new_dev)
 {
-	pr_info("%s: (%d)->(%d)\n", __func__, vbus_notifier.vbus_type, new_dev);
-
-	if (vbus_notifier.vbus_type == new_dev)
-		return;
+	vbus_notifier_cmd_t cmd;
 
 	mutex_lock(&vbus_mutex);
+	pr_info("%s: (%d)->(%d)\n", __func__, vbus_notifier.vbus_type, new_dev);
+
+	if (vbus_notifier.vbus_type == new_dev) {
+		mutex_unlock(&vbus_mutex);
+		return;
+	}
+
 	if (new_dev == STATUS_VBUS_HIGH)
 		vbus_notifier.cmd = VBUS_NOTIFY_CMD_RISING;
 	else if (new_dev == STATUS_VBUS_LOW)
 		vbus_notifier.cmd = VBUS_NOTIFY_CMD_FALLING;
 
 	vbus_notifier.vbus_type = new_dev;
+	cmd = vbus_notifier.cmd;
 	mutex_unlock(&vbus_mutex);
 
-	/* vbus attach broadcast */
-	vbus_notifier_notify();
+	/* vbus attach broadcast, with what was set just now */
+	vbus_notifier_notify(cmd, new_dev);
 }
 EXPORT_SYMBOL(vbus_notifier_handle);
 

@@ -4447,6 +4447,7 @@ static void dw_mci_work_routine_card(struct work_struct *work)
 	struct dw_mci_slot *slot = host->slot;
 	struct mmc_host *mmc = slot->mmc;
 	struct mmc_request *mrq;
+	unsigned int int_mask = 0;
 	int present;
 
 	present = dw_mci_get_cd(mmc);
@@ -4454,6 +4455,13 @@ static void dw_mci_work_routine_card(struct work_struct *work)
 		dev_info(&slot->mmc->class_dev, "card %s\n", present ? "inserted" : "removed");
 
 		spin_lock_bh(&host->lock);
+
+		/*
+		 * A host without its card can raise interrupts without end,
+		 * so keep them off until dw_mci_reset() has cleaned up.
+		 */
+		if (present == 0)
+			dw_mci_disable_interrupt(host, &int_mask);
 
 		/* Card change detected */
 		slot->last_detect_state = present;
@@ -4508,6 +4516,7 @@ static void dw_mci_work_routine_card(struct work_struct *work)
 		/* Power down slot */
 		if (present == 0) {
 			dw_mci_reset(host);
+			dw_mci_enable_interrupt(host, int_mask);
 
 			if (host->pdata->only_once_tune)
 				host->pdata->tuned = false;

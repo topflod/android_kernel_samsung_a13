@@ -1953,8 +1953,10 @@ static bool sec_bat_ovp_uvlo_result(struct sec_battery_info *battery, int health
 		case POWER_SUPPLY_HEALTH_GOOD:
 			dev_info(battery->dev, "%s: Safe voltage\n", __func__);
 			dev_info(battery->dev, "%s: is_recharging : %d\n", __func__, battery->is_recharging);
-			sec_bat_set_charging_status(battery,
-					POWER_SUPPLY_STATUS_CHARGING);
+			/* battery protection may have stopped the charging */
+			if (!(battery->misc_event & BATT_MISC_EVENT_FULL_CAPACITY))
+				sec_bat_set_charging_status(battery,
+						POWER_SUPPLY_STATUS_CHARGING);
 			battery->charging_mode = SEC_BATTERY_CHARGING_1ST;
 			sec_vote(battery->chgen_vote, VOTER_VBUS_OVP, false, 0);
 			battery->health_check_count = 0;
@@ -2249,6 +2251,34 @@ static bool sec_bat_voltage_check(struct sec_battery_info *battery)
 	return true;
 }
 
+/*
+ * The limits for a cold battery go down with its age by as much as the
+ * normal one does. They are always counted from the values of a new battery.
+ */
+static void sec_bat_age_low_temp_voltages(sec_battery_platform_data_t *pdata)
+{
+	static bool saved;
+	static int float_v, cool3_float_v, rechg_v, cool3_rechg_v;
+	int aged = pdata->age_data[0].float_voltage -
+		   pdata->age_data[pdata->age_step].float_voltage;
+
+	if (!saved) {
+		float_v = pdata->low_temp_float;
+		cool3_float_v = pdata->low_temp_cool3_float;
+		rechg_v = pdata->swelling_low_rechg_voltage;
+		cool3_rechg_v = pdata->swelling_low_cool3_rechg_voltage;
+		saved = true;
+	}
+
+	if (aged < 0)
+		aged = 0;
+
+	pdata->low_temp_float = float_v - aged;
+	pdata->low_temp_cool3_float = cool3_float_v - aged;
+	pdata->swelling_low_rechg_voltage = rechg_v - aged;
+	pdata->swelling_low_cool3_rechg_voltage = cool3_rechg_v - aged;
+}
+
 __visible_for_testing bool sec_bat_set_aging_step(struct sec_battery_info *battery, int step)
 {
 	union power_supply_propval value = {0, };
@@ -2273,6 +2303,8 @@ __visible_for_testing bool sec_bat_set_aging_step(struct sec_battery_info *batte
 		battery->pdata->age_data[battery->pdata->age_step].full_condition_soc;
 	battery->pdata->full_condition_vcell =
 		battery->pdata->age_data[battery->pdata->age_step].full_condition_vcell;
+
+	sec_bat_age_low_temp_voltages(battery->pdata);
 
 #if IS_ENABLED(CONFIG_DUAL_BATTERY)
 	value.intval = battery->pdata->age_step;
