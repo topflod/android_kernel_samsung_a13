@@ -178,6 +178,8 @@ struct scsc_bt_avdtp_detect_hci_connection {
 	struct scsc_bt_avdtp_detect_src_snk             tsep_detect;
 	struct scsc_bt_avdtp_detect_hci_connection      *next;
 	spinlock_t                                      lock;
+	bool                                            opened;                /* AVDTP_OPEN seen: the next connection is the stream */
+	bool                                            crossing_signal_conns; /* both sides opened a signal connection */
 };
 
 struct scsc_bt_avdtp_detect {
@@ -194,7 +196,7 @@ struct scsc_common_service {
 extern struct scsc_common_service common_service;
 
 struct scsc_qos_service {
-	struct work_struct             work_queue;
+	struct delayed_work            work_queue;
 	bool                           enabled;
 	u32                            number_of_outstanding_hci_events;
 	u32                            number_of_outstanding_acl_packets;
@@ -279,6 +281,7 @@ struct scsc_bt_service {
 	struct completion              recovery_release_complete;
 	struct completion              recovery_probe_complete;
 	u8                             recovery_level;
+	bool                           recovery_waiting;
 
 	bool                           iq_reports_enabled;
 

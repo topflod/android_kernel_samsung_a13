@@ -171,6 +171,8 @@ static bool bt_stop_on_failure(struct scsc_service_client *client, struct mx_sys
 	reinit_completion(&bt_service.recovery_probe_complete);
 	bt_service.recovery_level = err->level;
 
+	if (!mxman_recovery_disabled())
+		bt_service.recovery_waiting = true;
 	atomic_inc(&bt_service.error_count);
 
 	/* Zero the shared memory on error. The A-Box does not stop using this
@@ -197,6 +199,7 @@ static void bt_failure_reset(struct scsc_service_client *client, u8 level, u16 s
 
 	SCSC_TAG_ERR(BT_COMMON, "\n");
 
+	bt_service.recovery_waiting = false;
 	wake_up(&bt_service.read_wait);
 }
 
@@ -1714,6 +1717,7 @@ void slsi_bt_service_probe(struct scsc_mx_module_client *module_client,
 	    bt_service.recovery_level != 0) {
 		complete_all(&bt_service.recovery_probe_complete);
 		bt_service.recovery_level = 0;
+		bt_service.recovery_waiting = false;
 	}
 
 	slsi_bt_notify_probe(bt_service.dev,

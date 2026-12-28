@@ -1557,7 +1557,10 @@ ssize_t scsc_bt_shm_h4_write(struct file *file, const char __user *buf, size_t c
 
 	/* Has en error been detect then just return with an error */
 	if (0 != atomic_read(&bt_service.error_count)) {
-		/* SCSC_TAG_WARNING(BT_H4, "firmware panicked or protocol error (error_count=%u)\n", atomic_read(&bt_service.error_count));*/
+		/* Give a restarting chip a moment instead of failing at once in a loop */
+		if (bt_service.recovery_waiting)
+			wait_event_interruptible_timeout(bt_service.read_wait,
+							 !bt_service.recovery_waiting, HZ);
 		atomic_dec(&bt_service.h4_writers);
 		return -EIO;
 	}
@@ -1679,6 +1682,10 @@ unsigned scsc_bt_shm_h4_poll(struct file *file, poll_table *wait)
 	}
 
 	SCSC_TAG_DEBUG(BT_H4, "no change\n");
+
+	/* The reader took everything: no need to stay awake for the rest of the second */
+	if (wake_lock_active(&bt_service.read_wake_lock))
+		wake_unlock(&bt_service.read_wake_lock);
 
 	return POLLOUT; /* writeable */
 }

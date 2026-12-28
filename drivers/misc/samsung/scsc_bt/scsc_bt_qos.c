@@ -50,6 +50,11 @@ module_param(scsc_bt_qos_high_level, int, S_IRUGO | S_IWUSR);
 MODULE_PARM_DESC(scsc_bt_qos_high_level,
 		 "Number of outstanding packets which triggers QoS high level");
 
+/* Music comes in bursts: keep the faster memory for this long after the last one */
+static uint32_t scsc_bt_qos_timeout = 400;
+module_param(scsc_bt_qos_timeout, uint, 0644);
+MODULE_PARM_DESC(scsc_bt_qos_timeout, "Time in ms before a QoS request is dropped");
+
 static struct scsc_qos_service qos_service;
 
 static DEFINE_MUTEX(bt_qos_mutex);
@@ -101,32 +106,37 @@ void scsc_bt_qos_update(uint32_t number_of_outstanding_hci_events,
 		qos_service.number_of_outstanding_acl_packets = number_of_outstanding_acl_packets;
 
 		/* Update PM QoS settings if state differs */
-		if ((next_state > current_state) || (current_state > 0 && next_state == 0))
-			schedule_work(&qos_service.work_queue);
+		if (next_state > current_state)
+			mod_delayed_work(system_wq, &qos_service.work_queue, 0);
+		else if (current_state > 0 && next_state == 0)
+			mod_delayed_work(system_wq, &qos_service.work_queue,
+					 msecs_to_jiffies(scsc_bt_qos_timeout));
 	}
 }
 
 void scsc_bt_qos_service_stop(void)
 {
+	bool enabled;
+
 	/* Ensure no crossing of work and stop */
 	mutex_lock(&bt_qos_mutex);
 	qos_service.number_of_outstanding_hci_events = 0;
 	qos_service.number_of_outstanding_acl_packets = 0;
-	if (qos_service.enabled) {
-		scsc_service_pm_qos_remove_request(bt_service.service);
-		qos_service.enabled = false;
-	}
+	enabled = qos_service.enabled;
+	qos_service.enabled = false;
 	mutex_unlock(&bt_qos_mutex);
+
+	if (enabled) {
+		cancel_delayed_work_sync(&qos_service.work_queue);
+		scsc_service_pm_qos_remove_request(bt_service.service);
+	}
 }
 
 void scsc_bt_qos_service_start(void)
 {
-	if (!scsc_service_pm_qos_add_request(bt_service.service, SCSC_QOS_DISABLED))
-		qos_service.enabled = true;
-	else
-		qos_service.enabled = false;
+	INIT_DELAYED_WORK(&qos_service.work_queue, scsc_bt_qos_work);
 
-	INIT_WORK(&qos_service.work_queue, scsc_bt_qos_work);
+	qos_service.enabled = !scsc_service_pm_qos_add_request(bt_service.service, SCSC_QOS_DISABLED);
 }
 
 void scsc_bt_qos_service_init(void)

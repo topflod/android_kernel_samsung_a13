@@ -18,7 +18,7 @@
  */
 static uint ba_mpdu_reorder_age_timeout = 100; /* 100 milliseconds */
 /* With hotspot or Wi-Fi Direct next to the station link the radio is away for longer */
-static uint ba_mpdu_reorder_age_timeout_mvif = 200;
+static uint ba_mpdu_reorder_age_timeout_mvif = 300;
 module_param(ba_mpdu_reorder_age_timeout_mvif, uint, 0644);
 MODULE_PARM_DESC(ba_mpdu_reorder_age_timeout_mvif, "Same timeout (in ms) while more than one interface is in use");
 module_param(ba_mpdu_reorder_age_timeout, uint, S_IRUGO | S_IWUSR);
@@ -119,12 +119,14 @@ static unsigned long ba_age_timeout(struct net_device *dev)
 	struct slsi_dev *sdev = ndev_vif->sdev;
 	int i, active = 0;
 
+	rcu_read_lock();
 	for (i = 1; i <= CONFIG_SCSC_WLAN_MAX_INTERFACES; i++) {
-		struct net_device *other = rcu_access_pointer(sdev->netdev[i]);
+		struct net_device *other = rcu_dereference(sdev->netdev[i]);
 
 		if (other && ((struct netdev_vif *)netdev_priv(other))->activated)
 			active++;
 	}
+	rcu_read_unlock();
 	return msecs_to_jiffies(active > 1 ? ba_mpdu_reorder_age_timeout_mvif : ba_mpdu_reorder_age_timeout);
 }
 
