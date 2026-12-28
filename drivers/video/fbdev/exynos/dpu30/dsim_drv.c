@@ -23,6 +23,7 @@
 #include <linux/irq.h>
 #include <linux/delay.h>
 #include <linux/interrupt.h>
+#include <linux/iopoll.h>
 #include <linux/kthread.h>
 #include <linux/pm_runtime.h>
 #include <linux/of_gpio.h>
@@ -327,12 +328,31 @@ int dsim_cal_pl_sum(struct exynos_dsim_cmd set_cmd[], int cmd_cnt, struct exynos
 	return pl_sum_total;
 }
 
+static bool dsim_cmds_sent(struct dsim_device *dsim)
+{
+	if (!dsim_is_fifo_empty_status(dsim))
+		return false;
+
+	return !dsim->wait_lp11 ||
+		dsim_reg_get_datalane_status(dsim->id) == DSIM_DATALANE_STATUS_STOPDATA;
+}
+
+/*
+ * Wait until the commands have left for the panel. Samsung's loops for this
+ * ended at once while the queue was still full, and could not tell a timeout.
+ */
+static int dsim_wait_cmds_sent(struct dsim_device *dsim)
+{
+	bool sent;
+
+	return read_poll_timeout(dsim_cmds_sent, sent, sent, 50, 50 * USEC_PER_MSEC, false, dsim);
+}
+
 int dsim_write_cmd_set(struct dsim_device *dsim, struct exynos_dsim_cmd cmd_list[],
 		int cmd_cnt, bool wait_vsync)
 {
 	int i, j = 0;
 	int ret = 0;
-	int cnt = 5000;
 	int pl_sum;
 	struct decon_device *decon = get_decon_drvdata(dsim->id);
 	struct exynos_dsim_cmd *cmd;
@@ -426,12 +446,7 @@ int dsim_write_cmd_set(struct dsim_device *dsim, struct exynos_dsim_cmd cmd_list
 		/* set packet go ready*/
 		dsim_reg_set_packetgo_ready(dsim->id);
 
-		do {
-			if (dsim_is_fifo_empty_status(dsim))
-				break;
-			udelay(10);
-		} while (cnt--);
-		if (!cnt) {
+		if (dsim_wait_cmds_sent(dsim)) {
 			dsim_err("DSIM command set fail, cmd_cnt : %d\n", cmd_cnt);
 			ret = -EINVAL;
 			goto err_exit;
@@ -447,29 +462,11 @@ err_exit:
 
 }
 
-static bool __wait_send_cmds(struct dsim_device *dsim)
-{
-	bool empty;
-
-	empty = dsim_is_fifo_empty_status(dsim);
-
-	if (!empty)
-		return false;
-
-	if (dsim->wait_lp11) {
-		if (dsim_reg_get_datalane_status(dsim->id) !=
-				DSIM_DATALANE_STATUS_STOPDATA)
-			return true;
-	}
-
-	return false;
-}
 
 int dsim_write_data(struct dsim_device *dsim, u32 id, unsigned long d0, u32 d1, bool wait_empty)
 {
 	int ret = 0;
 	struct decon_device *decon = get_decon_drvdata(0);
-	int cnt = 5000; /* for wating empty status during 50ms */
 
 	decon_hiber_block_exit(decon);
 
@@ -559,17 +556,9 @@ int dsim_write_data(struct dsim_device *dsim, u32 id, unsigned long d0, u32 d1, 
 
 	dsim_reg_enable_packetgo(dsim->id, false);
 
-	if (wait_empty) {
-		do {
-			if (!__wait_send_cmds(dsim))
-				break;
-			udelay(10);
-		} while (cnt--);
-
-		if (!cnt) {
-			dsim_err("ID(%d): DSIM command(%lx) fail\n", id, d0);
-			ret = -EINVAL;
-		}
+	if (wait_empty && dsim_wait_cmds_sent(dsim)) {
+		dsim_err("ID(%d): DSIM command(%lx) fail\n", id, d0);
+		ret = -EINVAL;
 	}
 
 err_exit:

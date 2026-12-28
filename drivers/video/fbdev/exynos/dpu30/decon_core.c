@@ -381,6 +381,8 @@ static void decon_free_unused_buf(struct decon_device *decon,
 		dma_buf_detach(dma->dma_buf, dma->attachment);
 	if (dma->dma_buf)
 		dma_buf_put(dma->dma_buf);
+	/* the frame is dropped, so is the fence it would have waited for */
+	dma_fence_put(dma->fence);
 
 	memset(dma, 0, sizeof(struct decon_dma_buf_data));
 }
@@ -2404,6 +2406,57 @@ static void decon_acquire_cur_bufs(struct decon_device *decon,
 	}
 }
 
+#if IS_ENABLED(CONFIG_EXYNOS_BTS)
+static void decon_bts_raise_fn(struct kthread_work *work)
+{
+	struct decon_device *decon = container_of(work, struct decon_device, bts.raise_work);
+
+	decon->bts.ops->bts_update_bw(decon, decon->bts.raise_regs, 0);
+}
+
+/*
+ * As on the A18, a thread of its own asks for more speed as soon as the frame is
+ * known. The RAM and display clocks go up while the GPU still draws. Before, that
+ * only began when the GPU had finished, and the frame waited for it.
+ */
+static void decon_bts_raise_begin(struct decon_device *decon, struct decon_reg_data *regs)
+{
+	decon->bts.ops->bts_calc_bw(decon, regs);
+	decon->bts.raise_regs = regs;
+	if (decon->bts.raise_thread)
+		kthread_queue_work(&decon->bts.raise_worker, &decon->bts.raise_work);
+	else
+		decon_bts_raise_fn(&decon->bts.raise_work);
+}
+
+/* must be done before the frame goes to the hardware */
+static void decon_bts_raise_end(struct decon_device *decon)
+{
+	if (decon->bts.raise_thread)
+		kthread_flush_work(&decon->bts.raise_work);
+}
+
+static void decon_bts_create_raise_thread(struct decon_device *decon)
+{
+	struct sched_param param = { .sched_priority = 20 };
+	struct task_struct *thread;
+
+	kthread_init_worker(&decon->bts.raise_worker);
+	kthread_init_work(&decon->bts.raise_work, decon_bts_raise_fn);
+	thread = kthread_run(kthread_worker_fn, &decon->bts.raise_worker, "decon%d_bts", decon->id);
+	if (IS_ERR(thread)) {
+		decon_warn("no thread for the speed requests, they stay in the update thread\n");
+		return;
+	}
+	sched_setscheduler_nocheck(thread, SCHED_FIFO, &param);
+	decon->bts.raise_thread = thread;
+}
+#else
+static inline void decon_bts_raise_begin(struct decon_device *decon, struct decon_reg_data *regs) { }
+static inline void decon_bts_raise_end(struct decon_device *decon) { }
+static inline void decon_bts_create_raise_thread(struct decon_device *decon) { }
+#endif
+
 static void decon_update_regs(struct decon_device *decon,
 		struct decon_reg_data *regs)
 {
@@ -2423,6 +2476,9 @@ static void decon_update_regs(struct decon_device *decon,
 
 	decon_acquire_old_bufs(decon, regs, old_dma_bufs, old_plane_cnt);
 
+	/* add calc and update bw : cur > prev */
+	decon_bts_raise_begin(decon, regs);
+
 	decon_systrace(decon, 'C', "decon_fence_wait", 1);
 	for (i = 0; i < decon->dt.max_win; i++) {
 		if (regs->dma_buf_data[i][0].fence) {
@@ -2436,6 +2492,7 @@ static void decon_update_regs(struct decon_device *decon,
 					decon_save_cur_buf_info(decon, regs);
 				decon_wait_for_vsync(decon, VSYNC_TIMEOUT_MSEC);
 				winup_rollback = true;
+				decon_bts_raise_end(decon);
 				goto fence_err;
 			}
 		}
@@ -2450,11 +2507,7 @@ static void decon_update_regs(struct decon_device *decon,
 
 	decon_update_hdr_info(decon, regs);
 
-#if IS_ENABLED(CONFIG_EXYNOS_BTS)
-	/* add calc and update bw : cur > prev */
-	decon->bts.ops->bts_calc_bw(decon, regs);
-	decon->bts.ops->bts_update_bw(decon, regs, 0);
-#endif
+	decon_bts_raise_end(decon);
 
 	DPU_EVENT_LOG_WINCON(&decon->sd, regs);
 
@@ -2898,8 +2951,10 @@ static int decon_set_win_config(struct decon_device *decon,
 	num_of_window = decon_get_active_win_count(decon, win_data);
 	if (num_of_window) {
 		win_data->retire_fence = decon_create_fence(decon, &sync_file);
-		if (win_data->retire_fence < 0)
+		if (win_data->retire_fence < 0) {
+			ret = win_data->retire_fence;
 			goto err_prepare;
+		}
 	} else {
 		win_data->retire_fence = -1;
 		regs->fps = win_data->fps;
@@ -4726,6 +4781,7 @@ static int decon_probe(struct platform_device *pdev)
 	ret = decon_create_update_thread(decon, device_name);
 	if (ret)
 		goto err_win;
+	decon_bts_create_raise_thread(decon);
 	dpu_init_win_update(decon);
 	decon_init_low_persistence_mode(decon);
 	dpu_init_cursor_mode(decon);

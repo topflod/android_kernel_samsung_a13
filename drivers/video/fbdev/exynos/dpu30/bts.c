@@ -1005,7 +1005,11 @@ void dpu_bts_release_bw(struct decon_device *decon)
 	if (decon->dt.out_type == DECON_OUT_DSI) {
 		bts_update_bw(decon->bts.bw_idx, bw);
 		decon->bts.prev_total_bw = 0;
-		decon->bts.prev_minlock_stage = BTS_MINLOCK_L0;
+		/*
+		 * Many layers or a video raise the lowest speed of the RAM. Without
+		 * this it stayed up for as long as the screen was off.
+		 */
+		update_minlock_stage(decon, BTS_MINLOCK_L0);
 #if IS_ENABLED(CONFIG_EXYNOS_PM_QOS) || IS_ENABLED(CONFIG_EXYNOS_PM_QOS_MODULE)
 		exynos_pm_qos_update_request(&decon->bts.disp_qos, 0);
 #else

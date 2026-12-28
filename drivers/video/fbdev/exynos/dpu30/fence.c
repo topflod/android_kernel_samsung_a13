@@ -88,8 +88,6 @@ void decon_create_release_fences(struct decon_device *decon,
 				goto err;
 			}
 
-			fd_install(rel_fence, get_file(sync_file->file));
-
 			dpu_save_fence_info(rel_fence, fence, &release);
 			DPU_F_EVT_LOG(DPU_F_EVT_CREATE_RELEASE_FENCE_FDS,
 					&decon->sd, &release);
@@ -100,8 +98,14 @@ void decon_create_release_fences(struct decon_device *decon,
 		}
 		win_data->config[i].rel_fence = rel_fence;
 	}
+
+	/* Only now: an installed fd can not be given back with put_unused_fd() */
+	for (i = 0; i < decon->dt.max_win; i++)
+		if (win_data->config[i].rel_fence >= 0)
+			fd_install(win_data->config[i].rel_fence, get_file(sync_file->file));
 	return;
 err:
+	win_data->config[i].rel_fence = -1;
 	while (i-- > 0) {
 		if (win_data->config[i].state == DECON_WIN_STATE_BUFFER) {
 			put_unused_fd(win_data->config[i].rel_fence);

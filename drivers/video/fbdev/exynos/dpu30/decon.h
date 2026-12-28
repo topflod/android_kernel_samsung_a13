@@ -1064,6 +1064,11 @@ struct decon_bts {
 	struct bts_decon_info bts_info;
 #endif
 	struct decon_bts_ops *ops;
+	/* raises the speeds for the next frame while decon waits for the GPU */
+	struct kthread_worker raise_worker;
+	struct kthread_work raise_work;
+	struct task_struct *raise_thread;
+	struct decon_reg_data *raise_regs;
 #if IS_ENABLED(CONFIG_EXYNOS_PM_QOS) || IS_ENABLED(CONFIG_EXYNOS_PM_QOS_MODULE)
 	struct exynos_pm_qos_request mif_qos;
 	struct exynos_pm_qos_request int_qos;
