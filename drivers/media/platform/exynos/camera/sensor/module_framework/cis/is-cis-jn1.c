@@ -174,6 +174,33 @@ static void sensor_jn1_cis_data_calculation(const struct sensor_pll_info_compact
 }
 
 #if WRITE_SENSOR_CAL_FOR_HW_GGC
+/* All calibration words in one transfer, they are stored big endian already */
+static int sensor_jn1_cis_write_cal_burst(struct i2c_client *client, u16 addr,
+		const u8 *cal, u32 size)
+{
+	struct i2c_msg msg;
+	u8 *wbuf;
+	int ret;
+
+	wbuf = kmalloc(size + 2, GFP_KERNEL);
+	if (!wbuf)
+		return -ENOMEM;
+
+	wbuf[0] = addr >> 8;
+	wbuf[1] = addr & 0xFF;
+	memcpy(wbuf + 2, cal, size);
+
+	msg.addr = client->addr;
+	msg.flags = 0;
+	msg.len = size + 2;
+	msg.buf = wbuf;
+
+	ret = is_i2c_transfer(client->adapter, &msg, 1);
+	kfree(wbuf);
+
+	return ret < 0 ? ret : 0;
+}
+
 int sensor_jn1_cis_HW_GGC_write(struct v4l2_subdev *subdev)
 {
 	int ret = 0;
@@ -222,13 +249,24 @@ int sensor_jn1_cis_HW_GGC_write(struct v4l2_subdev *subdev)
 #endif
 
 	if (rom_cal_buf[0] == 0xFF && rom_cal_buf[1] == 0x00) {
+		/* 0x6004: the target address moves on by itself in one transfer */
+		is_sensor_write16(client, 0x6004, 0x0001);
 		is_sensor_write16(client, 0x6028, 0x2400);
 		is_sensor_write16(client, 0x602A, 0x0CFC);
-		
-		for (i = 0; i < (data_size/2) ; i++) {
-			write_data = ((rom_cal_buf[2*i] << 8) | rom_cal_buf[2*i + 1]);
-			is_sensor_write16(client, 0x6F12, write_data);	
-			//err("write data[%d]: %#06x", i, write_data);
+		ret = sensor_jn1_cis_write_cal_burst(client, 0x6F12,
+				(u8 *)rom_cal_buf, data_size);
+		is_sensor_write16(client, 0x6004, 0x0000);
+
+		if (ret) {
+			warn("[%s] burst write failed(%d), word by word\n", __func__, ret);
+			ret = 0;
+			is_sensor_write16(client, 0x6028, 0x2400);
+			is_sensor_write16(client, 0x602A, 0x0CFC);
+
+			for (i = 0; i < (data_size/2) ; i++) {
+				write_data = ((rom_cal_buf[2*i] << 8) | rom_cal_buf[2*i + 1]);
+				is_sensor_write16(client, 0x6F12, write_data);
+			}
 		}
 		is_sensor_write16(client, 0x6028, 0x2400);
 		is_sensor_write16(client, 0x602A, 0x2138);
@@ -1848,6 +1886,13 @@ p_err:
 	return ret;
 }
 
+/* JN1 lines are short, so the gain has to help out up to 100 lines */
+static int sensor_jn1_cis_compensate_gain_for_extremely_br(struct v4l2_subdev *subdev,
+		u32 expo, u32 *again, u32 *dgain)
+{
+	return sensor_cis_compensate_gain_short_expo(subdev, expo, again, dgain, 100);
+}
+
 static struct is_cis_ops cis_ops = {
 	.cis_init = sensor_jn1_cis_init,
 	.cis_log_status = sensor_jn1_cis_log_status,
@@ -1874,7 +1919,7 @@ static struct is_cis_ops cis_ops = {
 	.cis_get_digital_gain = sensor_jn1_cis_get_digital_gain,
 	.cis_get_min_digital_gain = sensor_jn1_cis_get_min_digital_gain,
 	.cis_get_max_digital_gain = sensor_jn1_cis_get_max_digital_gain,
-	.cis_compensate_gain_for_extremely_br = sensor_cis_compensate_gain_for_extremely_br,
+	.cis_compensate_gain_for_extremely_br = sensor_jn1_cis_compensate_gain_for_extremely_br,
 	.cis_wait_streamoff = sensor_cis_wait_streamoff,
 	.cis_wait_streamon = sensor_cis_wait_streamon,
 	.cis_set_initial_exposure = sensor_cis_set_initial_exposure,

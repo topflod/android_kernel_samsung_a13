@@ -541,8 +541,10 @@ void is_sensor_flash_fire_work(struct work_struct *data)
 		goto already_stream_off;
 	}
 
-	/* sensor stream off */
+	/* sensor stream off, not while a frame's settings are being written */
+	mutex_lock(&sensor_peri->cis.stream_off_lock);
 	ret = CALL_CISOPS(&sensor_peri->cis, cis_stream_off, sensor_peri->subdev_cis);
+	mutex_unlock(&sensor_peri->cis.stream_off_lock);
 	if (ret < 0) {
 		err("[%s] stream off fail\n", __func__);
 		goto fail_cis_stream_off;

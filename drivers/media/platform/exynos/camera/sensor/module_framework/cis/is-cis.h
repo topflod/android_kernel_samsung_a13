@@ -69,6 +69,8 @@ u32 sensor_cis_calc_again_permile(u32 code);
 u32 sensor_cis_calc_dgain_code(u32 permile);
 u32 sensor_cis_calc_dgain_permile(u32 code);
 
+int sensor_cis_compensate_gain_short_expo(struct v4l2_subdev *subdev, u32 expo,
+		u32 *again, u32 *dgain, u16 max_coarse);
 int sensor_cis_compensate_gain_for_extremely_br(struct v4l2_subdev *subdev, u32 expo, u32 *again, u32 *dgain);
 
 int sensor_cis_dump_registers(struct v4l2_subdev *subdev, const u32 *regs, const u32 size);

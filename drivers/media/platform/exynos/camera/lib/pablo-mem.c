@@ -348,6 +348,13 @@ static long is_dbufcon_prepare(struct is_vb2_buf *vbuf, struct device *dev)
 				goto err_get_dbuf;
 			}
 
+			if (vbuf->dbuf[i]->size < vb->planes[p].length) {
+				err("too small dmabuf: %d, plane %d, size %zu < %u",
+					b, p, vbuf->dbuf[i]->size, vb->planes[p].length);
+				ret = -EINVAL;
+				goto err_attach_dbuf;
+			}
+
 			vbuf->atch[i] = dma_buf_attach(vbuf->dbuf[i], dev);
 			if (IS_ERR(vbuf->atch[i])) {
 				err("failed to attach dmabuf: %d", b);

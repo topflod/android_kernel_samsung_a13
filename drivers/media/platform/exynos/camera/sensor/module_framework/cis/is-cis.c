@@ -388,7 +388,13 @@ u32 sensor_cis_calc_dgain_permile(u32 code)
 }
 EXPORT_SYMBOL_GPL(sensor_cis_calc_dgain_permile);
 
-int sensor_cis_compensate_gain_for_extremely_br(struct v4l2_subdev *subdev, u32 expo, u32 *again, u32 *dgain)
+/*
+ * With very short exposures one sensor line is a big step. The gain makes up
+ * for the part of a line that the exposure can't show. max_coarse is the
+ * longest exposure, in lines, for which that is done.
+ */
+int sensor_cis_compensate_gain_short_expo(struct v4l2_subdev *subdev, u32 expo,
+		u32 *again, u32 *dgain, u16 max_coarse)
 {
 	int ret = 0;
 	struct is_cis *cis;
@@ -428,7 +434,7 @@ int sensor_cis_compensate_gain_for_extremely_br(struct v4l2_subdev *subdev, u32 
 		coarse_int = cis_data->min_coarse_integration_time;
 	}
 
-	if (coarse_int <= 15) {
+	if (coarse_int && coarse_int <= max_coarse) {
 		u64 want = (expo * vt_pic_clk_freq_khz) / 1000 - min_fine_int;
 		u64 have = (u64)line_length_pck * coarse_int;
 
@@ -455,6 +461,12 @@ int sensor_cis_compensate_gain_for_extremely_br(struct v4l2_subdev *subdev, u32 
 
 p_err:
 	return ret;
+}
+EXPORT_SYMBOL_GPL(sensor_cis_compensate_gain_short_expo);
+
+int sensor_cis_compensate_gain_for_extremely_br(struct v4l2_subdev *subdev, u32 expo, u32 *again, u32 *dgain)
+{
+	return sensor_cis_compensate_gain_short_expo(subdev, expo, again, dgain, 15);
 }
 EXPORT_SYMBOL_GPL(sensor_cis_compensate_gain_for_extremely_br);
 

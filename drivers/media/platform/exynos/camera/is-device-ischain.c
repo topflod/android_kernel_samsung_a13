@@ -876,6 +876,16 @@ void is_ischain_savefirm(struct is_device_ischain *this)
 }
 
 #if !defined(DISABLE_SETFILE)
+/*
+ * The tuning file of each camera stays in memory after its first use, so
+ * opening that camera again needs no file access. Serialized by setf_lock.
+ */
+static struct {
+	const char *name;
+	void *data;
+	size_t size;
+} setfile_cache[SENSOR_POSITION_MAX];
+
 static int is_ischain_loadsetf(struct is_device_ischain *device,
 	struct is_vender *vender,
 	ulong load_addr)
@@ -903,14 +913,39 @@ static int is_ischain_loadsetf(struct is_device_ischain *device,
 	}
 
 	position = device->sensor->position;
+	address = (void *)(device->minfo->kvaddr + load_addr);
+
+	if (position >= 0 && position < SENSOR_POSITION_MAX &&
+	    setfile_cache[position].data &&
+	    !strcmp(setfile_cache[position].name, module->setfile_name)) {
+		memcpy(address, setfile_cache[position].data,
+			setfile_cache[position].size);
+		goto out;
+	}
+
 	setup_binary_loader(&bin, 3, -EAGAIN, NULL, NULL);
 	ret = request_binary(&bin, IS_SETFILE_SDCARD_PATH,
 						module->setfile_name, &device->pdev->dev);
+	if (ret) {
+		merr("request_binary(%s) is fail(%d)", device, module->setfile_name, ret);
+		goto out;
+	}
 
-	address = (void *)(device->minfo->kvaddr + load_addr);
 	memcpy((void *)address, bin.data, bin.size);
 	is_ischain_cache_flush(device, load_addr, bin.size + 1);
 	carve_binary_version(IS_BIN_SETFILE, position, &bin);
+
+	if (position >= 0 && position < SENSOR_POSITION_MAX) {
+		void *copy = kvmalloc(bin.size, GFP_KERNEL | __GFP_NOWARN);
+
+		if (copy) {
+			memcpy(copy, bin.data, bin.size);
+			kvfree(setfile_cache[position].data);
+			setfile_cache[position].data = copy;
+			setfile_cache[position].size = bin.size;
+			setfile_cache[position].name = module->setfile_name;
+		}
+	}
 
 	release_binary(&bin);
 
