@@ -1595,7 +1595,8 @@ static int exynos_usbdrd_utmi_vendor_set(struct exynos_usbdrd_phy *phy_drd,
 			}
 
 			/* inform what USB state is idle to IDLE_IP */
-			exynos_update_ip_idle_status(phy_drd->idle_ip_idx, 1);
+			if (phy_drd->idle_ip_idx >= 0)
+				exynos_update_ip_idle_status(phy_drd->idle_ip_idx, 1);
 
 			dev_info(phy_drd->dev, "REWA ENABLE Complete\n");
 
@@ -1610,7 +1611,8 @@ static int exynos_usbdrd_utmi_vendor_set(struct exynos_usbdrd_phy *phy_drd,
 			dev_info(phy_drd->dev, "REWA Disconn & Wakeup IRQ DISABLE\n");
 
 			/* inform what USB state is not idle to IDLE_IP */
-			exynos_update_ip_idle_status(phy_drd->idle_ip_idx, 0);
+			if (phy_drd->idle_ip_idx >= 0)
+				exynos_update_ip_idle_status(phy_drd->idle_ip_idx, 0);
 
 			ret = phy_exynos_usb3p1_rewa_disable(&phy_drd->usbphy_info);
 			if (ret) {
@@ -2428,6 +2430,12 @@ skip_clock:
 	}
 #endif
 
+	/*
+	 * No idle-ip of its own here (the stock A13 PHY driver has none, and
+	 * dwc3-exynos reports USB activity).  Without this, the zeroed index
+	 * made the REWA path flip whichever block registered first.
+	 */
+	phy_drd->idle_ip_idx = -1;
 	/*
 	 *phy_drd->idle_ip_idx = exynos_usbdrd_get_idle_ip();
 	 *if (phy_drd->idle_ip_idx < 0)
