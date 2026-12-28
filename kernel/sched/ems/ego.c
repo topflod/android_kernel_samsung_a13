@@ -8,6 +8,7 @@
  */
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
+#include <soc/samsung/freq-qos-tracer.h>
 #include <linux/sched/cpufreq.h>
 #include <linux/cpu_pm.h>
 #include <linux/cpufreq.h>
@@ -87,6 +88,15 @@ struct ego_policy {
 	unsigned int		flags;		/* of the last update */
 	bool			busy;		/* overload, no small steps now */
 	bool			quick_rampup;
+
+	/* what the governor did, for the log once a minute */
+	unsigned int		n_hook;		/* updates from the scheduler */
+	unsigned int		n_eval;		/* of them a new clock looked up */
+	unsigned int		n_same;		/* the clock it is already at */
+	unsigned int		n_queue;	/* a change handed to the thread */
+	unsigned int		n_busy;		/* the thread had one already */
+	unsigned int		n_work;		/* changes the thread made */
+	u64			last_hook;
 
 	struct kobject		kobj;
 };
@@ -636,8 +646,10 @@ static bool ego_request_freq_change(struct ego_policy *egp, u64 time,
 	ego_save_uclamp(egp);
 
 	if (!egp->need_freq_update) {
-		if (egp->policy->cur == next_freq)
+		if (egp->policy->cur == next_freq) {
+			egp->n_same++;
 			return false;
+		}
 	} else {
 		egp->need_freq_update = false;
 	}
@@ -677,7 +689,10 @@ static void ego_deferred_update(struct ego_policy *egp, u64 time,
 
 	if (!egp->work_in_progress) {
 		egp->work_in_progress = true;
+		egp->n_queue++;
 		irq_work_queue(&egp->irq_work);
+	} else {
+		egp->n_busy++;
 	}
 }
 
@@ -1198,8 +1213,11 @@ ego_update_shared(struct update_util_data *hook, u64 time, unsigned int flags)
 			return;
 
 	egp->flags = flags;
+	egp->n_hook++;
+	egp->last_hook = time;
 
 	if (ego_should_update_freq(egp, time)) {
+		egp->n_eval++;
 		next_f = ego_next_freq_shared(egc, time);
 
 		if (ego_postpone_freq_update(egp, time, &next_f))
@@ -1234,6 +1252,7 @@ static void ego_work(struct kthread_work *work)
 	raw_spin_lock_irqsave(&egp->update_lock, flags);
 	freq = egp->next_freq;
 	egp->work_in_progress = false;
+	egp->n_work++;
 	raw_spin_unlock_irqrestore(&egp->update_lock, flags);
 
 	mutex_lock(&egp->work_lock);
@@ -1588,6 +1607,87 @@ static int ego_parse_dt(struct device_node *dn, struct ego_policy *egp)
 	return 0;
 }
 
+/*
+ * Once a minute one line per CPU group in the kernel log: the clock, its
+ * limits and who sets them, and what the governor did in that minute. The
+ * phone's logs are the only way to see why a clock stays where it is.
+ */
+#define EGO_LOG_PERIOD	(60 * HZ)
+
+static void ego_log_fn(struct work_struct *work);
+static DECLARE_DEFERRABLE_WORK(ego_log_work, ego_log_fn);
+
+static void ego_log_fn(struct work_struct *work)
+{
+	int cpu;
+
+	for_each_possible_cpu(cpu) {
+		struct ego_policy *egp = per_cpu(ego_cpu, cpu).egp;
+		struct cpufreq_policy *policy;
+		const char *min_by, *max_by;
+		unsigned int min_line, max_line;
+		s32 min_val, max_val, user_min, user_max;
+		unsigned long flags;
+		unsigned int c[6], raw;
+		unsigned long hutil;
+		int hcpu;
+		bool wip;
+		u64 age;
+
+		if (!egp || cpu != cpumask_first(&egp->cpus))
+			continue;
+
+		policy = cpufreq_cpu_get(cpu);
+		if (!policy)
+			continue;
+
+		raw_spin_lock_irqsave(&egp->update_lock, flags);
+		c[0] = egp->n_hook;	egp->n_hook = 0;
+		c[1] = egp->n_eval;	egp->n_eval = 0;
+		c[2] = egp->n_same;	egp->n_same = 0;
+		c[3] = egp->n_queue;	egp->n_queue = 0;
+		c[4] = egp->n_busy;	egp->n_busy = 0;
+		c[5] = egp->n_work;	egp->n_work = 0;
+		wip = egp->work_in_progress;
+		age = egp->last_hook;
+		raw = egp->cached_raw_freq;
+		hcpu = egp->heaviest_cpu;
+		hutil = per_cpu(ego_cpu, hcpu).boosted_util;
+		raw_spin_unlock_irqrestore(&egp->update_lock, flags);
+		age = age ? div_u64(sched_clock() - age, NSEC_PER_MSEC) : 0;
+
+		freq_qos_tracer_holder(&policy->constraints, FREQ_QOS_MIN,
+				       &min_val, &min_by, &min_line);
+		freq_qos_tracer_holder(&policy->constraints, FREQ_QOS_MAX,
+				       &max_val, &max_by, &max_line);
+		user_min = policy->min_freq_req &&
+			   freq_qos_request_active(policy->min_freq_req) ?
+			   policy->min_freq_req->pnode.prio : -1;
+		user_max = policy->max_freq_req &&
+			   freq_qos_request_active(policy->max_freq_req) ?
+			   policy->max_freq_req->pnode.prio : -1;
+
+		pr_info("a13-freq: cpu%d-%d %s cur %u min %u max %u (all requests %d-%d) | min by %s:%u %d, max by %s:%u %d, scaling %d-%d | gov %u calls %u looks %u same %u sent %u waiting %u done, %s, last call %llu ms ago, next %u org %u raw %u, top load %lu on cpu%d\n",
+			cpumask_first(policy->related_cpus),
+			cpumask_last(policy->related_cpus),
+			policy->governor ? policy->governor->name : "-",
+			policy->cur, policy->min, policy->max,
+			freq_qos_read_value(&policy->constraints, FREQ_QOS_MIN),
+			freq_qos_read_value(&policy->constraints, FREQ_QOS_MAX),
+			min_by ?: "other", min_line, min_val,
+			max_by ?: "other", max_line, max_val,
+			user_min, user_max,
+			c[0], c[1], c[2], c[3], c[4], c[5],
+			wip ? "busy" : "free", age,
+			egp->next_freq, egp->org_freq, raw, hutil, hcpu);
+
+		cpufreq_cpu_put(policy);
+	}
+
+	queue_delayed_work(system_power_efficient_wq, &ego_log_work,
+			   EGO_LOG_PERIOD);
+}
+
 int ego_pre_init(struct kobject *ems_kobj)
 {
 	struct device_node *dn, *child;
@@ -1624,6 +1724,9 @@ int ego_pre_init(struct kobject *ems_kobj)
 			egc->egp = egp;
 		}
 	}
+
+	queue_delayed_work(system_power_efficient_wq, &ego_log_work,
+			   EGO_LOG_PERIOD);
 
 	return 0;
 

@@ -168,6 +168,52 @@ unlock:
 }
 EXPORT_SYMBOL_GPL(freq_qos_tracer_remove_request);
 
+/*
+ * The active request that sets the limit of @type now: the highest minimum or
+ * the lowest maximum. Only requests added through the tracer are known; for
+ * the others *func stays NULL. For the kernel log of the A13's clock state.
+ */
+void freq_qos_tracer_holder(struct freq_constraints *f_const,
+			    enum freq_qos_req_type type, s32 *val,
+			    const char **func, unsigned int *line)
+{
+	struct freq_qos_tracer_domain *domain;
+	struct freq_qos_tracer_request *qos_req;
+	struct list_head *qos_req_list;
+
+	*func = NULL;
+	*line = 0;
+	*val = type == FREQ_QOS_MIN ? 0 : INT_MAX;
+
+	spin_lock(&freq_qos_trace_lock);
+
+	domain = find_freq_qos_domain(f_const);
+	if (!domain)
+		goto unlock;
+
+	qos_req_list = type == FREQ_QOS_MIN ? &domain->min_requests :
+					      &domain->max_requests;
+
+	list_for_each_entry(qos_req, qos_req_list, node) {
+		s32 prio;
+
+		if (!freq_qos_request_active(qos_req->req))
+			continue;
+
+		prio = (qos_req->req->pnode).prio;
+		if (type == FREQ_QOS_MIN ? prio <= *val : prio >= *val)
+			continue;
+
+		*val = prio;
+		*func = qos_req->func;
+		*line = qos_req->line;
+	}
+
+unlock:
+	spin_unlock(&freq_qos_trace_lock);
+}
+EXPORT_SYMBOL_GPL(freq_qos_tracer_holder);
+
 /*********************************************************************
  * Sysfs support                                                     *
  *********************************************************************/

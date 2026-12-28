@@ -20,6 +20,9 @@ extern int __freq_qos_tracer_add_request(char *, unsigned int,
 					 struct freq_qos_request *,
 					 enum freq_qos_req_type, s32);
 extern int freq_qos_tracer_remove_request(struct freq_qos_request *);
+extern void freq_qos_tracer_holder(struct freq_constraints *f_const,
+				   enum freq_qos_req_type type, s32 *val,
+				   const char **func, unsigned int *line);
 #else
 static __maybe_unused int
 __freq_qos_tracer_add_request(char *func, unsigned int line,
@@ -34,6 +37,16 @@ static __maybe_unused int
 freq_qos_tracer_remove_request(struct freq_qos_request *f_req)
 {
 	return freq_qos_remove_request(f_req);
+}
+
+static __maybe_unused void
+freq_qos_tracer_holder(struct freq_constraints *f_const,
+		       enum freq_qos_req_type type, s32 *val,
+		       const char **func, unsigned int *line)
+{
+	*val = 0;
+	*func = NULL;
+	*line = 0;
 }
 #endif
 
