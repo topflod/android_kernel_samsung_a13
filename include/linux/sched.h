@@ -1633,7 +1633,7 @@ struct task_struct {
 	struct callback_head		mce_kill_me;
 	int				mce_count;
 #endif
-	ANDROID_VENDOR_DATA_ARRAY(1, 64);	/* EMS uses up to 57 */
+	ANDROID_VENDOR_DATA_ARRAY(1, 64);	/* EMS uses up to 61 */
 
 	/*
 	 * [0] : ssdbg_wait.type	// CONFIG_SEC_DEBUG_DTASK

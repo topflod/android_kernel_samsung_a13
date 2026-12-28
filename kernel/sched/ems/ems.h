@@ -61,6 +61,8 @@ enum task_cgroup {
  *  - index    6 of android_vendor_data1 are used by NR_MISFIT
  *  - index    7 of android_vendor_data1 are used by MIGRATED
  *  - index    8 of android_vendor_data1 are used by CLUSTER_INDEX
+ *  - index    9 of android_vendor_data1 are used by NR_PRIO_TEX
+ *  - index   10 of android_vendor_data1 are used by NR_LAUNCH
  *
  * task
  *  - index 1     of android_vendor_data1  is used by fallback rq
@@ -68,6 +70,11 @@ enum task_cgroup {
  *  - index 3~5   of android_vendor_data1 are used by TEX queue jump
  *  - index 6~45  of android_vendor_data1 are used by MLT
  *  - index 46    of android_vendor_data1  is used by MISFIT
+ *  - index 50~56 of android_vendor_data1 are used by TEX
+ *  - index 57    of android_vendor_data1  is used by the last wakeup
+ *  - index 58    of android_vendor_data1  is used by freqboost (group at enqueue)
+ *  - index 59    of android_vendor_data1  is used by TEX (counted in NR_LAUNCH)
+ *  - index 60~61 of android_vendor_data1 are used by DSLT
  */
 #define RQ_AVD1_0(rq)			(rq->android_vendor_data1[0])
 #define RQ_AVD1_1(rq)			(rq->android_vendor_data1[1])

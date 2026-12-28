@@ -214,7 +214,7 @@ freq_qos_tracer_limit_show(struct kobject *kobj, char *buf,
 
 	spin_lock(&freq_qos_trace_lock);
 	if (list_empty(qos_req_list)) {
-		snprintf(buf, PAGE_SIZE, "Empty!\n");
+		ret = scnprintf(buf, PAGE_SIZE, "Empty!\n");
 		goto print_total;
 	}
 
@@ -233,14 +233,15 @@ freq_qos_tracer_limit_show(struct kobject *kobj, char *buf,
 
 		tot_reqs++;
 
-		ret += snprintf(buf + ret, PAGE_SIZE, "%d: %d: %s(%s:%d)\n", tot_reqs,
+		/* leave room for the total, or 50 requests write past the page */
+		ret += scnprintf(buf + ret, PAGE_SIZE - 128 - ret, "%d: %d: %s(%s:%d)\n", tot_reqs,
 				(qos_req->req->pnode).prio, state,
 				qos_req->func,
 				qos_req->line);
 	}
 
 print_total:
-	ret += snprintf(buf + ret, PAGE_SIZE,
+	ret += scnprintf(buf + ret, PAGE_SIZE - ret,
 			"Type=%s, Value=%d, Requests: actvie=%d / total=%d\n",
 			type_str, val, active_reqs, tot_reqs);
 
@@ -349,7 +350,8 @@ freq_qos_tracer_callback(struct notifier_block *nb,
 
 static struct notifier_block freq_qos_tracer_notifier = {
 	.notifier_call = freq_qos_tracer_callback,
-	.priority = INT_MIN,
+	/* first, or it misses the requests that the other listeners add */
+	.priority = INT_MAX,
 };
 
 static int freq_qos_tracer_probe(struct platform_device *pdev)

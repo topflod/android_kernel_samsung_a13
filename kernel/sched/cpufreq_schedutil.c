@@ -970,7 +970,7 @@ static void sugov_limits(struct cpufreq_policy *policy)
  * kernel/sched/ems/ego.c) and this one is still there under another name.
  */
 #ifdef CONFIG_CPU_FREQ_GOV_ENERGYAWARE
-#define SUGOV_NAME	"schedutil_generic"
+#define SUGOV_NAME	"schedutil_plain"
 #else
 #define SUGOV_NAME	"schedutil"
 #endif
