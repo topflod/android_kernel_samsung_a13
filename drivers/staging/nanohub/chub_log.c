@@ -37,15 +37,27 @@ static struct dentry *dbg_root_dir __read_mostly;
 static LIST_HEAD(log_list_head);
 static struct log_buffer_info *print_info;
 
+static bool chub_log_ready(struct contexthub_ipc_info *chub)
+{
+	return !atomic_read(&chub->atomic.chub_sleep) &&
+	       atomic_read(&chub->atomic.chub_status) == CHUB_ST_RUN &&
+	       ipc_logbuf_filled();
+}
+
 static int handle_log_kthread(void *arg)
 {
 	struct contexthub_ipc_info *chub = (struct contexthub_ipc_info *)arg;
 
 	while (!kthread_should_stop()) {
-		wait_event(chub->log.log_kthread_wait,
-			   !atomic_read(&chub->atomic.chub_sleep) &&
-			   atomic_read(&chub->atomic.chub_status) == CHUB_ST_RUN &&
-			   ipc_logbuf_filled());
+		/*
+		 * Sleep interruptibly as the A18's driver does: while the sensor
+		 * hub has no log this thread can wait for hours, and in D state it
+		 * counted in the load average and tripped the hung task check.
+		 */
+		wait_event_interruptible(chub->log.log_kthread_wait,
+			   chub_log_ready(chub));
+		if (!chub_log_ready(chub))
+			continue;
 		if (contexthub_get_token(chub)) { // lock for chub reset
 			chub_wait_event(&chub->event.reset_lock, WAIT_TIMEOUT_MS * 2);
 			continue;
