@@ -778,7 +778,13 @@ static int gpio_afc_probe(struct platform_device *pdev)
 	}
 #endif /* CONFIG_SEC_HICCUP */
 
-	ddata->ws = wakeup_source_register(&pdev->dev, "afc_wakelock");
+	/*
+	 * No parent device, as in the stock A13 4.19 driver: the source then
+	 * sits under /sys/devices/virtual/wakeup, which the ROM's SELinux
+	 * policy lets the suspend service read.  Under the gpio_afc device
+	 * its stats files are unlabeled and every read is denied.
+	 */
+	ddata->ws = wakeup_source_register(NULL, "afc_wakelock");
 	spin_lock_init(&ddata->spin_lock);
 	mutex_init(&ddata->mutex);
 	dev_set_drvdata(dev, ddata);
