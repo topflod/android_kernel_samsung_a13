@@ -393,6 +393,14 @@ struct himax_report_data {
 };
 
 struct himax_ts_data {
+	/*
+	 * Screen state from the framebuffer, used only while nothing has
+	 * written to the "enabled" node (ROMs without Samsung's input service).
+	 */
+	struct notifier_block fb_nb;
+	struct work_struct fb_work;
+	bool fb_screen_on;
+	bool sysinput_seen;
 	bool initialized;
 	bool suspended;
 	bool shutdown;

@@ -36,6 +36,7 @@
 
 #include <linux/pinctrl/consumer.h>
 #include <linux/platform_device.h>
+#include <linux/fb.h>
 #include <linux/gpio.h>
 #include <linux/kthread.h>
 #include <linux/interrupt.h>
@@ -3709,6 +3710,55 @@ static int ovt_stui_tsp_type(void)
 }
 #endif
 
+/*
+ * Samsung's ROM turns the touch off and on through the "enabled" node, from
+ * its input service. ROMs without that service never write it, so the chip
+ * stayed in the state it was in when the screen went off. Until the node is
+ * used once, follow the framebuffer of the main display instead, on a work
+ * item because a resume can load firmware.
+ */
+static void fb_follow_work(struct work_struct *work)
+{
+	struct ovt_tcm_hcd *tcm_hcd = container_of(work, struct ovt_tcm_hcd, fb_work);
+	struct device *dev = &tcm_hcd->pdev->dev;
+
+	if (READ_ONCE(tcm_hcd->sysinput_seen) || atomic_read(&tcm_hcd->shutdown))
+		return;
+
+	if (READ_ONCE(tcm_hcd->fb_screen_on)) {
+		if (tcm_hcd->lp_state != PWR_ON) {
+			ovt_tcm_early_resume(dev);
+			ovt_tcm_resume(dev);
+		}
+	} else if (tcm_hcd->lp_state == PWR_ON && !atomic_read(&tcm_hcd->firmware_flashing)) {
+		ovt_tcm_early_suspend(dev);
+		ovt_tcm_suspend(dev);
+	}
+}
+
+static int fb_follow_notifier_call(struct notifier_block *nb, unsigned long event, void *v)
+{
+	struct ovt_tcm_hcd *data = container_of(nb, struct ovt_tcm_hcd, fb_nb);
+	struct fb_event *evdata = v;
+	int blank;
+
+	if (event != FB_EVENT_BLANK || !evdata || !evdata->data || !evdata->info)
+		return NOTIFY_DONE;
+	if (evdata->info->node || READ_ONCE(data->sysinput_seen))
+		return NOTIFY_DONE;
+
+	blank = *(int *)evdata->data;
+	if (blank == FB_BLANK_UNBLANK)
+		WRITE_ONCE(data->fb_screen_on, true);
+	else if (blank == FB_BLANK_POWERDOWN)
+		WRITE_ONCE(data->fb_screen_on, false);
+	else
+		return NOTIFY_DONE;
+
+	queue_work(system_highpri_wq, &data->fb_work);
+	return NOTIFY_OK;
+}
+
 static int ovt_tcm_probe(struct platform_device *pdev)
 {
 	int retval;
@@ -3953,6 +4003,12 @@ static int ovt_tcm_probe(struct platform_device *pdev)
 	complete_all(&tcm_hcd->resume_done);
 
 	g_tcm_hcd = tcm_hcd;
+
+	tcm_hcd->fb_screen_on = true;
+	INIT_WORK(&tcm_hcd->fb_work, fb_follow_work);
+	smp_store_release(&tcm_hcd->fb_nb.notifier_call, fb_follow_notifier_call);
+	if (fb_register_client(&tcm_hcd->fb_nb))
+		input_err(true, tcm_hcd->pdev->dev.parent, "%s: no screen state notifier\n", __func__);
 #if IS_ENABLED(CONFIG_INPUT_SEC_SECURE_TOUCH)
 	if (sysfs_create_group(&tcm_hcd->input_dev->dev.kobj, &secure_attr_group) < 0)
 		input_err(true, tcm_hcd->pdev->dev.parent, "%s: do not make secure group\n", __func__);
@@ -4036,6 +4092,11 @@ static void ovt_tcm_remove(struct platform_device *pdev)
 
 	input_info(true, pdev->dev.parent, "%s\n", __func__);
 	atomic_set(&tcm_hcd->shutdown, 1);
+
+	if (tcm_hcd->fb_nb.notifier_call) {
+		fb_unregister_client(&tcm_hcd->fb_nb);
+		cancel_work_sync(&tcm_hcd->fb_work);
+	}
 
 	if (tcm_hcd->irq_enabled && bdata->irq_gpio >= 0) {
 		disable_irq(tcm_hcd->irq);

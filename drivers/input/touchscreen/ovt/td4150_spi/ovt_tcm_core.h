@@ -501,6 +501,14 @@ struct ovt_tcm_gesture_type {
 } __packed;
 
 struct ovt_tcm_hcd {
+	/*
+	 * Screen state from the framebuffer, used only while nothing has
+	 * written to the "enabled" node (ROMs without Samsung's input service).
+	 */
+	struct notifier_block fb_nb;
+	struct work_struct fb_work;
+	bool fb_screen_on;
+	bool sysinput_seen;
 	pid_t isr_pid;
 	atomic_t command_status;
 	atomic_t host_downloading;

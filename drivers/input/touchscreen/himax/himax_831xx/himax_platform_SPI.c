@@ -17,6 +17,7 @@
 #include "himax_platform_SPI.h"
 #include <linux/of.h>
 #include <linux/spi/spi.h>
+#include <linux/fb.h>
 
 
 int i2c_error_count;
@@ -1218,6 +1219,57 @@ static int tsp_panel_notification(struct notifier_block *n, unsigned long data, 
 
 #endif
 
+/*
+ * Samsung's ROM turns the touch off and on through the "enabled" node, from
+ * its input service. ROMs without that service never write it, so the chip
+ * stayed in the state it was in when the screen went off. Until the node is
+ * used once, follow the framebuffer of the main display instead, on a work
+ * item because a resume can load firmware.
+ */
+static void fb_follow_work(struct work_struct *work)
+{
+	struct himax_ts_data *ts = container_of(work, struct himax_ts_data, fb_work);
+
+	if (READ_ONCE(ts->sysinput_seen) || ts->shutdown)
+		return;
+	if (!ts->pdata->early_suspend || !ts->pdata->late_suspend ||
+	    !ts->pdata->early_resume || !ts->pdata->late_resume)
+		return;
+
+	if (READ_ONCE(ts->fb_screen_on)) {
+		if (ts->suspended) {
+			ts->pdata->early_resume(ts->dev);
+			ts->pdata->late_resume(ts->dev);
+		}
+	} else if (!ts->suspended) {
+		ts->pdata->early_suspend(ts->dev);
+		ts->pdata->late_suspend(ts->dev);
+	}
+}
+
+static int fb_follow_notifier_call(struct notifier_block *nb, unsigned long event, void *v)
+{
+	struct himax_ts_data *data = container_of(nb, struct himax_ts_data, fb_nb);
+	struct fb_event *evdata = v;
+	int blank;
+
+	if (event != FB_EVENT_BLANK || !evdata || !evdata->data || !evdata->info)
+		return NOTIFY_DONE;
+	if (evdata->info->node || READ_ONCE(data->sysinput_seen))
+		return NOTIFY_DONE;
+
+	blank = *(int *)evdata->data;
+	if (blank == FB_BLANK_UNBLANK)
+		WRITE_ONCE(data->fb_screen_on, true);
+	else if (blank == FB_BLANK_POWERDOWN)
+		WRITE_ONCE(data->fb_screen_on, false);
+	else
+		return NOTIFY_DONE;
+
+	queue_work(system_highpri_wq, &data->fb_work);
+	return NOTIFY_OK;
+}
+
 int himax_chip_common_probe(struct spi_device *spi)
 {
 	struct himax_ts_data *ts;
@@ -1291,6 +1343,11 @@ int himax_chip_common_probe(struct spi_device *spi)
 #if SEC_LPWG_DUMP
 	himax_lpwg_dump_buf_init();
 #endif
+	ts->fb_screen_on = true;
+	INIT_WORK(&ts->fb_work, fb_follow_work);
+	smp_store_release(&ts->fb_nb.notifier_call, fb_follow_notifier_call);
+	if (fb_register_client(&ts->fb_nb))
+		input_err(true, ts->dev, "%s: no screen state notifier\n", __func__);
 	return 0;
 
 err_alloc_data_failed:
@@ -1302,6 +1359,11 @@ err_alloc_gbuffer_failed:
 void himax_chip_common_remove(struct spi_device *spi)
 {
 	struct himax_ts_data *ts = spi_get_drvdata(spi);
+
+	if (ts->fb_nb.notifier_call) {
+		fb_unregister_client(&ts->fb_nb);
+		cancel_work_sync(&ts->fb_work);
+	}
 
 #if IS_ENABLED(CONFIG_USB_TYPEC_MANAGER_NOTIFIER)
 	manager_notifier_unregister(&ts->ccic_nb);
