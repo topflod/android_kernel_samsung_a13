@@ -491,6 +491,11 @@ static int contexthub_itmon_notifier(struct notifier_block *nb,
 	   (strstr(itmon_data->master, "CHUB") || strstr(itmon_data->master, "SHUB"))) {
 		nanohub_dev_info(data->dev, "%s: chub(%s) itmon detected: action:%d!!\n",
 			__func__, itmon_data->master, action);
+
+		/* The reset that is running loads the hub again anyway */
+		if (atomic_read(&data->atomic.in_reset))
+			return ITMON_SKIP_MASK;
+
 		if (atomic_read(&data->atomic.chub_status) == CHUB_ST_RUN) {
 			atomic_set(&data->atomic.chub_status, CHUB_ST_ITMON);
 			chub_dbg_dump_hw(data, CHUB_ERR_ITMON);
@@ -514,8 +519,12 @@ static int contexthub_panic_handler(struct notifier_block *nb,
 {
 	struct contexthub_ipc_info *chub = container_of(nb, struct contexthub_ipc_info, ext.panic_nb);
 
+	/* Reading an unpowered hub hangs the bus */
+	if (atomic_read(&chub->atomic.chub_status) == CHUB_ST_NO_POWER)
+		return NOTIFY_OK;
+
 #if IS_ENABLED(CONFIG_EXYNOS_MEMORY_LOGGER)
-	if (!chub->misc.itmon_dumped)
+	if (!chub->misc.itmon_dumped && chub->log.mlog.memlog_sram_chub)
 		memlog_do_dump(chub->log.mlog.memlog_sram_chub, MEMLOG_LEVEL_EMERG);
 #endif
 	chub_dbg_dump_ram(chub, CHUB_ERR_KERNEL_PANIC);
@@ -909,7 +918,7 @@ static int contexthub_alive(struct contexthub_ipc_info *ipc)
 
 static int contexthub_alive_noirq(struct contexthub_ipc_info *ipc)
 {
-	int cnt = 100;
+	int cnt = 10000;
 	int start_index;
 	unsigned int status;
 	int irq_num;
@@ -933,7 +942,7 @@ static int contexthub_alive_noirq(struct contexthub_ipc_info *ipc)
 
 	atomic_set(&ipc->event.chub_alive_lock.flag, 0);
 	while(cnt--) {
-		mdelay(1);
+		udelay(10);
 		status = ipc_hw_read_int_status_reg_all(base, rcv_mb_id);
 		if (status & (1 << irq_num)) {
 			ipc_hw_clear_int_pend_reg(base, rcv_mb_id, irq_num);

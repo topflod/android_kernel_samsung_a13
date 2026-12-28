@@ -307,6 +307,7 @@ struct chub_misc {
 	bool alive_mct;
 	u32 chub_dfs_gov;
 	bool itmon_dumped;
+	bool reset_retry;
 };
 
 struct chub_ext {

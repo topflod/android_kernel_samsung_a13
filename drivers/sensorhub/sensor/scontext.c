@@ -18,6 +18,7 @@
 #include "../comm/shub_comm.h"
 #include "../comm/shub_iio.h"
 #include "../utility/shub_utility.h"
+#include "../utility/shub_wakelock.h"
 #include "../sensormanager/shub_sensor.h"
 #include "../sensormanager/shub_sensor_manager.h"
 #include "../sensormanager/shub_sensor_type.h"
@@ -87,6 +88,10 @@ void shub_report_scontext_data(char *data, u32 data_len)
 		if (sensor) {
 			sensor->event_buffer.timestamp = get_current_timestamp();
 			sensor->event_buffer.received_timestamp = sensor->event_buffer.timestamp;
+			sensor->last_event_buffer.timestamp = sensor->event_buffer.timestamp;
+
+			/* long enough for Android to read the gesture */
+			shub_wake_lock_timeout(300);
 		}
 	}
 
@@ -192,6 +197,9 @@ int shub_scontext_send_cmd(const unsigned char *buf, int count)
 
 	if (buf[2] == SCONTEXT_AP_STATUS_LCD_ON || buf[2] == SCONTEXT_AP_STATUS_LCD_OFF)
 		shub_data->lcd_status = convert_status;
+
+	if (buf[2] == SCONTEXT_AP_STATUS_POW_CONNECTED || buf[2] == SCONTEXT_AP_STATUS_POW_DISCONNECTED)
+		shub_data->power_connect_state = convert_status;
 
 	return ret;
 }

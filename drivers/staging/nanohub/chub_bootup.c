@@ -14,6 +14,7 @@
 #include <linux/of.h>
 #include <linux/firmware.h>
 #include <linux/slab.h>
+#include <linux/vmalloc.h>
 #include <linux/soc/samsung/chub.h>
 #include "chub.h"
 #include "chub_exynos.h"
@@ -311,11 +312,16 @@ static void contexthub_imgloader_checker(struct imgloader_desc *desc, phys_addr_
 
 	if (ret) {
 		nanohub_dev_err(desc->dev, "request_firmware failed for checking after s2mpu verification failed\n");
-		release_firmware(entry);
 	} else {
 		int diff_check = 0, i;
-		void *sram_phy = ioremap(fw_phys_base, fw_mem_size);
-		uint8_t *sram = (uint8_t*)kmalloc(fw_bin_size, GFP_KERNEL);
+		void __iomem *sram_phy = ioremap(fw_phys_base, fw_mem_size);
+		uint8_t *sram = vmalloc(fw_bin_size);
+
+		if (!sram_phy || !sram || fw_bin_size > fw_mem_size ||
+		    fw_bin_size > entry->size) {
+			nanohub_dev_err(desc->dev, "cannot compare\n");
+			goto free;
+		}
 
 		memcpy_fromio(sram, sram_phy, fw_bin_size);
 
@@ -333,7 +339,10 @@ static void contexthub_imgloader_checker(struct imgloader_desc *desc, phys_addr_
 		else
 			nanohub_dev_warn(desc->dev, "has %d diff between chub sram and binary\n", diff_check);
 
-		iounmap(sram);
+free:
+		vfree(sram);
+		if (sram_phy)
+			iounmap(sram_phy);
 		release_firmware(entry);
 	}
 	nanohub_dev_warn(desc->dev, "===compare SRAM and F/W binary end===\n");
@@ -504,6 +513,7 @@ int contexthub_reset(struct contexthub_ipc_info *chub, bool force_load,
 	int trycnt = 0;
 	bool irq_disabled;
 
+	mutex_lock(&reset_mutex);
 #if IS_ENABLED(CONFIG_EXYNOS_SYSTEM_EVENT)
 	if (chub->ext.sysevent_dev) {
 		if (chub->ext.sysevent_status == NULL || chub->ext.sysevent_status == PTR_ERR) {
@@ -511,10 +521,10 @@ int contexthub_reset(struct contexthub_ipc_info *chub, bool force_load,
 					"sysevent_get doesn't called. skip this.\n");
 		} else {
 			sysevent_put((void *)chub->ext.sysevent_dev);
+			chub->ext.sysevent_status = NULL;
 		}
 	}
 #endif
-	mutex_lock(&reset_mutex);
 	nanohub_dev_info(chub->dev,
 			 "%s: force:%d, status:%d, in-reset:%d, err:%d, user:%d\n",
 			 __func__, force_load, atomic_read(&chub->atomic.chub_status),
@@ -522,7 +532,7 @@ int contexthub_reset(struct contexthub_ipc_info *chub, bool force_load,
 			 contexthub_read_token(chub));
 #if IS_ENABLED(CONFIG_EXYNOS_MEMORY_LOGGER)
 	/* debug dump */
-	if (!chub->misc.itmon_dumped) {
+	if (!chub->misc.itmon_dumped && !chub->misc.reset_retry) {
 		if (chub->log.mlog.memlog_sram_chub)
 			memlog_do_dump(chub->log.mlog.memlog_sram_chub, MEMLOG_LEVEL_EMERG);
 		else
@@ -623,11 +633,14 @@ int contexthub_reset(struct contexthub_ipc_info *chub, bool force_load,
 out:
 	if (ret) {
 		atomic_set(&chub->atomic.chub_status, CHUB_ST_RESET_FAIL);
+		chub->misc.reset_retry = true;
 		if (irq_disabled)
 			enable_irq(chub->irq.irq_mailbox);
 		nanohub_dev_err(chub->dev,
 				"%s: chub reset fail! should retry to reset (ret:%d), irq_disabled:%d\n",
 				__func__, ret, irq_disabled);
+	} else {
+		chub->misc.reset_retry = false;
 	}
 	msleep(100);		/* wakeup delay */
 	chub_wake_event(&chub->event.reset_lock);
@@ -635,7 +648,6 @@ out:
 	contexthub_notifier_call(chub, CHUB_FW_ST_ON);
 	enable_irq(chub->irq.irq_wdt);
 	chub_wake_unlock(chub->ws_reset);
-	mutex_unlock(&reset_mutex);
 #if IS_ENABLED(CONFIG_EXYNOS_SYSTEM_EVENT)
 	if (chub->ext.sysevent_dev) {
 		chub->ext.sysevent_status = sysevent_get("CHB");
@@ -643,6 +655,7 @@ out:
 			nanohub_warn("%s sysevent_get fail!", __func__);
 	}
 #endif
+	mutex_unlock(&reset_mutex);
 #if IS_ENABLED(CONFIG_EXYNOS_MEMORY_LOGGER)
 	if (chub->log.mlog.memlog_printf_chub)
 		memlog_sync_to_file(chub->log.mlog.memlog_printf_chub);
@@ -772,8 +785,8 @@ static void contexthub_select_os(struct contexthub_ipc_info *chub)
 	int ret;
 	u8 val = (u8)ipc_read_hw_value(IPC_VAL_HW_DEBUG);
 
-	if (!val) {
-		nanohub_dev_warn(chub->dev, "%s os number is invalid\n", __func__);
+	if (!val || val >= SENSOR_VARIATION) {
+		nanohub_dev_warn(chub->dev, "%s os number is invalid: %u\n", __func__, val);
 		val = 1;
 	}
 

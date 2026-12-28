@@ -204,6 +204,9 @@ static int init_sensorhub(void)
 
 	send_pm_state(shub_data->pm_status);
 	shub_send_status(shub_data->lcd_status);
+	/* the hub forgets the charger when it starts again */
+	if (shub_data->power_connect_state)
+		shub_send_status(shub_data->power_connect_state);
 	shub_send_status_with_buffer(SCREEN_STATE, buf[0], 2);
 	shub_send_status_with_buffer(SCREEN_STATE, buf[1], 2);
 
@@ -402,7 +405,7 @@ static int init_sensor_vdd(void)
 	if (prox_ldo_en >= 0) {
 		shub_infof("prox_ldo_en: %d", prox_ldo_en);
 
-		shub_data->sensor_ldo_en = prox_ldo_en;
+		shub_data->prox_ldo_en = prox_ldo_en;
 
 		ret = gpio_request(prox_ldo_en, "prox_ldo_en");
 		if (ret < 0) {

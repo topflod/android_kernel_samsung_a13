@@ -58,6 +58,10 @@ static int contexthub_ipc_notifier(struct notifier_block *nb, unsigned long val,
 {
 	struct contexthub_ipc_data *ipc_data = (struct contexthub_ipc_data *)data;
 
+	/* before the end of probe, or while the phone turns off */
+	if (!get_shub_data()->is_probe_done)
+		return 0;
+
 	shub_handle_recv_packet(ipc_data->data, ipc_data->size);
 	return 0;
 }
@@ -65,6 +69,9 @@ static int contexthub_ipc_notifier(struct notifier_block *nb, unsigned long val,
 static int contexthub_dump_notifier(struct notifier_block *nb, unsigned long val, void *data)
 {
 	struct contexthub_dump *dump_data = (struct contexthub_dump *)data;
+
+	if (!get_shub_data()->is_probe_done)
+		return 0;
 
 	shub_dump_write_file(dump_data->dump, dump_data->size, dump_data->reason);
 	return 0;
@@ -138,7 +145,7 @@ int sensorhub_shutdown(void)
 
 void sensorhub_fs_ready(void)
 {
-	if (contexthub_poweron_call() < 0)
+	if (contexthub_poweron_call())
 		shub_errf("contexthub power on failed");
 	else {
 		chub_state_nb.state = CHUB_FW_ST_POWERON;

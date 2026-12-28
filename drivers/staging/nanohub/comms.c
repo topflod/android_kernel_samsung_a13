@@ -396,6 +396,9 @@ static int nanohub_comms_tx_rx(struct nanohub_data *data,
 	return ret;
 }
 
+/* A hub that says "busy" this many times in a row does not come back alone */
+#define NANOHUB_BUSY_MAX	50
+
 int nanohub_comms_tx_rx_retrans(struct nanohub_data *data, uint32_t cmd,
 				const uint8_t *tx, uint8_t tx_len,
 				uint8_t *rx, size_t rx_len, bool user,
@@ -407,6 +410,7 @@ int nanohub_comms_tx_rx_retrans(struct nanohub_data *data, uint32_t cmd,
 	int ret;
 	uint32_t seq;
 	uint64_t boottime;
+	int busy_cnt = NANOHUB_BUSY_MAX;
 
 	if (pad == NULL)
 		return ERROR_NACK;
@@ -440,9 +444,14 @@ int nanohub_comms_tx_rx_retrans(struct nanohub_data *data, uint32_t cmd,
 		} else if (ret == ERROR_BUSY) {
 			usleep_range(RESEND_LONG_DELAY_US, RESEND_LONG_DELAY_US * 2);
 		}
-	} while ((ret == ERROR_BUSY) || (ret == ERROR_NACK && retrans_cnt >= 0));
+	} while ((ret == ERROR_BUSY && --busy_cnt > 0) ||
+		 (ret == ERROR_NACK && retrans_cnt >= 0));
 
 	packet_free(pad);
+
+	if (ret == ERROR_BUSY)
+		contexthub_reset(data->pdata->mailbox_client, true,
+				 CHUB_ERR_COMMS_BUSY);
 
 	return ret;
 }

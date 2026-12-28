@@ -80,6 +80,7 @@ struct shub_data_t {
 
 	u8 pm_status;
 	u8 lcd_status;
+	u8 power_connect_state;
 	u8 intent_screen_state;
 	u8 display_screen_state;
 

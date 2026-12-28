@@ -117,8 +117,10 @@ static int _shub_file_rw(char type, bool wait)
 		}
 	} else {
 		ret = wait_for_completion_timeout(&fm_done, msecs_to_jiffies(500));
-		if (!ret)
+		if (!ret) {
 			shub_errf("write_no_wait time out");
+			result = -EIO;
+		}
 	}
 
 	if (!ret) {
@@ -232,6 +234,8 @@ ssize_t shub_file_store(struct device *dev, struct device_attribute *attr, const
 		if (buf[0] == FM_READ && fm_msg.result > 0) {
 			fm_msg.rx_buf_size = fm_msg.result > sizeof(fm_msg.rx_buf) ?
 					     sizeof(fm_msg.rx_buf) : fm_msg.result;
+			/* never more than what was written */
+			fm_msg.rx_buf_size = min_t(size_t, fm_msg.rx_buf_size, size - 5);
 			memcpy(fm_msg.rx_buf, &buf[5], fm_msg.rx_buf_size);
 		}
 
