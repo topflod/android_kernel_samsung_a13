@@ -569,6 +569,8 @@ static int start_normal_boot(struct modem_ctl *mc)
 	if (ld->link_prepare_normal_boot)
 		ld->link_prepare_normal_boot(ld, mc->bootd);
 
+	reinit_completion(&mc->init_cmpl);
+
 	change_modem_state(mc, STATE_BOOTING);
 
 	if (ld->link_start_normal_boot) {
@@ -654,7 +656,10 @@ static int complete_normal_boot(struct modem_ctl *mc)
 		goto exit;
 	}
 
-	reinit_completion(&mc->init_cmpl);
+	/*
+	 * init_cmpl is reset in start_normal_boot(), before CP runs. A reset
+	 * here would lose a PHONE_START that has already come.
+	 */
 	remain = wait_for_completion_timeout(&mc->init_cmpl, MIF_INIT_TIMEOUT);
 	if (remain == 0) {
 		mif_err("T-I-M-E-O-U-T\n");

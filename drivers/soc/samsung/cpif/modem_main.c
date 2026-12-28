@@ -243,7 +243,7 @@ static int attach_devices(struct io_device *iod, struct device *dev)
 
 	if (!get_current_link(iod)) {
 		mif_err("%s->link == NULL\n", iod->name);
-		BUG();
+		return -EINVAL;
 	}
 
 	iod->ws = cpif_wake_lock_register(dev, iod->name);

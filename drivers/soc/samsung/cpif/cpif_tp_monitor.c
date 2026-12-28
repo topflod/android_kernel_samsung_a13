@@ -4,6 +4,9 @@
  *
  */
 
+#include <linux/netdevice.h>
+#include <net/netdev_rx_queue.h>
+#include <net/rps.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/ip.h>
@@ -1469,6 +1472,7 @@ static int tpmon_set_cpufreq(struct tpmon_data *data)
 			data->extra_data, qos_type, PM_QOS_DEFAULT_VALUE);
 #endif
 	}
+	cpufreq_cpu_put(policy);
 #endif /* CONFIG_CPU_FREQ */
 
 	return 0;

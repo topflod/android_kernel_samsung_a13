@@ -86,7 +86,9 @@ enum mem_iface_type {
 
 /*============================================================================*/
 #define MAX_SKB_TXQ_DEPTH		1024
-#define TX_PERIOD_MS			1	/* 1 ms */
+#define TX_PERIOD_MS			5	/* bulk data */
+#define TX_PERIOD_URGENT_MS		1	/* calls, TCP, short packets */
+#define TX_URGENT_LEN			256
 #define MAX_TX_BUSY_COUNT		1024
 #define BUSY_COUNT_MASK			0xF
 
@@ -299,6 +301,7 @@ struct mem_link_device {
 
 	struct hrtimer tx_timer;
 	struct hrtimer sbd_tx_timer;
+	atomic_t tx_urgent;
 	struct hrtimer sbd_print_timer;
 #if IS_ENABLED(CONFIG_CP_PKTPROC_UL)
 	struct hrtimer pktproc_tx_timer;

@@ -58,6 +58,7 @@ struct dm_direct {
 	int				req_pool_size;
 	/* Request pool for DM direct path */
 	struct list_head		req_pool;
+	spinlock_t			req_dm_lock;
 	/* Function pointer to notify request completion */
 	void (*check_status)(void *buf, int length, void *context);
 	/* Function pointer to notify dm function bind */
@@ -68,7 +69,10 @@ struct dm_direct {
 	void				*context;
 };
 
-static struct dm_direct dm_direct_path;
+static struct dm_direct dm_direct_path = {
+	.req_pool	= LIST_HEAD_INIT(dm_direct_path.req_pool),
+	.req_dm_lock	= __SPIN_LOCK_UNLOCKED(dm_direct_path.req_dm_lock),
+};
 static struct usb_request *g_dm_req;
 static int alloc_dm_direct_path(struct f_dm *dm);
 static void free_dm_direct_path(void);
@@ -365,6 +369,8 @@ dm_unbind(struct usb_configuration *c, struct usb_function *f)
 
 	usb_free_descriptors(f->fs_descriptors);
 	printk(KERN_DEBUG "usb: %s\n", __func__);
+
+	free_dm_direct_path();
 }
 
 /*
@@ -518,8 +524,15 @@ static void dm_req_complete(struct usb_ep *ep, struct usb_request *req)
 {
 	struct list_head *pool = &dm_direct_path.req_pool;
 	int status = req->status;
+	unsigned long flags;
+	bool stale = false;
 
-	list_add_tail(&req->list, pool);
+	spin_lock_irqsave(&dm_direct_path.req_dm_lock, flags);
+	if (dm_direct_path.dm)
+		list_add_tail(&req->list, pool);
+	else	/* the function went away while this one was queued */
+		stale = true;
+	spin_unlock_irqrestore(&dm_direct_path.req_dm_lock, flags);
 	atomic_dec(&dm_direct_path.queued_size);
 
 	switch (status) {
@@ -536,60 +549,60 @@ static void dm_req_complete(struct usb_ep *ep, struct usb_request *req)
 							req->context);
 		}
 	}
+
+	if (stale)
+		usb_ep_free_request(ep, req);
 }
 
 int usb_dm_request(void *buf, unsigned  int length)
 {
-	struct f_dm *dm = dm_direct_path.dm;
 	struct list_head *pool = &dm_direct_path.req_pool;
 	struct usb_request *req;
-	int ret, q_size;
+	struct usb_ep *in;
+	unsigned long flags;
+	int ret;
 
-	if (dm == NULL || list_empty(&dm_direct_path.req_pool)) {
-		q_size = atomic_read(&dm_direct_path.queued_size);
-		pr_err_ratelimited("[DM Direct Path] req_pool[%d] is full queued_size: %d\n",
-				dm_direct_path.req_pool_size, q_size);
-		pr_err_ratelimited("[DM Direct Path] Request pool is full or not initialized\n");
-		if (dm == NULL)
-			pr_err_ratelimited("[DM Direct Path] dm is NULL!!\n");
-		if (list_empty(&dm_direct_path.req_pool))
-			pr_err_ratelimited("[DM Direct Path] req_pool's list_empty!!\n");
-
-		return -EBUSY;
-	}
-
-	if (buf == NULL || length <= 0) {
+	if (buf == NULL || length == 0) {
 		pr_err("[DM Direct Path] Empty buffer!\n");
 		return -EINVAL;
 	}
 
-	q_size = atomic_read(&dm_direct_path.queued_size);
-	if ((dm_direct_path.req_pool_size - 1) == q_size) {
-		pr_err("[DM Direct Path] req_pool is full queued_size: %d\n",
-				q_size);
+	spin_lock_irqsave(&dm_direct_path.req_dm_lock, flags);
+	/* One request always stays back */
+	if (!dm_direct_path.dm || list_empty(pool) || list_is_singular(pool)) {
+		spin_unlock_irqrestore(&dm_direct_path.req_dm_lock, flags);
+		pr_err_ratelimited("[DM Direct Path] not ready or full (%d of %d)\n",
+				atomic_read(&dm_direct_path.queued_size),
+				dm_direct_path.req_pool_size);
 		return -EBUSY;
 	}
 
+	in = dm_direct_path.dm->port.in;
 	req = list_first_entry(pool, struct usb_request, list);
 	g_dm_req = req;
 
 	req->buf = buf;
 	req->length = length;
-	if ((length % dm->port.in->maxpacket) == 0)
-		req->zero = 1;
-	else
-		req->zero = 0;
+	req->zero = (length % in->maxpacket) == 0;
 	list_del(&req->list);
+	atomic_inc(&dm_direct_path.queued_size);
+	spin_unlock_irqrestore(&dm_direct_path.req_dm_lock, flags);
 
-	ret = usb_ep_queue(dm->port.in, req, GFP_ATOMIC);
+	ret = usb_ep_queue(in, req, GFP_ATOMIC);
 	if (ret < 0) {
 		pr_err_ratelimited("[DM Direct Path] usb_ep_queue fail!(%d)\n", ret);
-		list_add(&req->list, pool);
+		atomic_dec(&dm_direct_path.queued_size);
+
+		spin_lock_irqsave(&dm_direct_path.req_dm_lock, flags);
+		if (dm_direct_path.dm) {
+			list_add(&req->list, pool);
+			req = NULL;
+		}
+		spin_unlock_irqrestore(&dm_direct_path.req_dm_lock, flags);
+		if (req)
+			usb_ep_free_request(in, req);
 		return -EIO;
 	}
-
-	/* Set queued size for debugging */
-	atomic_inc(&dm_direct_path.queued_size);
 
 	return 0;
 }
@@ -615,6 +628,8 @@ EXPORT_SYMBOL_GPL(init_dm_direct_path);
 static int alloc_dm_direct_path(struct f_dm *dm)
 {
 	struct usb_request *req;
+	unsigned long flags;
+	LIST_HEAD(reqs);
 	int i, ret = 0;
 
 	if (dm_direct_path.req_pool_size == 0) {
@@ -625,44 +640,48 @@ static int alloc_dm_direct_path(struct f_dm *dm)
 	pr_info("[DM Direct Path] Allocation req for DM Direct Path size %d\n",
 			dm_direct_path.req_pool_size);
 
-	dm_direct_path.dm = dm;
-	INIT_LIST_HEAD(&dm_direct_path.req_pool);
-	atomic_set(&dm_direct_path.queued_size, 0);
-
 	for (i = 0; i < dm_direct_path.req_pool_size; i++) {
 		req = usb_ep_alloc_request(dm->port.in, GFP_KERNEL);
 		if (!req) {
 			pr_err("can't alloc request for dm direct path!\n");
-			return -ENOMEM;
+			ret = -ENOMEM;
+			break;
 		}
 
 		req->complete = dm_req_complete;
 		req->context = dm_direct_path.context;
 
-		list_add_tail(&req->list, &dm_direct_path.req_pool);
+		list_add_tail(&req->list, &reqs);
 	}
 
-	return ret;
+	spin_lock_irqsave(&dm_direct_path.req_dm_lock, flags);
+	list_splice_tail(&reqs, &dm_direct_path.req_pool);
+	dm_direct_path.dm = dm;
+	spin_unlock_irqrestore(&dm_direct_path.req_dm_lock, flags);
 
+	return ret;
 }
 
 static void free_dm_direct_path(void)
 {
-	struct f_dm *dm = dm_direct_path.dm;
-	struct usb_request *req;
-	struct list_head *req_pool;
+	struct usb_request *req, *next;
+	unsigned long flags;
+	struct f_dm *dm;
+	LIST_HEAD(reqs);
 
-	if (dm_direct_path.dm == NULL) {
-		pr_err("[DM Direct Path] dm_direct_path is not allocated!\n");
+	spin_lock_irqsave(&dm_direct_path.req_dm_lock, flags);
+	dm = dm_direct_path.dm;
+	dm_direct_path.dm = NULL;
+	list_splice_init(&dm_direct_path.req_pool, &reqs);
+	spin_unlock_irqrestore(&dm_direct_path.req_dm_lock, flags);
+
+	if (!dm) {
+		pr_debug("[DM Direct Path] dm_direct_path is not allocated!\n");
 		return;
 	}
 	pr_info("[DM Direct Path] Free req for DM Direct Path.\n");
 
-	req_pool = &dm_direct_path.req_pool;
-	dm_direct_path.dm = NULL;
-
-	while (!list_empty(&dm_direct_path.req_pool)) {
-		req = list_entry(req_pool->next, struct usb_request, list);
+	list_for_each_entry_safe(req, next, &reqs, list) {
 		list_del(&req->list);
 		usb_ep_free_request(dm->port.in, req);
 	}

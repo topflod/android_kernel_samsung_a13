@@ -37,6 +37,7 @@ static int vnet_open(struct net_device *ndev)
 	struct io_device *iod = (struct io_device *)vnet->iod;
 	struct modem_shared *msd = iod->msd;
 	struct link_device *ld;
+	unsigned long flags;
 	int ret;
 
 	atomic_inc(&iod->opened);
@@ -52,9 +53,21 @@ static int vnet_open(struct net_device *ndev)
 			}
 		}
 	}
-	list_add(&iod->node_ndev, &iod->msd->activated_ndev_list);
+
+	spin_lock_irqsave(&msd->active_list_lock, flags);
+	list_add(&iod->node_ndev, &msd->activated_ndev_list);
+	spin_unlock_irqrestore(&msd->active_list_lock, flags);
 
 	netif_start_queue(ndev);
+
+	/* The modem may have asked for a stop before this interface was up */
+	ld = get_current_link(iod);
+	if (ld) {
+		spin_lock_irqsave(&ld->netif_lock, flags);
+		if (atomic_read(&ld->netif_stopped))
+			netif_stop_subqueue(ndev, 0);
+		spin_unlock_irqrestore(&ld->netif_lock, flags);
+	}
 
 	mif_info("%s (opened %d) by %s\n",
 		iod->name, atomic_read(&iod->opened), current->comm);
@@ -68,6 +81,7 @@ static int vnet_stop(struct net_device *ndev)
 	struct io_device *iod = (struct io_device *)vnet->iod;
 	struct modem_shared *msd = iod->msd;
 	struct link_device *ld;
+	unsigned long flags;
 
 	if (atomic_dec_and_test(&iod->opened))
 		skb_queue_purge(&iod->sk_rx_q);
@@ -77,9 +91,9 @@ static int vnet_stop(struct net_device *ndev)
 			ld->terminate_comm(ld, iod);
 	}
 
-	spin_lock(&msd->active_list_lock);
+	spin_lock_irqsave(&msd->active_list_lock, flags);
 	list_del(&iod->node_ndev);
-	spin_unlock(&msd->active_list_lock);
+	spin_unlock_irqrestore(&msd->active_list_lock, flags);
 	netif_stop_queue(ndev);
 
 	mif_info("%s (opened %d) by %s\n",

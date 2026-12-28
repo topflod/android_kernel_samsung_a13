@@ -234,6 +234,7 @@ struct  packet_filter_table {
 #define MAX_IOD_RXQ_LEN		2048
 
 
+#define IPv4			4
 #define IPv6			6
 #define SOURCE_MAC_ADDR		{0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC}
 

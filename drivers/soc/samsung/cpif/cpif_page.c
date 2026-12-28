@@ -76,6 +76,9 @@ struct cpif_page_pool *cpif_page_pool_create(u64 num_page, u64 page_size)
 
 	pool->page_size = page_size;
 	pool->page_order = get_order(page_size);
+	/* cpif_page_pool_delete() has to find what was allocated so far */
+	pool->recycling_page_arr = rpage_arr;
+	pool->rpage_arr_len = num_page;
 
 	mif_info("num_page: %llu page_size: %llu page_order: %llu\n",
 			num_page, page_size, pool->page_order);
@@ -90,7 +93,7 @@ struct cpif_page_pool *cpif_page_pool_create(u64 num_page, u64 page_size)
 		cur->page = __dev_alloc_pages(GFP_KERNEL | CPIF_GFP_MASK, pool->page_order);
 		if (unlikely(!cur->page)) {
 			mif_err("failed to get page\n");
-			cur->usable = false;
+			kvfree(cur);
 			goto fail;
 		}
 		cur->usable = true;
@@ -106,10 +109,8 @@ struct cpif_page_pool *cpif_page_pool_create(u64 num_page, u64 page_size)
 	tmp_page->offset = 0;
 	tmp_page->usable = false;
 
-	pool->recycling_page_arr = rpage_arr;
 	pool->tmp_page = tmp_page;
 	pool->rpage_arr_idx = 0;
-	pool->rpage_arr_len = num_page;
 
 	return pool;
 

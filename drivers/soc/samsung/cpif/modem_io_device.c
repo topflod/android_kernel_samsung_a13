@@ -77,7 +77,7 @@ static ssize_t waketime_store(struct device *dev,
 		unsigned int i;
 
 #if IS_ENABLED(CONFIG_CH_EXTENSION)
-		for (i = SIPC_CH_EX_ID_PDP_0; i <= SIPC_CH_EX_ID_PDP_MAX; i++) {
+		for (i = SIPC_CH_EX_ID_PDP_0; i < SIPC_CH_EX_ID_PDP_MAX; i++) {
 #else
 		for (i = SIPC_CH_ID_PDP_0; i < SIPC_CH_ID_BT_DUN; i++) {
 #endif
@@ -484,8 +484,13 @@ static int rx_multi_pdp(struct sk_buff *skb)
 	iphdr = (struct iphdr *)skb->data;
 	if (iphdr->version == IPv6)
 		skb->protocol = htons(ETH_P_IPV6);
-	else
+	else if (iphdr->version == IPv4)
 		skb->protocol = htons(ETH_P_IP);
+	else {
+		mif_err_limited("%s: ERR! IP version %u\n",
+				iod->name, iphdr->version);
+		return -EINVAL;
+	}
 
 #ifdef DEBUG_MODEM_IF_IP_DATA
 	print_ipv4_packet(skb->data, RX);

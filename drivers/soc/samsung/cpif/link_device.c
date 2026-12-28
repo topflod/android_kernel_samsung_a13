@@ -4,6 +4,8 @@
  *
  */
 
+#include <linux/ip.h>
+#include <linux/ipv6.h>
 #include <linux/of.h>
 #include <linux/irq.h>
 #include <linux/time.h>
@@ -904,6 +906,40 @@ static int tx_frames_to_dev(struct mem_link_device *mld,
 	return (ret < 0) ? ret : tx_bytes;
 }
 
+/*
+ * How long to wait before a full ring is tried again. Bulk uploads can wait
+ * longer than a call, a TCP reply or a short packet.
+ */
+static ktime_t tx_period(struct mem_link_device *mld)
+{
+	unsigned int ms = mld->tx_period_ms;
+
+	if (atomic_xchg(&mld->tx_urgent, 0))
+		ms = min_t(unsigned int, ms, TX_PERIOD_URGENT_MS);
+
+	return ms_to_ktime(ms);
+}
+
+static bool tx_is_urgent(u8 ch, struct sk_buff *skb)
+{
+	struct io_device *iod = skbpriv(skb)->iod;
+
+	if (iod->io_typ != IODEV_NET || skb->len <= TX_URGENT_LEN)
+		return true;
+
+	if (skbpriv(skb)->lnk_hdr)
+		return false;
+
+	switch (ip_hdr(skb)->version) {
+	case 4:
+		return ip_hdr(skb)->protocol != IPPROTO_UDP;
+	case 6:
+		return ipv6_hdr(skb)->nexthdr != IPPROTO_UDP;
+	}
+
+	return true;
+}
+
 static enum hrtimer_restart tx_timer_func(struct hrtimer *timer)
 {
 	struct mem_link_device *mld;
@@ -966,7 +1002,7 @@ static enum hrtimer_restart tx_timer_func(struct hrtimer *timer)
 
 exit:
 	if (need_schedule) {
-		ktime_t ktime = ktime_set(0, mld->tx_period_ms * NSEC_PER_MSEC);
+		ktime_t ktime = tx_period(mld);
 
 		hrtimer_start(timer, ktime, HRTIMER_MODE_REL);
 	}
@@ -1023,7 +1059,7 @@ static int tx_func(struct mem_link_device *mld, struct hrtimer *timer,
 
 exit:
 	if (need_schedule) {
-		ktime_t ktime = ktime_set(0, mld->tx_period_ms * NSEC_PER_MSEC);
+		ktime_t ktime = tx_period(mld);
 
 		hrtimer_start(timer, ktime, HRTIMER_MODE_REL);
 
@@ -1047,8 +1083,10 @@ static inline void start_tx_timer(struct mem_link_device *mld,
 	spin_unlock_irqrestore(&mc->lock, flags);
 
 	spin_lock_irqsave(&mc->tx_timer_lock, flags);
-	if (!hrtimer_is_queued(timer)) {
-		ktime_t ktime = ktime_set(0, mld->tx_period_ms * NSEC_PER_MSEC);
+	if (!hrtimer_is_queued(timer) ||
+	    (atomic_read(&mld->tx_urgent) &&
+	     ktime_to_ms(hrtimer_get_remaining(timer)) >= TX_PERIOD_URGENT_MS)) {
+		ktime_t ktime = tx_period(mld);
 
 		hrtimer_start(timer, ktime, HRTIMER_MODE_REL);
 	}
@@ -1182,7 +1220,7 @@ static enum hrtimer_restart sbd_tx_timer_func(struct hrtimer *timer)
 
 exit:
 	if (need_schedule) {
-		ktime_t ktime = ktime_set(0, mld->tx_period_ms * NSEC_PER_MSEC);
+		ktime_t ktime = tx_period(mld);
 
 		hrtimer_start(timer, ktime, HRTIMER_MODE_REL);
 	}
@@ -1238,7 +1276,7 @@ static int sbd_tx_func(struct mem_link_device *mld, struct hrtimer *timer,
 
 exit:
 	if (need_schedule) {
-		ktime_t ktime = ktime_set(0, mld->tx_period_ms * NSEC_PER_MSEC);
+		ktime_t ktime = tx_period(mld);
 
 		hrtimer_start(timer, ktime, HRTIMER_MODE_REL);
 		return -1;
@@ -1298,7 +1336,7 @@ static enum hrtimer_restart pktproc_tx_timer_func(struct hrtimer *timer)
 	}
 
 	if (need_schedule) {
-		ktime_t ktime = ktime_set(0, mld->tx_period_ms * NSEC_PER_MSEC);
+		ktime_t ktime = tx_period(mld);
 
 		hrtimer_start(timer, ktime, HRTIMER_MODE_REL);
 	}
@@ -1389,6 +1427,9 @@ static int xmit_ipc_to_rb(struct mem_link_device *mld, u8 ch,
 		skb->len = min_t(int, skb->len, rb->buff_size);
 		ret = skb->len;
 
+		if (tx_is_urgent(ch, skb))
+			atomic_set(&mld->tx_urgent, 1);
+
 		skb_queue_tail(skb_txq, skb);
 
 		if (hrtimer_active(&mld->sbd_tx_timer)) {
@@ -1448,6 +1489,9 @@ static int xmit_ipc_to_dev(struct mem_link_device *mld, u8 ch, struct sk_buff *s
 		ret = -EBUSY;
 	} else {
 		ret = skb->len;
+
+		/* only FMT and RFS control messages use this link */
+		atomic_set(&mld->tx_urgent, 1);
 
 		skb_queue_tail(skb_txq, skb);
 
@@ -4544,11 +4588,10 @@ struct link_device *create_link_device(struct platform_device *pdev, u32 link_ty
 #endif
 
 #if IS_ENABLED(CONFIG_CPIF_TP_MONITOR)
+	/* The modem works without the monitor */
 	err = tpmon_create(pdev, ld);
-	if (err < 0) {
+	if (err < 0)
 		mif_err("tpmon_create() error %d\n", err);
-		goto error;
-	}
 #endif
 
 	/* sysfs */

@@ -350,7 +350,7 @@ static int gnss_mbox_probe(struct platform_device *pdev)
 	irq = platform_get_irq(pdev, 0);
 
 	ret = devm_request_irq(dev, irq, gnss_mbox_handler,
-				IRQF_ONESHOT, pdev->name, &_gnss_mbox[id]);
+				0, pdev->name, &_gnss_mbox[id]);
 	if (ret) {
 		gif_err("Can't request %s interrupt!!!\n", pdev->name);
 		return -EIO;
@@ -361,6 +361,9 @@ static int gnss_mbox_probe(struct platform_device *pdev)
 
 	gnss_mbox_writel(id, 0xFFFF0000, EXYNOS_MBOX_INTMR0);
 	gif_info("id:%d intmr0:0x%08x\n", id, gnss_mbox_readl(id, EXYNOS_MBOX_INTMR0));
+
+	if (enable_irq_wake(irq))
+		gif_err("GNSS messages can not wake the phone\n");
 
 	gif_info("---\n");
 

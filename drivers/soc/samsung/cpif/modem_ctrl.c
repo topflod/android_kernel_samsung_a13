@@ -85,8 +85,7 @@ int modem_ctrl_check_offset_data(struct modem_ctl *mc)
 	return 0;
 
 data_error:
-	mif_err("offset data is damaged\n");
-	panic("CPIF shmem offset data is damaged\n");
+	mif_err("CPIF shmem offset data is damaged\n");
 	return -EFAULT;
 }
 
