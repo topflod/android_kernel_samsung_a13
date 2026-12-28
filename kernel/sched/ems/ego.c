@@ -62,6 +62,8 @@ struct ego_policy {
 	int			dis_buck_share;	/* ignore buck-share when computing energy */
 	int			pelt_boost;	/* dynamic changed boost */
 	int			htask_boost;	/* tunable boost */
+	int			htask_margin;	/* margin for a heavy task, percent */
+	unsigned int		htask_min_freq;	/* least clock for a heavy task */
 	int			pelt_margin;
 	int			split_pelt_margin;
 	unsigned int		split_pelt_margin_freq;
@@ -72,6 +74,19 @@ struct ego_policy {
 
 	bool			build_somac_wall;
 	unsigned int		somac_wall;
+
+	/* the higher the clock, the later and the smaller the next step up */
+	bool			step_latency_enable;
+	bool			step_margin_enable;
+	int			step_latency[EGO_STEPS];	/* ms */
+	unsigned int		step_latency_freq[EGO_STEPS];
+	int			step_margin[EGO_STEPS];		/* percent */
+	unsigned int		step_margin_freq[EGO_STEPS];
+	unsigned long		prev_util;
+
+	unsigned int		flags;		/* of the last update */
+	bool			busy;		/* overload, no small steps now */
+	bool			quick_rampup;
 
 	struct kobject		kobj;
 };
@@ -92,6 +107,10 @@ struct ego_cpu {
 	unsigned long		boosted_util;	/* current boosted util */
 
 	unsigned long		min_cap;
+
+	/* clamps at the last change of the clock */
+	unsigned int		uclamp_min;
+	unsigned int		uclamp_max;
 
 	/* idle state */
 	struct ego_idle		idle;
@@ -122,6 +141,18 @@ get_diff_num_levels(struct cpufreq_policy *policy, unsigned int freq)
 	return abs(index1 - index2);
 }
 
+/* which of the EGO_STEPS clock ranges is this */
+static int ego_step(const unsigned int *step_freq, unsigned int freq)
+{
+	int i;
+
+	for (i = 1; i < EGO_STEPS; i++)
+		if (freq < step_freq[i])
+			return i - 1;
+
+	return EGO_STEPS - 1;
+}
+
 #define ESG_MAX_DELAY_PERIODS 5
 /*
  * Return true if we can delay frequency update because the requested frequency
@@ -134,17 +165,38 @@ get_diff_num_levels(struct cpufreq_policy *policy, unsigned int freq)
  * wait 5 ticks for it to take effect.
  */
 static bool ego_postpone_freq_update(struct ego_policy *egp,
-				u64 time, unsigned int target_freq)
+				u64 time, unsigned int *next_freq)
 {
-	unsigned int diff_num_levels, num_periods, elapsed, margin;
+	unsigned int diff_num_levels, num_periods, margin;
+	unsigned int target_freq = *next_freq;
+	u64 elapsed;
+	int step;
 
-	if (egp->need_freq_update)
+	if (egp->need_freq_update || egp->quick_rampup || egp->busy)
 		return false;
 
 	elapsed = time - egp->last_freq_update_time;
 
-	if (egp->policy->cur < target_freq)
-		return elapsed < egp->up_rate_limit_ns;
+	if (egp->policy->cur < target_freq) {
+		if (!egp->step_latency_enable)
+			return elapsed < egp->up_rate_limit_ns;
+
+		step = ego_step(egp->step_latency_freq, target_freq);
+		if (elapsed >= egp->step_latency[step] * NSEC_PER_MSEC)
+			return false;
+
+		/*
+		 * Too early for this step, but the clock is still below the
+		 * first one of it: go there now and further later.
+		 */
+		if (step && egp->step_latency_freq[step] > egp->policy->cur &&
+		    elapsed >= egp->step_latency[0] * NSEC_PER_MSEC) {
+			*next_freq = egp->step_latency_freq[step];
+			return false;
+		}
+
+		return true;
+	}
 
 	margin  = egp->freq_update_delay_ns >> 2;
 	num_periods = (elapsed + margin) / egp->freq_update_delay_ns;
@@ -339,7 +391,7 @@ static int ego_mode_update_callback(struct notifier_block *nb,
 {
 	struct emstune_set *cur_set = (struct emstune_set *)v;
 	struct ego_policy *egp;
-	int cpu;
+	int cpu, i;
 
 	for_each_possible_cpu(cpu) {
 		if (cpu != cpumask_first(ems_coregroup_mask(cpu)))
@@ -361,6 +413,22 @@ static int ego_mode_update_callback(struct notifier_block *nb,
 				cur_set->cpufreq_gov.split_up_rate_limit_freq[cpu];
 		egp->down_rate_limit_ns = cur_set->cpufreq_gov.down_rate_limit * NSEC_PER_MSEC;
 		egp->dis_buck_share = cur_set->cpufreq_gov.dis_buck_share[cpu];
+
+		egp->htask_margin = cur_set->cpufreq_gov.htask_margin[cpu];
+		egp->htask_min_freq = cur_set->cpufreq_gov.htask_min_freq[cpu];
+
+		for (i = 0; i < EGO_STEPS; i++) {
+			egp->step_latency[i] = clamp(
+				cur_set->cpufreq_gov.step_latency[cpu][i], 1, 20);
+			egp->step_latency_freq[i] =
+				cur_set->cpufreq_gov.step_latency_freq[cpu][i];
+			egp->step_margin[i] = clamp(
+				cur_set->cpufreq_gov.step_margin[cpu][i], 0, 25);
+			egp->step_margin_freq[i] =
+				cur_set->cpufreq_gov.step_margin_freq[cpu][i];
+		}
+		egp->step_latency_enable = cur_set->cpufreq_gov.step_latency_enable;
+		egp->step_margin_enable = cur_set->cpufreq_gov.step_margin_enable;
 	}
 
 	return NOTIFY_OK;
@@ -436,9 +504,52 @@ static unsigned int ego_resolve_freq_wo_clamp(struct cpufreq_policy *policy,
 	return policy->freq_table[index].frequency;
 }
 
+#define QUICK_RATE_LIMIT_NS	NSEC_PER_MSEC
+
+/* a heavy task was queued, or a task with another clamp came or went */
+static bool ego_need_quick_rampup(struct ego_policy *egp)
+{
+	int cpu;
+
+	if (egp->flags & EGO_HEAVY_TASK)
+		return true;
+
+#ifdef CONFIG_UCLAMP_TASK
+	if (!uclamp_is_used())
+		return false;
+
+	for_each_cpu(cpu, egp->policy->cpus) {
+		struct ego_cpu *egc = &per_cpu(ego_cpu, cpu);
+
+		if (egc->uclamp_min != uclamp_rq_get(cpu_rq(cpu), UCLAMP_MIN) ||
+		    egc->uclamp_max != uclamp_rq_get(cpu_rq(cpu), UCLAMP_MAX))
+			return true;
+	}
+#endif
+
+	return false;
+}
+
+static void ego_save_uclamp(struct ego_policy *egp)
+{
+#ifdef CONFIG_UCLAMP_TASK
+	int cpu;
+
+	for_each_cpu(cpu, egp->policy->cpus) {
+		struct ego_cpu *egc = &per_cpu(ego_cpu, cpu);
+
+		egc->uclamp_min = uclamp_rq_get(cpu_rq(cpu), UCLAMP_MIN);
+		egc->uclamp_max = uclamp_rq_get(cpu_rq(cpu), UCLAMP_MAX);
+	}
+#endif
+}
+
 static bool ego_should_update_freq(struct ego_policy *egp, u64 time)
 {
 	s64 delta_ns, rate_limit_ns;
+
+	egp->busy = sysbusy_activated();
+	egp->quick_rampup = false;
 
 	/*
 	 * Since cpufreq_update_util() is called with rq->lock held for
@@ -472,13 +583,31 @@ static bool ego_should_update_freq(struct ego_policy *egp, u64 time)
 	 * The exact rate limit will be considered in ego_postpone_freq_update().
 	 */
 	rate_limit_ns = min(egp->up_rate_limit_ns, egp->down_rate_limit_ns);
+	if (egp->step_latency_enable)
+		rate_limit_ns = min_t(s64, egp->step_latency[0] * NSEC_PER_MSEC,
+				      egp->down_rate_limit_ns);
 
-	return delta_ns >= rate_limit_ns;
+	if (delta_ns >= rate_limit_ns)
+		return true;
+
+	/* not more often than this, the clock is set by the PM firmware */
+	if (delta_ns >= QUICK_RATE_LIMIT_NS && ego_need_quick_rampup(egp)) {
+		egp->quick_rampup = true;
+		return true;
+	}
+
+	return false;
 }
 
 static void ego_update_pelt_margin(struct ego_policy *egp, u64 time,
 				   unsigned int next_freq)
 {
+	if (egp->step_margin_enable) {
+		egp->pelt_margin =
+			egp->step_margin[ego_step(egp->step_margin_freq, next_freq)];
+		return;
+	}
+
 	if (next_freq < egp->split_pelt_margin_freq)
 		egp->pelt_margin = DEFAULT_PELT_MARGIN;
 	else
@@ -504,6 +633,8 @@ static void ego_update_freq_variant_param(struct ego_policy *egp, u64 time,
 static bool ego_request_freq_change(struct ego_policy *egp, u64 time,
 				   unsigned int next_freq)
 {
+	ego_save_uclamp(egp);
+
 	if (!egp->need_freq_update) {
 		if (egp->policy->cur == next_freq)
 			return false;
@@ -554,7 +685,32 @@ static inline unsigned long
 ego_map_util_freq(struct ego_policy *egp, unsigned long util,
 		  unsigned long freq, unsigned long cap)
 {
-	return ((freq * (100 + egp->pelt_margin)) / 100) * util / cap;
+	unsigned long next;
+	int cur, step;
+
+	if (!egp->step_margin_enable || egp->busy) {
+		int margin = egp->busy ? DEFAULT_PELT_MARGIN : egp->pelt_margin;
+
+		return ((freq * (100 + margin)) / 100) * util / cap;
+	}
+
+	next = ((freq * (100 + egp->pelt_margin)) / 100) * util / cap;
+
+	/*
+	 * The margin belongs to the range the clock is in now. With the smaller
+	 * margin of the range above, the clock there would be lower than it is
+	 * here, and the clock would jump back and forth: stop at the border.
+	 */
+	cur = ego_step(egp->step_margin_freq, egp->policy->cur);
+	step = ego_step(egp->step_margin_freq, next);
+	if (step > cur)
+		next = egp->step_margin_freq[step];
+	else if (cur && egp->prev_util <= util && next < egp->step_margin_freq[cur])
+		next = egp->step_margin_freq[cur];
+
+	egp->prev_util = util;
+
+	return next;
 }
 
 /**
@@ -966,6 +1122,22 @@ static int get_boost_pelt_util(int capacity, int util, int boost)
 	return util + margin;
 }
 
+/* a CPU with a heavy task of the app in use gets a least clock and a margin */
+static unsigned long ego_heavy_task_util(struct ego_policy *egp, int cpu,
+					 unsigned long util)
+{
+	unsigned long min_util;
+
+	if (!egp->htask_margin || !profile_get_htask_ratio(cpu))
+		return util;
+
+	/* 80 %: the margin of 25 % comes on top when the clock is looked up */
+	min_util = mult_frac(arch_scale_cpu_capacity(cpu), egp->htask_min_freq,
+			     egp->policy->cpuinfo.max_freq) * 80 / 100;
+
+	return max(min_util, util + util * egp->htask_margin / 100);
+}
+
 static unsigned int ego_next_freq_shared(struct ego_cpu *egc, u64 time)
 {
 	struct ego_policy *egp = egc->egp;
@@ -982,6 +1154,8 @@ static unsigned int ego_next_freq_shared(struct ego_cpu *egc, u64 time)
 		cpu_boosted_util = freqboost_cpu_boost(cpu, cpu_util);
 		cpu_boosted_util = max(cpu_boosted_util,
 					heavytask_cpu_boost(cpu, cpu_util, egp->htask_boost));
+		cpu_boosted_util = max(cpu_boosted_util,
+					ego_heavy_task_util(egp, cpu, cpu_util));
 		cpu_boosted_util = get_boost_pelt_util(capacity_cpu(cpu),
 					cpu_boosted_util, egp->pelt_boost);
 		egc->boosted_util = cpu_boosted_util;
@@ -1017,16 +1191,18 @@ ego_update_shared(struct update_util_data *hook, u64 time, unsigned int flags)
 	egc->last_update = time;
 	ignore_dl_rate_limit(egc, egp);
 
-	if (egc->iowait_boost || egp->limits_changed)
+	if (egc->iowait_boost || egp->limits_changed || (flags & EGO_HEAVY_TASK))
 		raw_spin_lock(&egp->update_lock);
 	else
 		if (!raw_spin_trylock(&egp->update_lock))
 			return;
 
+	egp->flags = flags;
+
 	if (ego_should_update_freq(egp, time)) {
 		next_f = ego_next_freq_shared(egc, time);
 
-		if (ego_postpone_freq_update(egp, time, next_f))
+		if (ego_postpone_freq_update(egp, time, &next_f))
 			goto out;
 
 		if (egp->policy->fast_switch_enabled)

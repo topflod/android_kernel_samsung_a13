@@ -76,6 +76,7 @@ enum task_cgroup {
 #define RQ_AVD1_7(rq)			(rq->android_vendor_data1[7])
 #define RQ_AVD1_8(rq)			(rq->android_vendor_data1[8])
 #define RQ_AVD1_9(rq)			(rq->android_vendor_data1[9])
+#define RQ_AVD1_10(rq)			(rq->android_vendor_data1[10])
 #define TASK_AVD1_1(task)		(task->android_vendor_data1[1])
 #define TASK_AVD1_2(task)		(task->android_vendor_data1[2])
 #define TASK_AVD1_3(task)		(task->android_vendor_data1[3])
@@ -91,6 +92,10 @@ enum task_cgroup {
 #define TASK_AVD1_55(task)		(task->android_vendor_data1[55])
 #define TASK_AVD1_56(task)		(task->android_vendor_data1[56])
 #define TASK_AVD1_57(task)		(task->android_vendor_data1[57])
+#define TASK_AVD1_58(task)		(task->android_vendor_data1[58])
+#define TASK_AVD1_59(task)		(task->android_vendor_data1[59])
+#define TASK_AVD1_60(task)		(task->android_vendor_data1[60])
+#define TASK_AVD1_61(task)		(task->android_vendor_data1[61])
 
 /* support flag-handling for EMS */
 #define EMS_PF_GET(task)		TASK_AVD1_2(task)
@@ -118,11 +123,23 @@ enum task_cgroup {
 #define ems_somac_dequeued(rq)		(RQ_AVD1_5(rq))
 #define ems_task_misfited(task)		(TASK_AVD1_46(task))
 #define ems_rq_nr_misfited(rq)		(RQ_AVD1_6(rq))
-#define ems_rq_migrated(rq)		(RQ_AVD1_7(rq))
+/*
+ * How many tasks are on their way to this CPU. A single flag is not enough: the
+ * first of two migrations to the same CPU to finish would clear it for both.
+ */
+#define ems_rq_migrations(rq)		((atomic64_t *)&(RQ_AVD1_7(rq)))
+#define ems_rq_migrated(rq)		(atomic64_read(ems_rq_migrations(rq)) > 0)
+#define ems_set_migrated(rq)		atomic64_inc(ems_rq_migrations(rq))
+#define ems_clear_migrated(rq)		atomic64_dec(ems_rq_migrations(rq))
 #define ems_rq_cluster_idx(rq)		(RQ_AVD1_8(rq))
 #define ems_prio_tex(task)			(TASK_AVD1_55(task))
 #define ems_rq_nr_prio_tex(rq)		(RQ_AVD1_9(rq))
 #define ems_last_waked(task)		(TASK_AVD1_57(task))
+#define ems_prev_cgroup(task)		(TASK_AVD1_58(task))	/* group at enqueue */
+#define ems_launch_task(task)		(TASK_AVD1_59(task))	/* counted in nr_launch */
+#define ems_rq_nr_launch(rq)		(RQ_AVD1_10(rq))	/* queued boosted TEX tasks */
+#define ems_dslt_waiting(task)		(TASK_AVD1_60(task))
+#define ems_dslt_util_est(task)		(TASK_AVD1_61(task))
 
 #define ems_qjump_list_entry(list)	({						\
 	void *__mptr = (void *)(list);						\
@@ -205,7 +222,6 @@ extern void ems_enqueue_task(struct rq *rq, struct task_struct *p, int flags);
 extern void ems_dequeue_task(struct rq *rq, struct task_struct *p, int flags);
 extern void ems_replace_next_task_fair(struct rq *rq, struct task_struct **p_ptr,
 				       struct task_struct *prev);
-extern void ems_cpu_cgroup_can_attach(struct cgroup_taskset *tset, int can_attach);
 extern int ems_load_balance(struct rq *rq);
 extern void ems_post_init_entity_util_avg(struct sched_entity *se);
 extern int ems_find_new_ilb(struct cpumask *nohz_idle_cpus_mask);
@@ -308,6 +324,18 @@ extern int mlt_task_cur_period(struct task_struct *p);
 extern int mlt_init(struct kobject *ems_kobj, struct device_node *dn);
 extern void ntu_apply(struct sched_entity *se);
 extern void ntu_init(struct kobject *ems_kobj);
+
+/* load weight per group */
+extern char *task_cgroup_name[];
+extern void dslt_init(struct kobject *ems_kobj);
+extern unsigned long dslt_cpu_util(int cpu, unsigned long util);
+extern unsigned long dslt_cpu_util_est(int cpu);
+extern unsigned long dslt_task_util(struct task_struct *p);
+extern unsigned long dslt_task_util_est(struct task_struct *p);
+extern void dslt_enqueue_task(struct rq *rq, struct task_struct *p);
+extern void dslt_dequeue_task(struct rq *rq, struct task_struct *p);
+extern void dslt_task_switch(struct rq *rq, struct task_struct *next);
+extern void dslt_tick(struct rq *rq);
 extern unsigned long ml_task_util(struct task_struct *p);
 extern unsigned long ml_task_util_est(struct task_struct *p);
 extern unsigned long ml_task_load_avg(struct task_struct *p);
@@ -429,7 +457,6 @@ static inline void halo_tick(struct rq *rq) {}
 extern int freqboost_init(void);
 extern void freqboost_enqueue_task(struct task_struct *p, int cpu, int flags);
 extern void freqboost_dequeue_task(struct task_struct *p, int cpu, int flags);
-extern int freqboost_can_attach(struct cgroup_taskset *tset);
 extern unsigned long freqboost_cpu_boost(int cpu, unsigned long util);
 extern int freqboost_get_task_ratio(struct task_struct *p);
 extern unsigned long heavytask_cpu_boost(int cpu, unsigned long util, int ratio);
@@ -577,6 +604,8 @@ struct emstune_freqboost {
 };
 
 /* emstune - cpufreq governor parameters */
+#define EGO_STEPS	4
+
 struct emstune_cpufreq_gov {
 	int htask_boost[VENDOR_NR_CPUS];
 	int pelt_boost[VENDOR_NR_CPUS];
@@ -589,6 +618,18 @@ struct emstune_cpufreq_gov {
 	int rapid_scale_up;
 	int rapid_scale_down;
 	int dis_buck_share[VENDOR_NR_CPUS];
+
+	/* the higher the clock, the later and the smaller the next step up */
+	int step_latency_enable;
+	int step_latency[VENDOR_NR_CPUS][EGO_STEPS];		/* ms */
+	int step_latency_freq[VENDOR_NR_CPUS][EGO_STEPS];
+	int step_margin_enable;
+	int step_margin[VENDOR_NR_CPUS][EGO_STEPS];		/* percent */
+	int step_margin_freq[VENDOR_NR_CPUS][EGO_STEPS];
+
+	/* least clock and margin for a heavy thread of the app in use */
+	int htask_margin[VENDOR_NR_CPUS];
+	int htask_min_freq[VENDOR_NR_CPUS];
 };
 
 /* emstune - cpuidle governor parameters */
@@ -671,6 +712,17 @@ struct emstune_should_spread {
 	int enabled;
 };
 
+/* emstune - load weight per group, in percent */
+struct emstune_dslt {
+	int running[CGROUP_COUNT];
+	int waiting[CGROUP_COUNT];
+};
+
+/* emstune - groups whose tasks wake up with the load they went to sleep with */
+struct emstune_util_est {
+	int enabled[CGROUP_COUNT];
+};
+
 struct emstune_set {
 	int					type;
 	int					cpu_dsu_table_index;
@@ -693,6 +745,8 @@ struct emstune_set {
 	struct emstune_support_uclamp	support_uclamp;
 	struct emstune_gsc			gsc;
 	struct emstune_should_spread	should_spread;
+	struct emstune_dslt			dslt;
+	struct emstune_util_est			util_est;
 };
 
 struct emstune_mode {
@@ -729,6 +783,7 @@ struct system_profile_data {
 	int			heavy_task_count;
 	int			misfit_task_count;
 	int			pd_nr_running;
+	int			new_task_count;
 	int			ed_ar_avg;
 	int			pd_ar_avg;
 
@@ -742,6 +797,12 @@ struct system_profile_data {
 	/* cpu profile data */
 	struct cpu_profile	cp[VENDOR_NR_CPUS][CPU_PROFILE_MAX];
 };
+
+/* this many new threads in a short time are a burst */
+#define NEW_TASK_BURST		(10)
+
+/* for cpufreq_update_util(): a heavy thread was queued, don't wait 4 ms */
+#define EGO_HEAVY_TASK		BIT(16)
 
 #define HEAVY_TASK_UTIL_RATIO	(40)
 #define MISFIT_TASK_UTIL_RATIO	(80)
@@ -761,7 +822,9 @@ extern int profile_sched_init(struct kobject *);
 extern int profile_sched_data(void);
 extern int profile_get_htask_ratio(int cpu);
 extern u64 profile_get_cpu_wratio_busy(int cpu);
-extern void profile_enqueue_task(struct rq *rq, struct task_struct *p);
+extern bool profile_enqueue_task(struct rq *rq, struct task_struct *p);
+extern void profile_dequeue_task(struct rq *rq, struct task_struct *p);
+extern void profile_new_task(void);
 extern void get_system_sched_data(struct system_profile_data *);
 
 enum fair_causes {

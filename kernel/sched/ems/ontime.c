@@ -199,7 +199,6 @@ static int ontime_migration_cpu_stop(void *data)
 	rq_lock_irq(src_rq, &rf);
 	ret = detach_one_task(src_rq, dst_rq, p);
 	src_rq->active_balance = 0;
-	ems_rq_migrated(dst_rq) = false;
 	rq_unlock(src_rq, &rf);
 
 	if (ret) {
@@ -207,6 +206,8 @@ static int ontime_migration_cpu_stop(void *data)
 		trace_ontime_migration(p, ml_uclamp_task_util(p),
 				src_rq->cpu, dst_rq->cpu, "heavy");
 	}
+
+	ems_clear_migrated(dst_rq);
 
 	local_irq_enable();
 
@@ -388,13 +389,19 @@ static void ontime_heavy_migration(void)
 
 	/* Prevent active balance to use stopper for migration */
 	rq->active_balance = 1;
-	ems_rq_migrated(env->dst_rq) = true;
+	ems_set_migrated(env->dst_rq);
 
 	raw_spin_rq_unlock_irqrestore(rq, flags);
 
 	/* Migrate task through stopper */
-	stop_one_cpu_nowait(rq->cpu, ontime_migration_cpu_stop, env,
-			per_cpu_ptr(ontime_work, rq->cpu));
+	if (!stop_one_cpu_nowait(rq->cpu, ontime_migration_cpu_stop, env,
+			per_cpu_ptr(ontime_work, rq->cpu))) {
+		/* the stopper is off (CPU hotplug), nobody else cleans up */
+		raw_spin_rq_lock_irqsave(rq, flags);
+		rq->active_balance = 0;
+		raw_spin_rq_unlock_irqrestore(rq, flags);
+		ems_clear_migrated(env->dst_rq);
+	}
 }
 
 /****************************************************************/

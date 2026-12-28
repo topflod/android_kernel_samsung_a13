@@ -341,15 +341,29 @@ static int lb_active_migration_stop(void *data)
 	rq_lock_irq(src_rq, &rf);
 	ret = detach_one_task(src_rq, dst_rq, env->push_task);
 	src_rq->active_balance = 0;
-	ems_rq_migrated(dst_rq) = false;
 	rq_unlock(src_rq, &rf);
 
 	if (ret)
 		attach_one_task(dst_rq, env->push_task);
 
+	/* only now the task is really there */
+	ems_clear_migrated(dst_rq);
+
 	local_irq_enable();
 
 	return 0;
+}
+
+/* the stopper of this CPU is off (CPU hotplug), so nobody else cleans up */
+static void lb_undo_active_balance(struct rq *src_rq, struct rq *dst_rq)
+{
+	unsigned long flags;
+
+	raw_spin_rq_lock_irqsave(src_rq, flags);
+	src_rq->active_balance = 0;
+	raw_spin_rq_unlock_irqrestore(src_rq, flags);
+
+	ems_clear_migrated(dst_rq);
 }
 
 static bool lb_task_need_active_mgt(struct task_struct *p, int dst_cpu, int src_cpu)
@@ -406,7 +420,7 @@ static int lb_idle_pull_tasks(int dst_cpu, int src_cpu)
 		}
 
 		src_rq->active_balance = 1;
-		ems_rq_migrated(dst_rq) = true;
+		ems_set_migrated(dst_rq);
 		env->src_rq = src_rq;
 		env->dst_rq = dst_rq;
 		env->push_task = pulled_task;
@@ -415,8 +429,9 @@ static int lb_idle_pull_tasks(int dst_cpu, int src_cpu)
 		raw_spin_rq_unlock_irqrestore(src_rq, flags);
 
 		trace_lb_active_migration(p, src_cpu, dst_cpu, "idle");
-		stop_one_cpu_nowait(src_cpu, lb_active_migration_stop,
-				env, per_cpu_ptr(lb_work, src_cpu));
+		if (!stop_one_cpu_nowait(src_cpu, lb_active_migration_stop,
+				env, per_cpu_ptr(lb_work, src_cpu)))
+			lb_undo_active_balance(src_rq, dst_rq);
 
 		/* we did not pull any task here */
 		return 0;
@@ -544,6 +559,81 @@ out:
 	return ret;
 }
 
+/*
+ * At the top boost level an idle CPU takes a waiting TEX task from a CPU that
+ * has two or more of them. The A18 looks for such a task as well, but loses the
+ * pointer to it on the way (passed by value), so there nothing is ever pulled.
+ */
+static struct task_struct *lb_pick_waiting_tex(struct rq *src_rq, int dst_cpu)
+{
+	struct list_head *node;
+	bool first = true;
+
+	list_for_each(node, ems_qjump_list(src_rq)) {
+		struct task_struct *p = ems_qjump_list_entry(node);
+
+		/* the first one is next on its own CPU */
+		if (first) {
+			first = false;
+			continue;
+		}
+
+		if (task_on_cpu(src_rq, p) || is_migration_disabled(p) ||
+		    p->se.sched_delayed)
+			continue;
+
+		if (lb_short_runnable(p))
+			continue;
+
+		if (!can_migrate(p, dst_cpu) ||
+		    !_lb_can_migrate_task(p, src_rq->cpu, dst_cpu))
+			continue;
+
+		return p;
+	}
+
+	return NULL;
+}
+
+static int lb_idle_pull_tasks_tex(struct rq *dst_rq)
+{
+	int cpu, dst_cpu = dst_rq->cpu;
+	struct task_struct *p;
+	int ret = 0;
+
+	if (emstune_get_cur_level() != 2)
+		return 0;
+
+	for_each_cpu(cpu, cpu_active_mask) {
+		struct rq *src_rq = cpu_rq(cpu);
+
+		/* unlocked, looked at again below */
+		if (cpu == dst_cpu || list_empty(ems_qjump_list(src_rq)) ||
+		    src_rq->cfs.h_nr_running < 2)
+			continue;
+
+		double_lock_balance(dst_rq, src_rq);
+
+		/* the lock of this CPU was open for a moment */
+		if (!dst_rq->nr_running) {
+			p = lb_pick_waiting_tex(src_rq, dst_cpu);
+			if (p) {
+				deactivate_task(src_rq, p, 0);
+				set_task_cpu(p, dst_cpu);
+				activate_task(dst_rq, p, 0);
+				ret = 1;
+			}
+		}
+
+		double_unlock_balance(dst_rq, src_rq);
+
+		if (ret || dst_rq->nr_running)
+			break;
+	}
+
+	return ret;
+}
+
 void lb_newidle_balance(struct rq *dst_rq, struct rq_flags *rf,
 				int *pulled_task, int *done)
 {
@@ -583,6 +673,9 @@ void lb_newidle_balance(struct rq *dst_rq, struct rq_flags *rf,
 
 	/* sanity check again after drop rq lock during RT balance */
 	if (dst_rq->nr_running)
+		goto out;
+
+	if (lb_idle_pull_tasks_tex(dst_rq) || dst_rq->nr_running)
 		goto out;
 
 	if (!READ_ONCE(dst_rq->rd->overloaded))
@@ -685,9 +778,13 @@ void lb_tick(struct rq *src_rq)
 	if (src_rq->active_balance)
 		goto out_unlock;
 
+	/* another task is on its way to that CPU */
+	if (ems_rq_migrated(cpu_rq(dst_cpu)))
+		goto out_unlock;
+
 	dst_rq = cpu_rq(dst_cpu);
 	src_rq->active_balance = 1;
-	ems_rq_migrated(dst_rq) = true;
+	ems_set_migrated(dst_rq);
 	env->src_rq = src_rq;
 	env->dst_rq = dst_rq;
 	env->push_task = p;
@@ -695,8 +792,11 @@ void lb_tick(struct rq *src_rq)
 
 	raw_spin_rq_unlock_irqrestore(src_rq, rq_flags);
 
-	stop_one_cpu_nowait(src_cpu, lb_active_migration_stop,
-			env, per_cpu_ptr(lb_work, src_cpu));
+	if (!stop_one_cpu_nowait(src_cpu, lb_active_migration_stop,
+			env, per_cpu_ptr(lb_work, src_cpu))) {
+		lb_undo_active_balance(src_rq, dst_rq);
+		return;
+	}
 
 	wake_up_if_idle(dst_cpu);
 

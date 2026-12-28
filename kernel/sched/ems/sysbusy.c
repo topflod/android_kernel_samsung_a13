@@ -181,7 +181,7 @@ static bool __somac_tasks(int src_cpu, int dst_cpu, unsigned long time)
 	return true;
 }
 
-static int somac_interval = 1; /* 1tick = 4ms */
+static int somac_interval = 4; /* 4 ticks = 16 ms, as on the A18: moving costs too */
 static int somac_turn = 0;
 
 void somac_tasks(void)
@@ -461,6 +461,11 @@ static enum sysbusy_state determine_sysbusy_state(void)
 
 		return SYSBUSY_STATE3;
 	}
+
+	/* a burst of new threads: spread them, their load is not known yet */
+	if (!emstune_get_cur_level() &&
+	    system_data.new_task_count >= NEW_TASK_BURST)
+		return SYSBUSY_STATE2;
 
 	/* not sysbusy or no heavy task */
 	return SYSBUSY_STATE0;

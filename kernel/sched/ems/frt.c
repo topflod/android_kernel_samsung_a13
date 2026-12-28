@@ -375,6 +375,10 @@ static inline bool frt_can_sync_to_cur_cpu(struct rq *cur_rq, struct task_struct
 	if (!cpumask_test_cpu(cur_cpu, p->cpus_ptr))
 		return false;
 
+	/* a CPU that core sparing has taken out gets no new work */
+	if (!cpumask_test_cpu(cur_cpu, ecs_available_cpus()))
+		return false;
+
 	if (p->prio > cur_rq->rt.highest_prio.next)
 		return false;
 

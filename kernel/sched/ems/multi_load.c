@@ -22,7 +22,7 @@
  */
 unsigned long ml_task_util(struct task_struct *p)
 {
-	return READ_ONCE(p->se.avg.util_avg);
+	return dslt_task_util(p);
 }
 
 int ml_task_hungry(struct task_struct *p)
@@ -38,7 +38,7 @@ int ml_task_hungry(struct task_struct *p)
  */
 static unsigned long _ml_task_util_est(struct task_struct *p)
 {
-	return READ_ONCE(p->se.avg.util_est) & ~UTIL_AVG_UNCHANGED;
+	return dslt_task_util_est(p);
 }
 
 unsigned long ml_task_util_est(struct task_struct *p)
@@ -66,9 +66,8 @@ unsigned long ml_cpu_util(int cpu)
 	unsigned int util;
 
 	cfs_rq = &cpu_rq(cpu)->cfs;
-	util = READ_ONCE(cfs_rq->avg.util_avg);
-
-	util = max(util, READ_ONCE(cfs_rq->avg.util_est));
+	util = dslt_cpu_util(cpu, READ_ONCE(cfs_rq->avg.util_avg));
+	util = max_t(unsigned long, util, dslt_cpu_util_est(cpu));
 
 	return min_t(unsigned long, util, capacity_cpu_orig(cpu));
 }
@@ -93,7 +92,7 @@ unsigned long ml_cpu_util_without(int cpu, struct task_struct *p)
 	unsigned long cpu_util, cpu_util_est;
 
 	/* Calculate util avg */
-	cpu_util = READ_ONCE(_avg->util_avg);
+	cpu_util = dslt_cpu_util(cpu, READ_ONCE(_avg->util_avg));
 	if (cpu == task_cpu(p) && READ_ONCE(p->se.avg.last_update_time)) {
 		unsigned long task_util = ml_task_util(p);
 
@@ -102,8 +101,8 @@ unsigned long ml_cpu_util_without(int cpu, struct task_struct *p)
 	}
 
 	/* Calcuate util est */
-	cpu_util_est = READ_ONCE(_avg->util_est);
-	if (task_on_rq_queued(p) || current == p) {
+	cpu_util_est = dslt_cpu_util_est(cpu);
+	if (cpu == task_cpu(p) && (task_on_rq_queued(p) || current == p)) {
 		unsigned long task_util_est = _ml_task_util_est(p);
 
 		task_util_est = max(task_util_est, (unsigned long)1);
@@ -137,7 +136,7 @@ unsigned long ml_cpu_util_with(struct task_struct *p, int cpu)
 	unsigned long cpu_util, cpu_util_est;
 
 	/* Calculate util avg */
-	cpu_util = READ_ONCE(_avg->util_avg);
+	cpu_util = dslt_cpu_util(cpu, READ_ONCE(_avg->util_avg));
 	if (cpu != task_cpu(p)) {
 		unsigned long task_util = ml_task_util(p);
 
@@ -145,7 +144,7 @@ unsigned long ml_cpu_util_with(struct task_struct *p, int cpu)
 	}
 
 	/* Calcuate util est */
-	cpu_util_est = READ_ONCE(_avg->util_est);
+	cpu_util_est = dslt_cpu_util_est(cpu);
 	if (task_cpu(p) != cpu || !task_on_rq_queued(p)) {
 		unsigned long task_util_est = _ml_task_util_est(p);
 
@@ -175,6 +174,9 @@ void ntu_apply(struct sched_entity *se)
 	struct sched_avg *sa = &se->avg;
 	int grp_idx = cpuctl_task_group_idx(task_of(se));
 	int ratio = ntu_ratio[grp_idx];
+
+	/* many new threads at once are a burst, see sysbusy */
+	profile_new_task();
 
 	sa->util_avg = sa->util_avg * ratio / 100;
 	sa->runnable_avg = sa->runnable_avg * ratio / 100;

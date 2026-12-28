@@ -543,6 +543,7 @@ static void qjump_rq_list_init(void)
 	for_each_cpu(cpu, cpu_possible_mask) {
 		INIT_LIST_HEAD(ems_qjump_list(cpu_rq(cpu)));
 		ems_rq_nr_prio_tex(cpu_rq(cpu)) = 0;
+		ems_rq_nr_launch(cpu_rq(cpu)) = 0;
 	}
 }
 
@@ -670,27 +671,25 @@ int ems_select_fallback_rq(struct task_struct *p, int target_cpu)
 
 void ems_idle_exit(int cpu, int state)
 {
-	if (emstune_get_cur_level() == 2)
-		return;
-
 	mlt_idle_exit(cpu);
 }
 
 void ems_idle_enter(int cpu, int *state)
 {
-	if (emstune_get_cur_level() == 2)
-		return;
-
 	mlt_idle_enter(cpu, *state);
 }
 
 void ems_tick(struct rq *rq)
 {
-	/* mlt_tick should be run at first */
-	if (emstune_get_cur_level() == 2)
-		goto light_ems;
-
+	/*
+	 * The A14 skips all of this at the top boost level. As on the A18 it
+	 * runs there too: the app start is when a CPU has to be picked well.
+	 *
+	 * mlt_tick should be run at first
+	 */
 	mlt_tick(rq);
+
+	dslt_tick(rq);
 
 	mhdvfs();
 
@@ -710,7 +709,6 @@ void ems_tick(struct rq *rq)
 
 	ontime_migration();
 
-light_ems:
 	tex_update(rq);
 
 	lb_tick(rq);
@@ -718,28 +716,35 @@ light_ems:
 
 void ems_enqueue_task(struct rq *rq, struct task_struct *p, int flags)
 {
-	if (emstune_get_cur_level() != 2) {
-		mlt_enqueue_task(rq);
-		profile_enqueue_task(rq, p);
-	}
+	bool heavy;
+
+	mlt_enqueue_task(rq);
+	heavy = profile_enqueue_task(rq, p);
 
 	tex_enqueue_task(p, cpu_of(rq));
 
 	freqboost_enqueue_task(p, cpu_of(rq), flags);
 
+	dslt_enqueue_task(rq, p);
+
 	if (ems_task_misfited(p))
 		lb_enqueue_misfit_task(p, rq);
+
+	if (heavy)
+		cpufreq_update_util(rq, EGO_HEAVY_TASK);
 }
 
 void ems_dequeue_task(struct rq *rq, struct task_struct *p, int flags)
 {
+	mlt_dequeue_task(rq);
 
-	if (emstune_get_cur_level() != 2)
-		mlt_dequeue_task(rq);
+	profile_dequeue_task(rq, p);
 
 	tex_dequeue_task(p, cpu_of(rq));
 
 	freqboost_dequeue_task(p, cpu_of(rq), flags);
+
+	dslt_dequeue_task(rq, p);
 
 	if (ems_task_misfited(p))
 		lb_dequeue_misfit_task(p, rq);
@@ -764,13 +769,6 @@ void ems_do_sched_yield(struct rq *rq)
 	lockdep_assert_rq_held(rq);
 
 	tex_do_yield(curr);
-}
-
-/* can_attach has non-zero value, it is not allowed to attach */
-void ems_cpu_cgroup_can_attach(struct cgroup_taskset *tset, int can_attach)
-{
-	if (!can_attach)
-		freqboost_can_attach(tset);
 }
 
 /* If EMS allows load balancing, return 0 */
@@ -828,11 +826,10 @@ void ems_sched_fork_init(struct task_struct *p)
 void ems_schedule(struct task_struct *prev,
 		struct task_struct *next, struct rq *rq)
 {
-	if (emstune_get_cur_level() == 2)
-		return;
-
 	if (prev == next)
 		return;
+
+	dslt_task_switch(rq, next);
 
 	slack_timer_cpufreq(rq->cpu,
 		get_sched_class(next) == EMS_SCHED_IDLE,
@@ -996,6 +993,7 @@ static int ems_probe(struct platform_device *pdev)
 	et_init(ems_kobj);
 	mlt_init(ems_kobj, pdev->dev.of_node);
 	ntu_init(ems_kobj);
+	dslt_init(ems_kobj);
 	profile_sched_init(ems_kobj);
 	ontime_init(ems_kobj);
 	cpufreq_init();

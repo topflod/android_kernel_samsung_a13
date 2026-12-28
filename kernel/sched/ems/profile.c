@@ -199,20 +199,65 @@ static void profile_update_cpu_htask(int cpu, unsigned long hratio, unsigned lon
  * check whether enqueued task is heavy or not, if it is true,
  * apply htask_ratio to this rq immediately to increase frequency latency
  */
-void profile_enqueue_task(struct rq *rq, struct task_struct *p)
+bool profile_enqueue_task(struct rq *rq, struct task_struct *p)
 {
 	struct cpu_profile *cp;
 	int hratio;
 
-	if (!htask_enabled_grp(p))
-		return;
+	if (get_sched_class(p) != EMS_SCHED_FAIR || !htask_enabled_grp(p))
+		return false;
 
 	cp = get_cpu_profile(cpu_of(rq), CPU_HTSK);
 	hratio = get_htask_ratio(p);
 	if (cp->value < hratio) {
 		cp->value = hratio;
 		cp->data = p->pid;
+		return true;
 	}
+
+	return false;
+}
+
+/* the CPU a heavy task has left doesn't have to stay fast until the next tick */
+void profile_dequeue_task(struct rq *rq, struct task_struct *p)
+{
+	struct cpu_profile *cp = get_cpu_profile(cpu_of(rq), CPU_HTSK);
+
+	if (cp->value && cp->data == p->pid) {
+		cp->value = 0;
+		cp->data = 0;
+	}
+}
+
+/*
+ * New threads of a short time. One is taken off every 4 ms, or only every 20 ms
+ * while there are NEW_TASK_BURST or more, so that the state doesn't flicker.
+ */
+#define NEW_TASK_MAX		15
+#define NEW_TASK_DECAY_NS	(4 * NSEC_PER_MSEC)
+#define NEW_TASK_DECAY_BURST_NS	(20 * NSEC_PER_MSEC)
+
+static atomic_t new_task_count = ATOMIC_INIT(0);
+
+void profile_new_task(void)
+{
+	atomic_add_unless(&new_task_count, 1, NEW_TASK_MAX);
+}
+
+/* called with profile_sched_lock held */
+static int profile_update_new_task(void)
+{
+	static u64 last;
+	int count = atomic_read(&new_task_count);
+	u64 now = sched_clock();
+
+	if (now - last > (count >= NEW_TASK_BURST ? NEW_TASK_DECAY_BURST_NS :
+						    NEW_TASK_DECAY_NS)) {
+		last = now;
+		atomic_add_unless(&new_task_count, -1, 0);
+	}
+
+	return count;
 }
 
 int profile_get_htask_ratio(int cpu)
@@ -425,8 +470,11 @@ rq_unlock:
 	system_profile_data->misfit_task_util_sum = misfit_task_util_sum;
 	system_profile_data->heaviest_task_util = heaviest_task_util;
 	system_profile_data->ed_ar_avg = (ed_ar_avg_sum * SCHED_CAPACITY_SCALE) / slowest_cap_scale;
-	system_profile_data->pd_ar_avg = (pd_ar_avg_sum * SCHED_CAPACITY_SCALE) / perf_cap_scale;
+	/* no faster CPUs on this SoC, all eight are the same */
+	system_profile_data->pd_ar_avg = perf_cap_scale ?
+			(pd_ar_avg_sum * SCHED_CAPACITY_SCALE) / perf_cap_scale : 0;
 	system_profile_data->pd_nr_running = pd_nr_running;
+	system_profile_data->new_task_count = profile_update_new_task();
 
 unlock:
 	write_unlock_irqrestore(&profile_sched_lock, flags);

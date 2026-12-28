@@ -21,8 +21,9 @@
 #define GSC_BOOSTED				(0)
 #define DEFAULT_UP_THRESHOLD		(GSC_DISABLED)
 #define DEFAULT_DOWN_THRESHOLD		(GSC_DISABLED)
-#define DEFAULT_MIN_INTERVAL_NS		(16 * NSEC_PER_MSEC)
-#define DEFAULT_MIN_RETAIN_NS		(16 * NSEC_PER_MSEC)
+/* as on the A18, a load that comes and goes must not toggle it */
+#define DEFAULT_MIN_INTERVAL_NS		(100 * NSEC_PER_MSEC)
+#define DEFAULT_MIN_RETAIN_NS		(250 * NSEC_PER_MSEC)
 
 struct gsc_group {
 	int			id;

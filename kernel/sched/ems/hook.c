@@ -33,9 +33,6 @@ static void ems_hook_select_task_rq_fair(void *data,
 	if ((sd_flag == SD_BALANCE_WAKE) || (sd_flag == SD_BALANCE_FORK))
 		ems_last_waked(p) = ktime_get_ns();
 
-	if (emstune_get_cur_level() == 2)
-		return;
-
 	cpu = ems_select_task_rq_fair(p, prev_cpu, sd_flag, wake_flags);
 
 	*new_cpu = cpu;
@@ -111,12 +108,6 @@ static void ems_hook_find_busiest_queue(void *data, int dst_cpu, struct sched_gr
 		struct cpumask *env_cpus, struct rq **busiest, int *done)
 {
 	ems_find_busiest_queue(dst_cpu, group, env_cpus, busiest, done);
-}
-
-static void ems_hook_cpu_cgroup_can_attach(void *data,
-			struct cgroup_taskset *tset, int *retval)
-{
-	ems_cpu_cgroup_can_attach(tset, *retval);
 }
 
 static void ems_hook_rebalance_domains(void *data,
@@ -287,10 +278,6 @@ int hook_init(void)
 		return ret;
 
 	ret = register_trace_android_rvh_dequeue_task(ems_hook_dequeue_task, NULL);
-	if (ret)
-		return ret;
-
-	ret = register_trace_android_rvh_cpu_cgroup_can_attach(ems_hook_cpu_cgroup_can_attach, NULL);
 	if (ret)
 		return ret;
 

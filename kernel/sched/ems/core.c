@@ -19,8 +19,7 @@
  * TEX (Task EXpress)                                                         *
  ******************************************************************************/
 struct {
-	int enabled[CGROUP_COUNT];
-	int prio;
+	int prio[CGROUP_COUNT];		/* 0 = off */
 } tex;
 
 bool is_boosted_tex_task(struct task_struct *p)
@@ -62,15 +61,13 @@ static bool is_prio_tex_task(struct task_struct *p)
 {
 	int group_idx, sched_class;
 
-	group_idx = cpuctl_task_group_idx(p);
-	if (!tex.enabled[group_idx])
-		return 0;
-
 	sched_class = get_sched_class(p);
 	if (sched_class != EMS_SCHED_FAIR)
 		return 0;
 
-	return p->prio <= tex.prio;
+	group_idx = cpuctl_task_group_idx(p);
+
+	return p->prio <= tex.prio[group_idx];
 }
 
 /* whoever waits for an answer of this task's binder thread is in a hurry */
@@ -143,6 +140,11 @@ void tex_enqueue_task(struct task_struct *p, int cpu)
 	if (ems_prio_tex(p))
 		ems_rq_nr_prio_tex(rq) += 1;
 
+	/* other tasks stay away from a CPU where the app start works */
+	ems_launch_task(p) = is_boosted_tex_task(p);
+	if (ems_launch_task(p))
+		ems_rq_nr_launch(rq) += 1;
+
 	if (tex_level == NOT_TEX)
 		return;
 
@@ -161,8 +163,15 @@ void tex_dequeue_task(struct task_struct *p, int cpu)
 	if (get_sched_class(p) != EMS_SCHED_FAIR)
 		return;
 
-	if (ems_prio_tex(p))
+	if (ems_prio_tex(p)) {
+		ems_prio_tex(p) = 0;
 		ems_rq_nr_prio_tex(rq) -= 1;
+	}
+
+	if (ems_launch_task(p)) {
+		ems_launch_task(p) = 0;
+		ems_rq_nr_launch(rq) -= 1;
+	}
 
 	if (is_tex) {
 		tex_remove_from_qjump_list(p);
@@ -271,7 +280,7 @@ static int tex_boosted_fit_cpus(struct tp_env *env)
 				continue;
 
 			/* don't stack a boosted TEX task onto another one */
-			if (is_boosted_tex_task(cpu_rq(cpu)->curr))
+			if (ems_rq_nr_launch(cpu_rq(cpu)) > 0)
 				continue;
 
 			if (available_idle_cpu(cpu)) {
@@ -440,9 +449,9 @@ static int tex_emstune_notifier_call(struct notifier_block *nb,
 	int i;
 
 	for (i = 0; i < CGROUP_COUNT; i++)
-		tex.enabled[i] = cur_set->tex.enabled[i];
-
-	tex.prio = cur_set->tex.prio;
+		/* 1 = the limit all groups share, more = the group's own limit */
+		tex.prio[i] = cur_set->tex.enabled[i] == 1 ?
+				cur_set->tex.prio : cur_set->tex.enabled[i];
 
 	return NOTIFY_OK;
 }
@@ -471,8 +480,7 @@ static void tex_init(void)
 	int i;
 
 	for (i = 0; i < CGROUP_COUNT; i++)
-		tex.enabled[i] = 0;
-	tex.prio = 0;
+		tex.prio[i] = 0;
 
 	emstune_register_notifier(&tex_emstune_notifier);
 }
@@ -603,7 +611,7 @@ static int get_idle_state(int cpu)
 	if (!state)
 		goto out;
 
-	if (strcmp(state->name, "WFI"))
+	if (!strcmp(state->name, "WFI"))
 		ret = IDLE_C1;
 	else
 		ret = IDLE_C2;
@@ -845,8 +853,10 @@ static int find_best_perf_cpu(struct tp_env *env)
 	int best_cpu = INVALID_CPU;
 	int best_idle_cpu = INVALID_CPU;
 	int best_active_cpu = INVALID_CPU;
-	unsigned long max_active_spare = 0;
+	int max_spare_cpu = INVALID_CPU;
+	unsigned long max_active_spare = 0, max_spare = 0;
 	bool is_prio_tex = is_prio_tex_task(env->p);
+	bool is_tex = is_important_task(env->p);
 
 	for (cluster = 0; cluster < pe_list->num_of_cpus; cluster++) {
 		unsigned long long cluster_min_exit_latency = ULLONG_MAX;
@@ -868,6 +878,20 @@ static int find_best_perf_cpu(struct tp_env *env)
 			util = min(util + extra_util, capacity);
 			spare = capacity - util;
 
+			/* the way out if every CPU is refused below */
+			if (!cpu_selected(max_spare_cpu) || spare > max_spare) {
+				max_spare = spare;
+				max_spare_cpu = cpu;
+			}
+
+			/* leave the CPU of an app start alone */
+			if (ems_rq_nr_launch(rq) > 0)
+				continue;
+
+			/* a normal task would only wait behind these */
+			if (!is_tex && get_tex_level(rq->curr) < PRIO_TEX)
+				continue;
+
 			if (available_idle_cpu(cpu)) {
 				unsigned int exit_latency = get_idle_exit_latency(cpu_rq(cpu));
 
@@ -882,6 +906,10 @@ static int find_best_perf_cpu(struct tp_env *env)
 					}
 				}
 			} else {
+				/* don't fill a CPU over its limit */
+				if (ml_cpu_util_with(env->p, cpu) + extra_util > capacity)
+					continue;
+
 				/* Spread prio_tex tasks */
 				if (is_prio_tex) {
 					if (nr_prio_tex_tasks > cluster_best_nr_prio_tex)
@@ -923,6 +951,8 @@ static int find_best_perf_cpu(struct tp_env *env)
 		best_cpu = best_idle_cpu;
 	else if (cpu_selected(best_active_cpu))
 		best_cpu = best_active_cpu;
+	else
+		best_cpu = max_spare_cpu;
 
 	trace_ems_find_best_perf_cpu(env, best_cpu);
 
@@ -1021,6 +1051,9 @@ static bool is_boosted_task(struct task_struct *p)
 		return true;
 
 	if (is_prio_tex_task(p))
+		return true;
+
+	if (is_render_tex_task(p))
 		return true;
 
 	if (emstune_support_uclamp()) {
@@ -1150,6 +1183,9 @@ static bool can_use_fast_track(struct tp_env *env)
 	if (env->sched_policy == SCHED_POLICY_ENERGY)
 		return false;
 
+	if (ems_rq_migrated(cpu_rq(env->prev_cpu)))
+		return false;
+
 	if (!cpumask_test_cpu(env->prev_cpu, &env->cpus_allowed))
 		return false;
 
@@ -1159,7 +1195,9 @@ static bool can_use_fast_track(struct tp_env *env)
 	if (capacity_cpu_orig(env->prev_cpu) != env->base_cap)
 		return false;
 
-	if (cpumask_test_cpu(env->prev_cpu, cpu_slowest_mask())) {
+	/* where all CPUs are the same, there is no faster one to look for */
+	if (cpumask_test_cpu(env->prev_cpu, cpu_slowest_mask()) &&
+	    !cpumask_equal(cpu_slowest_mask(), cpu_fastest_mask())) {
 		if (is_perf_task(env->p))
 			return false;
 		if ((env->cgroup_idx == CGROUP_FOREGROUND) && (env->p->prio <= PRIO_FOR_PERF))
@@ -1172,6 +1210,7 @@ static bool can_use_fast_track(struct tp_env *env)
 static int normal_fit_cpus(struct tp_env *env)
 {
 	struct cpumask *fit_cpus = &env->fit_cpus;
+	struct cpumask free_cpus;
 	int this_cpu = smp_processor_id(), cpu;
 
 	/*
@@ -1218,12 +1257,14 @@ static int normal_fit_cpus(struct tp_env *env)
 	if (!cpumask_weight(&env->fit_cpus))
 		cpumask_or(&env->fit_cpus, &env->fit_cpus, &env->migrating_cpus);
 
+	/* leave the CPUs of an app start alone, if there are others */
+	cpumask_copy(&free_cpus, &env->fit_cpus);
 	for_each_cpu(cpu, &env->fit_cpus) {
-		struct task_struct *curr = cpu_rq(cpu)->curr;
-
-		if (is_boosted_tex_task(curr))
-			cpumask_clear_cpu(cpu, &env->fit_cpus);
+		if (ems_rq_nr_launch(cpu_rq(cpu)) > 0)
+			cpumask_clear_cpu(cpu, &free_cpus);
 	}
+	if (!cpumask_empty(&free_cpus))
+		cpumask_copy(&env->fit_cpus, &free_cpus);
 
 out:
 	return cpumask_weight(fit_cpus);

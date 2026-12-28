@@ -263,6 +263,341 @@
 	};
 };
 
+/*
+ * Scheduler tuning. The rules and the values come from the Galaxy A18, taken
+ * from its six small CPUs, which are the same kind (Cortex-A55) as the eight
+ * of the A13. Clock borders are moved to the next speed the A13 has.
+ *
+ *   step-*        the higher the clock, the later and the smaller the next step
+ *   ptb-*         least clock and margin while a heavy thread of the app runs
+ *   dslt          how much running and waiting time count, in percent
+ *   util_est      groups whose tasks wake up with the load they had before
+ *   tex           threads up to this priority go to the front of the queue
+ *   ntu           load a new thread starts with, in percent of the estimate
+ *
+ * A node in the set of a level replaces the one of its mode, not single values.
+ */
+/ {
+	boot_set {
+		util_est {
+			top-app = <1>;
+		};
+	};
+
+	/* normal */
+	set@0000 {
+		freqboost {
+			top-app = <5 5>;
+		};
+
+		gsc {
+			/* foreground app busy on two CPUs or more: 2/8 of 0.71 * 1024 */
+			up_threshold = <182>;
+			down_threshold = <182>;
+			monitor-group {
+				top-app = <1>;
+			};
+		};
+
+		cpufreq_gov {
+			step-latency-enable = <1>;
+			step-latency = <4 7 11 15>, <4 7 11 15>;
+			step-latency-freq = <546000 1066000 1274000 1586000>,
+					    <546000 1066000 1274000 1586000>;
+			step-margin-enable = <1>;
+			step-pelt-margin = <25 18 12 6>, <25 18 12 6>;
+			step-margin-freq = <546000 1066000 1274000 1586000>,
+					   <546000 1066000 1274000 1586000>;
+			ptb-margin = <30 30>;
+			ptb-min-freq = <1274000 1274000>;
+		};
+
+		ntu {
+			root = <0>;
+			foreground = <0>;
+			background = <0>;
+			top-app = <12>;
+			rt = <0>;
+			system = <0>;
+			system-background = <0>;
+			nnapi-hal = <0>;
+			camera-daemon = <0>;
+		};
+
+		util_est {
+			top-app = <1>;
+		};
+
+		dslt {
+			runnable-sensitivity {
+				top-app = <20>;
+				foreground = <10>;
+			};
+		};
+
+		tex {
+			foreground = <101>;
+		};
+	};
+
+	/* normal, touch */
+	set@0001 {
+		util_est {
+			top-app = <1>;
+		};
+	};
+
+	/* normal, app start */
+	set@0002 {
+		util_est {
+			top-app = <1>;
+		};
+
+		should_spread {
+			enabled = <1>;
+		};
+	};
+
+	/* power-scenario */
+	set@0100 {
+		cpufreq_gov {
+			step-latency-enable = <1>;
+			step-latency = <4 7 11 15>, <4 7 11 15>;
+			step-latency-freq = <546000 1066000 1274000 1586000>,
+					    <546000 1066000 1274000 1586000>;
+			step-margin-enable = <1>;
+			step-pelt-margin = <25 18 12 6>, <25 18 12 6>;
+			step-margin-freq = <546000 1066000 1274000 1586000>,
+					   <546000 1066000 1274000 1586000>;
+		};
+
+		dslt {
+			running-sensitivity {
+				background = <90>;
+				system-background = <90>;
+			};
+		};
+
+		tex {
+			foreground = <101>;
+		};
+	};
+
+	/* power-scenario, touch */
+	set@0101 {
+		dslt {
+			running-sensitivity {
+				background = <100>;
+				system-background = <100>;
+			};
+		};
+	};
+
+	/* power-scenario, app start */
+	set@0102 {
+		tex {
+			top-app = <110>;
+			foreground = <110>;
+		};
+
+		dslt {
+			running-sensitivity {
+				background = <100>;
+				system-background = <100>;
+			};
+		};
+
+		should_spread {
+			enabled = <1>;
+		};
+	};
+
+	/* performance */
+	set@0200 {
+		cpufreq_gov {
+			step-latency-enable = <1>;
+			step-latency = <4 7 11 15>, <4 7 11 15>;
+			step-latency-freq = <546000 1066000 1274000 1586000>,
+					    <546000 1066000 1274000 1586000>;
+			step-margin-enable = <1>;
+			step-pelt-margin = <25 18 12 6>, <25 18 12 6>;
+			step-margin-freq = <546000 1066000 1274000 1586000>,
+					   <546000 1066000 1274000 1586000>;
+			ptb-margin = <30 30>;
+			ptb-min-freq = <1274000 1274000>;
+		};
+
+		dslt {
+			running-sensitivity {
+				top-app = <110>;
+			};
+			runnable-sensitivity {
+				top-app = <50>;
+				foreground = <30>;
+			};
+		};
+	};
+
+	/* performance, app start */
+	set@0202 {
+		tex {
+			top-app = <110>;
+			foreground = <110>;
+		};
+	};
+
+	/* game */
+	set@0300 {
+		cpufreq_gov {
+			step-latency-enable = <1>;
+			step-latency = <4 7 11 15>, <4 7 11 15>;
+			step-latency-freq = <546000 1066000 1274000 1586000>,
+					    <546000 1066000 1274000 1586000>;
+			step-margin-enable = <1>;
+			step-pelt-margin = <25 18 12 6>, <25 18 12 6>;
+			step-margin-freq = <546000 1066000 1274000 1586000>,
+					   <546000 1066000 1274000 1586000>;
+			ptb-margin = <30 30>;
+			ptb-min-freq = <1274000 1274000>;
+		};
+
+		dslt {
+			runnable-sensitivity {
+				top-app = <20>;
+				foreground = <10>;
+			};
+		};
+
+		tex {
+			foreground = <101>;
+		};
+	};
+
+	/* game, touch */
+	set@0301 {
+		tex {
+			top-app = <119>;
+		};
+	};
+
+	/* game, app start */
+	set@0302 {
+		tex {
+			top-app = <110>;
+			foreground = <110>;
+		};
+	};
+
+	/* balance */
+	set@0400 {
+		cpufreq_gov {
+			step-latency-enable = <1>;
+			step-latency = <4 7 11 15>, <4 7 11 15>;
+			step-latency-freq = <546000 1066000 1274000 1586000>,
+					    <546000 1066000 1274000 1586000>;
+			step-margin-enable = <1>;
+			step-pelt-margin = <25 18 12 6>, <25 18 12 6>;
+			step-margin-freq = <546000 1066000 1274000 1586000>,
+					   <546000 1066000 1274000 1586000>;
+		};
+
+		dslt {
+			running-sensitivity {
+				background = <95>;
+				system-background = <95>;
+			};
+		};
+
+		tex {
+			foreground = <101>;
+		};
+	};
+
+	/* balance, touch */
+	set@0401 {
+		dslt {
+			running-sensitivity {
+				background = <100>;
+				system-background = <100>;
+			};
+		};
+	};
+
+	/* balance, app start */
+	set@0402 {
+		tex {
+			top-app = <110>;
+			foreground = <110>;
+		};
+
+		dslt {
+			running-sensitivity {
+				background = <100>;
+				system-background = <100>;
+			};
+		};
+	};
+
+	/* camera */
+	set@0500 {
+		ntu {
+			root = <0>;
+			foreground = <0>;
+			background = <0>;
+			top-app = <12>;
+			rt = <0>;
+			system = <0>;
+			system-background = <0>;
+			nnapi-hal = <0>;
+			camera-daemon = <0>;
+		};
+
+		dslt {
+			running-sensitivity {
+				top-app = <105>;
+			};
+			runnable-sensitivity {
+				top-app = <50>;
+				foreground = <25>;
+				camera-daemon = <30>;
+			};
+		};
+
+		tex {
+			top-app = <110>;
+			foreground = <110>;
+			camera-daemon = <112>;
+		};
+	};
+
+	/* camera, touch */
+	set@0501 {
+		tex {
+			top-app = <110>;
+			foreground = <110>;
+			camera-daemon = <112>;
+		};
+
+		util_est {
+			top-app = <1>;
+			foreground = <1>;
+			camera-daemon = <1>;
+		};
+
+		should_spread {
+			enabled = <1>;
+		};
+	};
+
+	/* camera, app start */
+	set@0502 {
+		tex {
+			top-app = <110>;
+			camera-daemon = <112>;
+		};
+	};
+};
+
 &{/interrupt-controller@12a00000} {
 	compatible = "arm,gic-400", "arm,cortex-a15-gic";
 	reg = <0x0 0x12a01000 0x1000>,

@@ -157,7 +157,9 @@ static struct boost_groups __percpu *freqboost_groups;
 static inline bool
 freqboost_update_timestamp(struct task_struct *p)
 {
-	return task_has_rt_policy(p);
+	/* a task that came into this group boosts at once */
+	return task_has_rt_policy(p) ||
+	       ems_prev_cgroup(p) != cpuctl_task_group_idx(p);
 }
 
 static inline void
@@ -215,10 +217,9 @@ out:
  * common                                                                     *
  ******************************************************************************/
 static void
-freqboost_enqdeq_task(struct task_struct *p, int cpu, int flags, int type)
+freqboost_enqdeq_task(struct task_struct *p, int cpu, int idx, int flags, int type)
 {
 	unsigned long irq_flags;
-	int idx;
 
 	/*
 	 * Boost group accouting is protected by a per-cpu lock and requires
@@ -226,8 +227,6 @@ freqboost_enqdeq_task(struct task_struct *p, int cpu, int flags, int type)
 	 * do_exit()::cgroup_exit() and task migration.
 	 */
 	raw_spin_lock_irqsave(per_cpu_ptr(lock, cpu), irq_flags);
-
-	idx = cpuctl_task_group_idx(p);
 
 	freqboost_tasks_update(p, cpu, idx, flags, type);
 
@@ -239,88 +238,21 @@ freqboost_enqdeq_task(struct task_struct *p, int cpu, int flags, int type)
 
 void freqboost_enqueue_task(struct task_struct *p, int cpu, int flags)
 {
-	freqboost_enqdeq_task(p, cpu, flags, ENQUEUE_TASK);
+	int idx = cpuctl_task_group_idx(p);
+
+	freqboost_enqdeq_task(p, cpu, idx, flags, ENQUEUE_TASK);
+
+	/*
+	 * A task moves to another group while it is queued: cgroup_attach first
+	 * switches the css and then takes the task off the runqueue. So remember
+	 * in which group it was counted.
+	 */
+	ems_prev_cgroup(p) = idx;
 }
 
 void freqboost_dequeue_task(struct task_struct *p, int cpu, int flags)
 {
-	freqboost_enqdeq_task(p, cpu, flags, DEQUEUE_TASK);
-}
-
-int freqboost_can_attach(struct cgroup_taskset *tset)
-{
-	struct task_struct *task;
-	struct cgroup_subsys_state *css;
-	struct boost_groups *bg;
-	struct rq_flags rq_flags;
-	unsigned int cpu;
-	struct rq *rq;
-	int src_bg; /* Source boost group index */
-	int dst_bg; /* Destination boost group index */
-	int tasks;
-	u64 now;
-
-	cgroup_taskset_for_each(task, css, tset) {
-		/*
-		 * Lock the CPU's RQ the task is enqueued to avoid race
-		 * conditions with migration code while the task is being
-		 * accounted
-		 */
-		rq = task_rq_lock(task, &rq_flags);
-
-		if (!task->on_rq || task->se.sched_delayed) {
-			task_rq_unlock(rq, task, &rq_flags);
-			continue;
-		}
-
-		/*
-		 * Boost group accouting is protected by a per-cpu lock and requires
-		 * interrupt to be disabled to avoid race conditions on...
-		 */
-		cpu = cpu_of(rq);
-		bg = per_cpu_ptr(freqboost_groups, cpu);
-		raw_spin_lock(per_cpu_ptr(lock, cpu));
-
-		dst_bg = css->id - 1;
-
-		/* if customer add new group, use the last group */
-		if (dst_bg >= CGROUP_COUNT)
-			dst_bg = CGROUP_COUNT - 1;
-
-		src_bg = cpuctl_task_group_idx(task);
-
-		/*
-		 * Current task is not changing boostgroup, which can
-		 * happen when the new hierarchy is in use.
-		 */
-		if (unlikely(dst_bg == src_bg)) {
-			raw_spin_unlock(per_cpu_ptr(lock, cpu));
-			task_rq_unlock(rq, task, &rq_flags);
-			continue;
-		}
-
-		/*
-		 * This is the case of a RUNNABLE task which is switching its
-		 * current boost group.
-		 */
-
-		/* Move task from src to dst boost group */
-		tasks = bg->group[src_bg].tasks - 1;
-		bg->group[src_bg].tasks = max(0, tasks);
-		bg->group[dst_bg].tasks += 1;
-
-		/* Update boost hold start for this group */
-		now = sched_clock();
-		bg->group[dst_bg].ts = now;
-
-		/* Force boost group re-evaluation at next boost check */
-		bg->boost_ts = now - FREQBOOST_HOLD_NS;
-
-		raw_spin_unlock(per_cpu_ptr(lock, cpu));
-		task_rq_unlock(rq, task, &rq_flags);
-	}
-
-	return 0;
+	freqboost_enqdeq_task(p, cpu, ems_prev_cgroup(p), flags, DEQUEUE_TASK);
 }
 
 int freqboost_get_task_ratio(struct task_struct *p)

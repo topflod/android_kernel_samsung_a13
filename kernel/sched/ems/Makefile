@@ -17,6 +17,7 @@ ems-y += main.o
 ems-y += core.o
 ems-y += energy_table.o
 ems-y += multi_load.o
+ems-y += dslt.o
 ems-y += ontime.o
 ems-y += sparing.o
 ems-y += ecs.o

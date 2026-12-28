@@ -201,7 +201,7 @@ EXPORT_SYMBOL_GPL(emstune_unregister_notifier);
 /******************************************************************************
  * initializing and parsing parameter                                         *
  ******************************************************************************/
-static char *task_cgroup_name[] = {
+char *task_cgroup_name[] = {
 	"root",
 	"foreground",
 	"background",
@@ -317,6 +317,26 @@ static void parse_idle_weight(struct device_node *dn,
 	parse_cgroup_coregroup_field(dn, idle_weight->ratio, 100);
 }
 
+/* EGO_STEPS values per coregroup */
+static void parse_coregroup_steps(struct device_node *dn, const char *name,
+			int (field)[VENDOR_NR_CPUS][EGO_STEPS], int default_value)
+{
+	int cpu, cursor, step, count = 0, val;
+
+	for_each_possible_cpu(cpu) {
+		if (cpu != cpumask_first(ems_coregroup_mask(cpu)))
+			continue;
+
+		for (step = 0; step < EGO_STEPS; step++) {
+			if (of_property_read_u32_index(dn, name, count++, &val))
+				val = default_value;
+
+			for_each_cpu(cursor, ems_coregroup_mask(cpu))
+				field[cursor][step] = val;
+		}
+	}
+}
+
 /* freqboost */
 static void parse_freqboost(struct device_node *dn,
 			struct emstune_freqboost *freqboost)
@@ -347,6 +367,24 @@ static void parse_cpufreq_gov(struct device_node *dn,
 	of_property_read_u32(dn, "rapid-scale-up", &cpufreq_gov->rapid_scale_up);
 	of_property_read_u32(dn, "rapid-scale-down", &cpufreq_gov->rapid_scale_down);
 	parse_coregroup_field(dn, "dis-buck-share", cpufreq_gov->dis_buck_share, 0);
+
+	/* names and meaning as on the A18 */
+	if (of_property_read_u32(dn, "step-latency-enable",
+				 &cpufreq_gov->step_latency_enable))
+		cpufreq_gov->step_latency_enable = 0;
+	parse_coregroup_steps(dn, "step-latency", cpufreq_gov->step_latency, 4);
+	parse_coregroup_steps(dn, "step-latency-freq",
+			      cpufreq_gov->step_latency_freq, 0);
+
+	if (of_property_read_u32(dn, "step-margin-enable",
+				 &cpufreq_gov->step_margin_enable))
+		cpufreq_gov->step_margin_enable = 0;
+	parse_coregroup_steps(dn, "step-pelt-margin", cpufreq_gov->step_margin, 25);
+	parse_coregroup_steps(dn, "step-margin-freq",
+			      cpufreq_gov->step_margin_freq, 0);
+
+	parse_coregroup_field(dn, "ptb-margin", cpufreq_gov->htask_margin, 0);
+	parse_coregroup_field(dn, "ptb-min-freq", cpufreq_gov->htask_min_freq, 0);
 }
 
 static void parse_cpuidle_gov(struct device_node *dn,
@@ -487,7 +525,29 @@ static void parse_tex(struct device_node *dn, struct emstune_tex *tex)
 {
 	parse_cgroup_field(dn, tex->enabled, 0);
 
-	of_property_read_u32(dn, "prio", &tex->prio);
+	/* for the groups with <1>, any other value is the group's own limit */
+	if (of_property_read_u32(dn, "prio", &tex->prio))
+		tex->prio = 0;
+}
+
+/* load weight per group, see dslt.c */
+static void parse_dslt(struct device_node *dn, struct emstune_dslt *dslt)
+{
+	struct device_node *child;
+
+	child = of_get_child_by_name(dn, "running-sensitivity");
+	parse_cgroup_field(child, dslt->running, 100);
+	of_node_put(child);
+
+	child = of_get_child_by_name(dn, "runnable-sensitivity");
+	parse_cgroup_field(child, dslt->waiting, 0);
+	of_node_put(child);
+}
+
+static void parse_util_est(struct device_node *dn, struct emstune_util_est *ue)
+{
+	/* without the node all groups, as the scheduler does it by itself */
+	parse_cgroup_field(dn, ue->enabled, dn ? 0 : 1);
 }
 
 /* Fluid RT scheduling */
@@ -1364,7 +1424,7 @@ static int get_type_pending_bit(int type)
 	return bit;
 }
 
-#define MSG_SIZE 8192
+#define MSG_SIZE 16384
 static ssize_t cur_set_read(struct file *file, struct kobject *kobj,
 		struct bin_attribute *attr, char *buf,
 		loff_t offset, size_t size)
@@ -1619,6 +1679,39 @@ static ssize_t cur_set_read(struct file *file, struct kobject *kobj,
 		count += sprintf(msg + count, "%4d", cur_set->gsc.enabled[group]);
 	count += sprintf(msg + count, "\n\n");
 
+	/* load weight per group */
+	count += sprintf(msg + count, "[dslt]\n");
+	for (group = 0; group < CGROUP_COUNT; group++)
+		count += sprintf(msg + count, "%-18s running %3d waiting %3d util_est %d\n",
+				 task_cgroup_name[group], cur_set->dslt.running[group],
+				 cur_set->dslt.waiting[group],
+				 cur_set->util_est.enabled[group]);
+	count += sprintf(msg + count, "\n");
+
+	/* clock control in steps */
+	count += sprintf(msg + count, "[ego steps]\n");
+	for_each_possible_cpu(cpu) {
+		int i;
+
+		if (cpu != cpumask_first(ems_coregroup_mask(cpu)))
+			continue;
+
+		count += sprintf(msg + count, "cpu%d latency(%d)", cpu,
+				 cur_set->cpufreq_gov.step_latency_enable);
+		for (i = 0; i < EGO_STEPS; i++)
+			count += sprintf(msg + count, " %d:%d",
+					 cur_set->cpufreq_gov.step_latency_freq[cpu][i],
+					 cur_set->cpufreq_gov.step_latency[cpu][i]);
+		count += sprintf(msg + count, " margin(%d)",
+				 cur_set->cpufreq_gov.step_margin_enable);
+		for (i = 0; i < EGO_STEPS; i++)
+			count += sprintf(msg + count, " %d:%d",
+					 cur_set->cpufreq_gov.step_margin_freq[cpu][i],
+					 cur_set->cpufreq_gov.step_margin[cpu][i]);
+		count += sprintf(msg + count, "\n");
+	}
+	count += sprintf(msg + count, "\n");
+
 	/* should spread */
 	count += sprintf(msg + count, "[should spread]\n");
 	count += sprintf(msg + count, "enabled : %d\n", cur_set->should_spread.enabled);
@@ -1843,6 +1936,8 @@ static int emstune_set_init(struct device_node *base_node,
 	parse(support_uclamp);
 	parse(gsc);
 	parse(should_spread);
+	parse(dslt);
+	parse(util_est);
 
 	return 0;
 }
