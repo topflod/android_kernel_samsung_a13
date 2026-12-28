@@ -570,6 +570,24 @@ static void check_unsupport_device(struct usb_device *dev)
 	}
 }
 
+/* A camera whose port goes to sleep between frames loses the picture. */
+static void check_usbvideo(struct usb_device *dev)
+{
+	int i;
+
+	if (!dev->actconfig)
+		return;
+
+	for (i = 0; i < dev->actconfig->desc.bNumInterfaces; i++) {
+		if (dev->actconfig->interface[i]->cur_altsetting->desc.bInterfaceClass
+				== USB_CLASS_VIDEO) {
+			pr_info("%s disable autosuspend\n", __func__);
+			usb_disable_autosuspend(dev);
+			break;
+		}
+	}
+}
+
 static int dev_notify(struct notifier_block *self,
 			       unsigned long action, void *dev)
 {
@@ -584,6 +602,7 @@ static int dev_notify(struct notifier_block *self,
 		check_unsupport_device(dev);
 		check_usbaudio(dev);
 		check_usbgroup(dev);
+		check_usbvideo(dev);
 		break;
 	case USB_DEVICE_REMOVE:
 		call_device_notify(dev, 0);

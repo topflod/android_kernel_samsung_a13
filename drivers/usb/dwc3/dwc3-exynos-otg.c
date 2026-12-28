@@ -97,6 +97,7 @@ static int dwc3_otg_statemachine(struct otg_fsm *fsm)
 		if (!fsm->id) {
 			otg->state = OTG_STATE_A_IDLE;
 		} else if (fsm->b_sess_vld) {
+			dotg->retry_cnt = 0;
 			ret = otg_start_gadget(fsm, 1);
 			if (!ret)
 				otg->state = OTG_STATE_B_PERIPHERAL;
@@ -629,6 +630,85 @@ static int dwc3_check_extra_work(struct dwc3 *dwc)
 	return ret;
 }
 
+#define USB_RETRY_CHECK_DELAY	msecs_to_jiffies(20000)
+#define USB_RETRY_MAX		3
+
+/* Bound, but the computer did not choose a configuration */
+static bool dwc3_otg_enum_failed(struct dwc3 *dwc)
+{
+	struct usb_composite_dev *cdev = get_gadget_data(dwc->gadget);
+
+	return dwc->gadget_driver && dwc->softconnect && cdev && !cdev->config;
+}
+
+/*
+ * Some computers and hubs give up on the first try of a slow start. When there
+ * is still no configuration 20 seconds after the cable came in, the port is
+ * turned off and on again, up to three times for one cable.
+ */
+static void dwc3_otg_retry_work(struct work_struct *work)
+{
+	struct dwc3_otg	*dotg = container_of(to_delayed_work(work),
+					     struct dwc3_otg, retry_work);
+	struct otg_fsm	*fsm = &dotg->fsm;
+	struct dwc3	*dwc = dotg->dwc;
+	u8 link;
+
+	if (dotg->dwc3_suspended == USB_SUSPEND_PREPARE)
+		goto again;
+
+	mutex_lock(&dwc->mutex);
+	mutex_lock(&fsm->lock);
+
+	if (dotg->otg.state != OTG_STATE_B_PERIPHERAL ||
+	    !dotg->exynos->vbus_state || !dotg->otg.gadget)
+		goto out;
+
+	if (!dwc->gadget_driver || !dwc->softconnect) {
+		/* USB is off in the settings, look again later */
+		mutex_unlock(&fsm->lock);
+		mutex_unlock(&dwc->mutex);
+		goto again;
+	}
+
+	if (!dwc3_otg_enum_failed(dwc))
+		goto done;
+
+	link = DWC3_DSTS_USBLNKST(dwc3_readl(dwc->regs, DWC3_DSTS));
+	if (link == DWC3_LINK_STATE_CMPLY || link == DWC3_LINK_STATE_LPBK)
+		goto done;
+
+	/* Android may be changing the USB functions right now */
+	msleep(1000);
+	if (!dwc3_otg_enum_failed(dwc))
+		goto done;
+
+	if (dotg->retry_cnt >= USB_RETRY_MAX) {
+		dev_info(dwc->dev, "%s: no computer after %d tries\n",
+			 __func__, dotg->retry_cnt);
+		goto out;
+	}
+
+	dotg->retry_cnt++;
+	dev_info(dwc->dev, "%s: not configured, try %d\n",
+		 __func__, dotg->retry_cnt);
+	otg_start_gadget(fsm, 0);
+	msleep(50);
+	otg_start_gadget(fsm, 1);
+	goto out;
+
+done:
+	dotg->retry_cnt = 0;
+out:
+	mutex_unlock(&fsm->lock);
+	mutex_unlock(&dwc->mutex);
+	return;
+
+again:
+	queue_delayed_work(system_freezable_wq, &dotg->retry_work,
+			   USB_RETRY_CHECK_DELAY);
+}
+
 static int dwc3_otg_start_gadget(struct otg_fsm *fsm, int on)
 {
 	struct usb_otg	*otg = fsm->otg;
@@ -712,10 +792,15 @@ static int dwc3_otg_start_gadget(struct otg_fsm *fsm, int on)
 
 		dwc3_otg_set_peripheral_mode(dotg);
 
+		mod_delayed_work(system_freezable_wq, &dotg->retry_work,
+				 USB_RETRY_CHECK_DELAY);
+
 #if IS_ENABLED(CONFIG_USB_EXYNOS_TPMON)
 		usb_tpmon_open();
 #endif
 	} else {
+		/* no _sync: the work takes the locks that are held here */
+		cancel_delayed_work(&dotg->retry_work);
 		exynos->vbus_state = false;
 		dwc->ev_buf->flags &= ~DWC3_EVENT_EXYNOS_VBUS;
 		pr_info("%s: clear BIT(20) event buffer flags\n", __func__);
@@ -810,6 +895,7 @@ void dwc3_otg_run_sm(struct otg_fsm *fsm)
 		}
 	}
 
+	__pm_stay_awake(dotg->sm_wakelock);
 	mutex_lock(&dwc->mutex);
 	mutex_lock(&fsm->lock);
 
@@ -819,6 +905,7 @@ void dwc3_otg_run_sm(struct otg_fsm *fsm)
 
 	mutex_unlock(&fsm->lock);
 	mutex_unlock(&dwc->mutex);
+	__pm_relax(dotg->sm_wakelock);
 }
 EXPORT_SYMBOL_GPL(dwc3_otg_run_sm);
 
@@ -1235,6 +1322,8 @@ int dwc3_exynos_otg_init(struct dwc3 *dwc, struct dwc3_exynos *exynos)
 	}
 
 	dotg->wakelock = wakeup_source_register(dwc->dev, "dwc3-otg");
+	dotg->sm_wakelock = wakeup_source_register(dwc->dev, "dwc3-otg-sm");
+	INIT_DELAYED_WORK(&dotg->retry_work, dwc3_otg_retry_work);
 	mutex_init(&dotg->lock);
 
 	ret = sysfs_create_group(&exynos->dev->kobj, &dwc3_otg_attr_group);
@@ -1273,6 +1362,8 @@ void dwc3_exynos_otg_exit(struct dwc3 *dwc, struct dwc3_exynos *exynos)
 	dwc3_ext_otg_exit(dotg);
 
 	sysfs_remove_group(&dwc->dev->kobj, &dwc3_otg_attr_group);
+	cancel_delayed_work_sync(&dotg->retry_work);
+	wakeup_source_unregister(dotg->sm_wakelock);
 	wakeup_source_unregister(dotg->wakelock);
 	free_irq(dotg->irq, dotg);
 	dotg->otg.state = OTG_STATE_UNDEFINED;

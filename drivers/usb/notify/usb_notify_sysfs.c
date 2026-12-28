@@ -1070,6 +1070,8 @@ static const char *lock_string(enum usb_lock_state lock_state)
 		return "usb work lock";
 	case USB_NOTIFY_LOCK_USB_RESTRICT:
 		return "usb restrict lock";
+	case USB_NOTIFY_LOCK_USB_RESTRICT_CLIENT:
+		return "usb client restrict lock";
 	default:
 		return "undefined";
 	}
@@ -1080,11 +1082,12 @@ static const char *const LOCK_STATE_NAMES[] = {
     "SUNNY_WORK_MODE",     // 0: USB_NOTIFY_UNLOCK
     "CLOUDY_WORK_MODE",    // 1: USB_NOTIFY_LOCK_USB_WORK
     "RAINY_RESTRICT_MODE",     // 2: USB_NOTIFY_LOCK_USB_RESTRICT
-    "SKY_DEFAULT"        // 3: default
+    "STORMY_RESTRICT_MODE",    // 3: USB_NOTIFY_LOCK_USB_RESTRICT_CLIENT
+    "SKY_DEFAULT"        // 4: default
 };
 
-#define TOTAL_STATES 4
-#define VALID_INPUT_CNT 3  // "sunny", "cloudy", "rainy"
+#define TOTAL_STATES 5
+#define VALID_INPUT_CNT 4  // "sunny", "cloudy", "rainy", "stormy"
 
 static ssize_t usb_sl_show(struct device *dev,
 	struct device_attribute *attr, char *buf)
@@ -1170,12 +1173,13 @@ static ssize_t usb_sl_store(
 
 #ifndef CONFIG_DISABLE_LOCKSCREEN_USB_RESTRICTION
 	if (prev_secure_lock == USB_NOTIFY_INIT_STATE
-			&& secure_lock == USB_NOTIFY_LOCK_USB_RESTRICT) {
+			&& (secure_lock == USB_NOTIFY_LOCK_USB_RESTRICT
+				|| secure_lock == USB_NOTIFY_LOCK_USB_RESTRICT_CLIENT)) {
 		if (udev->set_disable) {
 			udev->set_disable(udev, NOTIFY_BLOCK_TYPE_ALL);
 			udev->first_restrict = true;
 		}
-	} else if (udev->first_restrict && prev_secure_lock == USB_NOTIFY_LOCK_USB_RESTRICT
+	} else if (udev->first_restrict
 				&& (secure_lock == USB_NOTIFY_UNLOCK
 						|| secure_lock == USB_NOTIFY_LOCK_USB_WORK)) {
 		if (udev->set_disable) {

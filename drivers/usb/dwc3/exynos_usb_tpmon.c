@@ -15,6 +15,7 @@
 #define IGNORE_DELTA			500000 /* 500 msec */
 #define ACCUMULATING_TIME		1000000 /* 1 sec */
 #define QOS_UNLOCK_TIME			(HZ * 2) /* 2 sec */
+#define TPMON_THRESHOLD			10 /* MB/s */
 
 struct tpmon_data {
 	u64	accumulated_time; /* usec */
@@ -31,6 +32,7 @@ struct tpmon_data {
 };
 
 extern void dwc3_otg_pm_ctrl(struct dwc3_exynos *dwc_exynos, int onoff);
+extern void dwc3_otg_qos_lock(struct dwc3_exynos *exynos, int onoff);
 static struct tpmon_data tpmon;
 
 void usb_tpmon_check_tp(void *data, struct dwc3_request *req)
@@ -70,9 +72,10 @@ void usb_tpmon_check_tp(void *data, struct dwc3_request *req)
 
 	val /= SZ_1M; /* Change to MB */
 
-	pr_info("throughput %llu(%llu) MB/sec\n", val, val * 8);
+	pr_debug("throughput %llu(%llu) MB/sec\n", val, val * 8);
 
-	if (val >= 40) { /* 1Gb */
+	/* USB 2.0 ends at about 40 MB/s, so the bus clock goes up at 10 */
+	if (val >= TPMON_THRESHOLD) {
 		queue_work(tpmon.tpmon_wq, &tpmon.tpmon_work);
 	}
 
@@ -147,6 +150,9 @@ void usb_tpmon_close(void)
 	pr_info("%s\n", __func__);
 	pr_info("USB TPMON - Unlock all.\n");
 	pr_info("USB TPMON - Del Timer!!!.\n");
-	del_timer_sync(&tpmon.qos_unlock_timer);
+	cancel_work_sync(&tpmon.tpmon_work);
+	/* The timer would have given the bus clock back */
+	if (del_timer_sync(&tpmon.qos_unlock_timer))
+		dwc3_otg_qos_lock(g_dwc3_exynos, 1);
 }
 

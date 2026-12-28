@@ -58,6 +58,12 @@ struct dwc3_otg {
 	int                     irq;
 	void __iomem            *regs;
 	struct wakeup_source	*wakelock;
+	/* held while a cable change is handled */
+	struct wakeup_source	*sm_wakelock;
+
+	/* looks if the computer accepted the phone, and plugs in again if not */
+	struct delayed_work	retry_work;
+	int			retry_cnt;
 
 	unsigned		ready:1;
 
