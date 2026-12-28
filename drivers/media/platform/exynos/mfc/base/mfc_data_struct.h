@@ -2168,7 +2168,6 @@ struct mfc_mb_control {
 	struct list_head list;
 	unsigned long mb_per_sec;
 	unsigned int fps;
-	unsigned long not_coded;
 };
 
 struct dpb_table {
@@ -2546,7 +2545,10 @@ struct mfc_core_ctx {
 	struct list_head mb_list;
 	int mb_index;
 	int mb_is_full;
-	long dynamic_weight_mb;
+	unsigned long mb_not_coded_time;
+	/* Steps of the speed table above (or below) what the frame rate asks for */
+	int dynamic_weight_level;
+	int dynamic_weight_started;
 	int mb_update_time;
 
 	/* Extra Buffers */

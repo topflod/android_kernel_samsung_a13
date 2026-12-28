@@ -159,30 +159,41 @@ void mfc_core_qos_get_portion(struct mfc_core *core, struct mfc_ctx *ctx)
 			ctx->frame_cnt, sum);
 }
 
+static void __mfc_qos_restart_mb_list(struct mfc_core_ctx *core_ctx)
+{
+	INIT_LIST_HEAD(&core_ctx->mb_list);
+	core_ctx->mb_index = 0;
+	core_ctx->mb_is_full = 0;
+	core_ctx->mb_update_time = MFC_MAX_MB_TABLE;
+}
+
+/*
+ * The speed table assumes the same work for every frame of a size. The
+ * firmware counts the clock cycles that a frame really took, so go up when
+ * the frames come out too slowly and down when the next lower speed would
+ * still be fast enough.
+ */
 bool mfc_core_qos_mb_calculate(struct mfc_core *core, struct mfc_core_ctx *core_ctx,
 		unsigned int processing_cycle, unsigned int frame_type)
 {
 	struct mfc_ctx *ctx = core_ctx->ctx;
 	struct list_head *head = &core_ctx->mb_list;
-	struct mfc_mb_control *temp_mb;
-	struct mfc_mb_control *new_mb = &core_ctx->mb_table[core_ctx->mb_index];
-	unsigned int avg_fps, need_fps, total_fps = 0;
-	unsigned long hwfw_t, hw_mb, need_mb, avg_mb, base_mb, margin_mb, total_mb = 0;
-	long weight;
-	int count = 0;
+	struct mfc_mb_control *temp_mb, *new_mb;
+	struct mfc_qos *qos_table;
+	unsigned long frame_time, hw_mb, need_mb, avg_mb, low_mb, margin_mb;
+	unsigned long total_mb = 0;
+	unsigned int need_fps;
+	int table_type, num_qos_steps, cur_qos, count = 0;
 	bool update = false;
 
 	if (!core->dev->pdata->dynamic_weight ||
 			core->dev->debugfs.feature_option & MFC_OPTION_USE_FIXED_WEIGHT)
 		return update;
 
-	if (!ctx->src_ts.ts_is_full || (ctx->framerate > MFC_MAX_FPS)) {
-		core_ctx->dynamic_weight_mb = 0;
-		return update;
-	}
-
-	if (ctx->boosting_time) {
-		mfc_debug(4, "[QoS] seeking boosting\n");
+	if (!ctx->src_ts.ts_is_full || (ctx->framerate > MFC_MAX_FPS) ||
+			(core->dev->num_inst > 1) || ctx->boosting_time) {
+		core_ctx->dynamic_weight_level = 0;
+		core_ctx->dynamic_weight_started = 0;
 		return update;
 	}
 
@@ -193,116 +204,93 @@ bool mfc_core_qos_mb_calculate(struct mfc_core *core, struct mfc_core_ctx *core_
 
 	mutex_lock(&core->qos_mutex);
 
-	/* setup macroblock table list */
-	if (core_ctx->mb_is_full && !new_mb->not_coded) {
-		temp_mb = list_entry(head->next, struct mfc_mb_control, list);
-		list_del(&temp_mb->list);
+	/* A firmware that doesn't count cycles leaves the register at 0 */
+	if (!processing_cycle || core->last_mfc_freq < 1000)
+		goto qos_end;
+
+	cur_qos = atomic_read(&core->qos_req_cur);
+	if (!cur_qos)
+		goto qos_end;
+
+	if (!core_ctx->dynamic_weight_started) {
+		__mfc_qos_restart_mb_list(core_ctx);
+		core_ctx->mb_not_coded_time = 0;
+		core_ctx->dynamic_weight_level = 0;
+		core_ctx->dynamic_weight_started = 1;
 	}
+
+	frame_time = processing_cycle / (core->last_mfc_freq / 1000) + MFC_DRV_TIME;
+	frame_time += core_ctx->mb_not_coded_time;
+	core_ctx->mb_not_coded_time = 0;
+
+	if (frame_type == 0) {
+		mfc_debug(4, "[QoS] Not coded frame, its time counts for the next one\n");
+		core_ctx->mb_not_coded_time = frame_time;
+		goto qos_end;
+	}
+
+	new_mb = &core_ctx->mb_table[core_ctx->mb_index];
+	if (core_ctx->mb_is_full)
+		list_del(&new_mb->list);
+	list_add_tail(&new_mb->list, head);
 
 	hw_mb = ((ctx->crop_width + 15) / 16) * ((ctx->crop_height + 15) / 16);
-	hwfw_t = processing_cycle / (core->last_mfc_freq / 1000);
-	if (new_mb->not_coded) {
-		hwfw_t += new_mb->not_coded;
-		new_mb->not_coded = 0;
-	} else {
-		list_add_tail(&new_mb->list, head);
-	}
+	new_mb->mb_per_sec = (1000000 * hw_mb) / frame_time;
+	new_mb->fps = 1000000 / frame_time;
 
-	if (hwfw_t) {
-		new_mb->mb_per_sec = (1000000 * hw_mb) / hwfw_t;
-		new_mb->fps = 1000000 / hwfw_t;
-	} else {
-		new_mb->mb_per_sec = 0;
-		new_mb->fps = 0;
-	}
-
-	mfc_debug(4, "[QoS] hw_mb: %ld, cycle: %d, t: %ld, mb: %ld, fps: %d, freq: %d\n",
-			hw_mb, processing_cycle, hwfw_t, new_mb->mb_per_sec,
-			new_mb->fps, core->last_mfc_freq);
-
-	mfc_debug(4, "[QoS] -------------- mb_table (MFC: %dKHz)\n", core->last_mfc_freq);
 	list_for_each_entry(temp_mb, head, list) {
-		mfc_debug(4, "[QoS][%d] %d MB/sec, %d fps\n",
-				count, temp_mb->mb_per_sec, temp_mb->fps);
 		total_mb += temp_mb->mb_per_sec;
-		total_fps += temp_mb->fps;
 		count++;
 	}
 
-	if (count == 0) {
-		mfc_ctx_err("[QoS] There is no list for MB\n");
-		goto qos_end;
-	}
-
-	if (frame_type == 0) {
-		mfc_debug(2, "[QoS] Not coded frame type. it accumulated to next frame\n");
-		if (hwfw_t)
-			new_mb->not_coded = hwfw_t;
-		else
-			new_mb->not_coded = 1;
-		goto qos_end;
-	}
-
-	core_ctx->mb_index++;
-	if (core_ctx->mb_index == MFC_MAX_MB_TABLE) {
+	if (++core_ctx->mb_index == MFC_MAX_MB_TABLE) {
 		core_ctx->mb_is_full = 1;
-		core_ctx->mb_index %= MFC_MAX_MB_TABLE;
+		core_ctx->mb_index = 0;
 	}
 
-	/* Skip additional updates until the changed QoS is reflected */
-	if (core_ctx->mb_update_time) {
+	if (core_ctx->mb_update_time)
 		core_ctx->mb_update_time--;
-		goto qos_end;
-	}
 
-	/* Calculate macroblock average */
 	if (ctx->disp_ratio)
 		need_fps = ((ctx->framerate / 1000) * ctx->disp_ratio) / 100;
 	else
 		need_fps = ctx->framerate / 1000;
-	if (IS_TWO_MODE2(ctx))
-		need_fps = need_fps / core->dev->num_core;
 	need_mb = hw_mb * need_fps;
 	avg_mb = total_mb / count;
-	avg_fps = total_fps / count;
-	mfc_debug(2, "[QoS] MB/sec op: %ld, need: %ld, cur: %ld, fps op: %d, need: %d, cur: %d\n",
-			hw_mb * ctx->framerate / 1000, need_mb, avg_mb,
-			ctx->framerate / 1000, need_fps, avg_fps);
+	margin_mb = min_t(unsigned long, need_mb / 2, MFC_MB_PER_TABLE);
 
-	/* Calculate dynamic macroblock weight, it can be minus value */
-	if (need_mb < MFC_MB_PER_TABLE)
-		margin_mb = need_mb / 2;
+	mfc_debug(4, "[QoS] cycle: %d, t: %ld, freq: %d, MB/sec need: %ld, avg: %ld, frame: %ld\n",
+			processing_cycle, frame_time, core->last_mfc_freq,
+			need_mb, avg_mb, new_mb->mb_per_sec);
+
+	if (ctx->type == MFCINST_DECODER)
+		table_type = MFC_QOS_TABLE_TYPE_DEFAULT;
 	else
-		margin_mb = MFC_MB_PER_TABLE;
-	if (avg_mb < need_mb + margin_mb) {
-		base_mb = need_mb + margin_mb;
-		weight = base_mb - avg_mb;
-		mfc_debug(2, "[QoS] perf is insufficient (weight %ld)\n", weight);
+		table_type = MFC_QOS_TABLE_TYPE_ENCODER;
+	num_qos_steps = __mfc_core_get_qos_steps(core, table_type);
+	qos_table = __mfc_core_get_qos_table(core, table_type);
+
+	if (cur_qos < num_qos_steps &&
+			((ctx->type == MFCINST_DECODER && new_mb->mb_per_sec < need_mb) ||
+			 (avg_mb <= need_mb && !core_ctx->mb_update_time))) {
+		core_ctx->dynamic_weight_level++;
+		mfc_debug(2, "[QoS] perf is insufficient (level %d)\n",
+				core_ctx->dynamic_weight_level);
 		update = true;
-	} else if (avg_mb > need_mb + (2 * margin_mb)) {
-		base_mb = need_mb + (2 * margin_mb);
-		weight = -min(avg_mb - base_mb, margin_mb);
-		mfc_debug(2, "[QoS] perf is enough (weight %ld)\n", weight);
-		update = true;
-	} else {
-		mfc_debug(2, "[QoS] perf is suitable\n");
+	} else if (cur_qos > 1 && cur_qos <= num_qos_steps && !core_ctx->mb_update_time) {
+		/* the steps are far apart, so work out what the lower one gives */
+		low_mb = mult_frac(avg_mb, (unsigned long)qos_table[cur_qos - 2].freq_mfc,
+				(unsigned long)max_t(unsigned int, core->last_mfc_freq, 1));
+		if (low_mb > need_mb + margin_mb) {
+			core_ctx->dynamic_weight_level--;
+			mfc_debug(2, "[QoS] perf is enough (level %d)\n",
+					core_ctx->dynamic_weight_level);
+			update = true;
+		}
 	}
 
-	if (update) {
-		/* dynamic_weight_mb is accumulated after first time */
-		if (!core_ctx->dynamic_weight_mb)
-			core_ctx->dynamic_weight_mb = base_mb + weight;
-		else
-			core_ctx->dynamic_weight_mb += weight;
-
-		/* If dynamic_weight_mb is minus, use need_mb because perf is enough */
-		if (core_ctx->dynamic_weight_mb <= 0)
-			core_ctx->dynamic_weight_mb = need_mb;
-
-		/* Wait until half of the mb_table is updated again */
-		core_ctx->mb_update_time = MFC_MAX_MB_TABLE / 2;
-		mfc_debug(2, "[QoS] dynamic weight mb: %ld\n", core_ctx->dynamic_weight_mb);
-	}
+	if (update)
+		__mfc_qos_restart_mb_list(core_ctx);
 
 qos_end:
 	mutex_unlock(&core->qos_mutex);
@@ -721,13 +709,13 @@ static inline unsigned long __mfc_qos_get_mb_per_second(struct mfc_core *core,
 
 	core->total_mb += ctx->weighted_mb;
 
-	if (!core_ctx->dynamic_weight_mb || (dev->num_inst > 1) || dev->num_enc_inst) {
-		mfc_debug(4, "[QoS] fixed weight (hw_mb: %lld)\n", qos_weighted_mb);
-		return qos_weighted_mb;
+	if (ctx->boosting_time || (dev->num_inst > 1)) {
+		core_ctx->dynamic_weight_level = 0;
+		core_ctx->dynamic_weight_started = 0;
 	}
 
-	mfc_debug(4, "[QoS] dynamic weight (hw_mb: %lld)\n", core_ctx->dynamic_weight_mb);
-	return core_ctx->dynamic_weight_mb;
+	mfc_debug(4, "[QoS] weight (hw_mb: %ld)\n", qos_weighted_mb);
+	return qos_weighted_mb;
 }
 
 #ifdef CONFIG_MFC_USE_BTS
@@ -961,6 +949,14 @@ void __mfc_core_qos_calculate(struct mfc_core *core, struct mfc_ctx *ctx, int de
 
 	/* search the suitable independent mfc freq using bps */
 	core->mfc_freq_by_bps = __mfc_qos_get_freq_by_bps(core->dev, total_bps);
+
+	i = max(i, 0);
+	qos_core_ctx = core->core_ctx[ctx->num];
+	if (!delete && qos_core_ctx && qos_core_ctx->dynamic_weight_level) {
+		i = clamp(i + qos_core_ctx->dynamic_weight_level, 0, num_qos_steps - 1);
+		mfc_debug(2, "[QoS] measured speed: level %d, table[%d]\n",
+				qos_core_ctx->dynamic_weight_level, i);
+	}
 
 	if (delete && (list_empty(&core->qos_queue) || total_mb == 0)) {
 		__mfc_qos_operate(core, MFC_QOS_REMOVE, table_type, 0);
