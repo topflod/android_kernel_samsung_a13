@@ -141,6 +141,16 @@ GPEX_STATIC ssize_t reset_time_in_state(const char *buf, size_t count)
 }
 CREATE_SYSFS_DEVICE_WRITE_FUNCTION(reset_time_in_state)
 
+/*
+ * Android's heat and battery service writes its GPU caps here, in games down
+ * to a few hundred MHz while the phone is still cool. A cap below this clock
+ * is raised to it, in kHz; 0 takes every cap as it comes. The real heat limit
+ * goes through the thermal zone of the GPU and not through this file.
+ */
+static unsigned int max_lock_floor = 1001000;
+module_param(max_lock_floor, uint, 0644);
+MODULE_PARM_DESC(max_lock_floor, "lowest GPU cap from user space, kHz, 0 = none");
+
 GPEX_STATIC ssize_t set_max_lock_dvfs(const char *buf, size_t count)
 {
 	int ret, clock = 0;
@@ -156,6 +166,9 @@ GPEX_STATIC ssize_t set_max_lock_dvfs(const char *buf, size_t count)
 		}
 
 		clk_info->user_max_lock_input = clock;
+
+		if (max_lock_floor && clock < max_lock_floor)
+			clock = max_lock_floor;
 
 		clock = gpex_get_valid_gpu_clock(clock, false);
 

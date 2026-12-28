@@ -105,6 +105,21 @@
 	};
 
 	/*
+	 * Both groups of cores may go down to 442 MHz: the first row of the table
+	 * and a level of the firmware too, which Samsung's limit of 546 MHz left
+	 * unused. An idle core spends most of its time at the lowest clock.
+	 */
+	exynos-acme {
+		domain@0 {
+			min-freq = <442000>;
+		};
+
+		domain@1 {
+			min-freq = <442000>;
+		};
+	};
+
+	/*
 	 * Missing in the vendor tree. Without a group the IOMMU core drops the
 	 * sensor's link to the System MMU, which is what turns the camera power
 	 * domain on. Opening one of these two first then stops the kernel.

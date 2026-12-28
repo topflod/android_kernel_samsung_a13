@@ -2112,7 +2112,13 @@ static int exynos_tmu_probe(struct platform_device *pdev)
 	thermal_zone_device_disable(data->tzd);
 
 #if IS_ENABLED(CONFIG_ECT)
-	exynos_tmu_parse_ect(data);
+	/*
+	 * As in Samsung's A13 4.19 driver: a sensor with "ect_nouse" keeps the
+	 * trip points and the hotplug limits of its device tree node instead of
+	 * the bootloader's ECT table.
+	 */
+	if (!of_property_read_bool(pdev->dev.of_node, "ect_nouse"))
+		exynos_tmu_parse_ect(data);
 #endif
 
 	data->num_probe = (readl(data->base + EXYNOS_TMU_REG_CONTROL1) >> EXYNOS_TMU_NUM_PROBE_SHIFT)
