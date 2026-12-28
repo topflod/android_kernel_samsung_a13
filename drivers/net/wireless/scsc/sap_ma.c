@@ -475,8 +475,14 @@ void slsi_rx_data_deliver_skb(struct slsi_dev *sdev, struct net_device *dev, str
 
 			if (is_multicast_ether_addr(ehdr->h_dest)) {
 				/* For the case of uing NAPI, we need to use GFP_ATOMIC */
-				struct sk_buff *rebroadcast_skb = skb_copy(rx_skb, GFP_ATOMIC);
-				if (!rebroadcast_skb) {
+				struct sk_buff *rebroadcast_skb = NULL;
+
+				/* Isolated clients do not see each other, the phone still does */
+				if (!ndev_vif->ap.ap_isolate)
+					rebroadcast_skb = skb_copy(rx_skb, GFP_ATOMIC);
+				if (ndev_vif->ap.ap_isolate) {
+					SLSI_DBG3(sdev, SLSI_RX, "Intra BSS: isolated, multicast not forwarded\n");
+				} else if (!rebroadcast_skb) {
 					SLSI_WARN(sdev, "Intra BSS: failed to alloc new SKB for broadcast\n");
 				} else {
 					SLSI_DBG3(sdev, SLSI_RX, "Intra BSS: multicast %pM\n", ehdr->h_dest);
@@ -489,6 +495,11 @@ void slsi_rx_data_deliver_skb(struct slsi_dev *sdev, struct net_device *dev, str
 			} else {
 				peer = slsi_get_peer_from_mac(sdev, dev, ehdr->h_dest);
 				if (peer && peer->authorized) {
+					if (ndev_vif->ap.ap_isolate) {
+						SLSI_DBG3(sdev, SLSI_RX, "Intra BSS: isolated, unicast dropped\n");
+						consume_skb(rx_skb);
+						continue;
+					}
 					SLSI_DBG3(sdev, SLSI_RX, "Intra BSS: unicast %pM\n", ehdr->h_dest);
 					rx_skb->dev = dev;
 					rx_skb->protocol = cpu_to_be16(ETH_P_802_3);

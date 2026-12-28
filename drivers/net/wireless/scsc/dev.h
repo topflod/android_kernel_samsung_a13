@@ -754,6 +754,7 @@ struct slsi_vif_sta {
 	u8                             akm_type;
 	int                            beacon_int;
 	enum slsi_wpa3_auth_state      wpa3_auth_state;
+	unsigned long                  connect_cfm_time;
 	u32                            action_frame_bmap;
 	u32                            action_frame_suspend_bmap;
 	bool                           wpa3_sae_reconnection;
@@ -801,6 +802,7 @@ struct slsi_vif_ap {
 	bool                              p2p_gc_keys_set;       /* Used in GO mode to identify that a CLI has connected after WPA2 handshake */
 	bool                              privacy;               /* Used for port enabling based on the open/secured AP configuration */
 	bool                              qos_enabled;
+	bool                              ap_isolate;            /* clients cannot reach each other */
 	int                               beacon_interval;       /* Beacon interval in AP/GO mode */
 	int                               mode;
 	bool                              non_ht_bss_present;    /* Non HT BSS observed in HT20 OBSS scan */
@@ -1174,6 +1176,8 @@ struct slsi_dev_config {
 
 	u16                                     host_state;
 	bool                                    host_state_sub6_band;
+	int                                     crt_latency_mode;
+	bool                                    scan_timing_changed;
 
 	int                                     rssi_boost_5g;
 	int                                     rssi_boost_2g;
@@ -1374,6 +1378,7 @@ struct slsi_dev {
 	struct scsc_wake_lock			wlan_wl_mlme;
 	struct scsc_wake_lock			wlan_wl_ma;
 	struct scsc_wake_lock			wlan_wl_roam;
+	struct scsc_wake_lock			wlan_wl_sae;
 	struct scsc_wake_lock			wlan_wl_init;
 #else
 	struct wake_lock                        wlan_wl;
@@ -1478,6 +1483,8 @@ struct slsi_dev {
 	/*Structure to map rtt peers for each rtt_id*/
 	struct slsi_rtt_id_params           *rtt_id_params[SLSI_MAX_RTT_ID];
 	bool                            acs_channel_switched;
+	bool                            acs_scan;
+	unsigned long                   acs_scan_time;
 	int                        recovery_timeout; /* ms autorecovery completion timeout */
 #ifdef CONFIG_SCSC_WLAN_ENABLE_MAC_RANDOMISATION
 	bool                            fw_mac_randomization_enabled;

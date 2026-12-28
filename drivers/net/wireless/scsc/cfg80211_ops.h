@@ -26,6 +26,7 @@ struct slsi_dev;
 #endif
 
 struct slsi_dev *slsi_cfg80211_new(struct device *dev);
+void slsi_abort_hw_scan(struct slsi_dev *sdev, struct net_device *dev);
 int slsi_cfg80211_register(struct slsi_dev *sdev);
 void slsi_cfg80211_unregister(struct slsi_dev *sdev);
 void slsi_cfg80211_free(struct slsi_dev *sdev);

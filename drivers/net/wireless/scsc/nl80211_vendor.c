@@ -2677,7 +2677,7 @@ static void slsi_lls_radio_stat_fill(struct slsi_dev *sdev, struct net_device *d
 				SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
 				if (ndev_vif->vif_type == FAPI_VIFTYPE_STATION &&
 				    ndev_vif->sta.vif_status == SLSI_VIF_STATUS_CONNECTED) {
-					if (ndev_vif->chan->hw_value == (chan_start + k))
+					if (ndev_vif->chan && ndev_vif->chan->hw_value == (chan_start + k))
 						radio_stat->channels[radio_stat->num_channels + k].on_time =
 								radio_stat->on_time;
 				}
@@ -2693,7 +2693,7 @@ static void slsi_lls_radio_stat_fill(struct slsi_dev *sdev, struct net_device *d
 				SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
 				if (ndev_vif->vif_type == FAPI_VIFTYPE_STATION &&
 				    ndev_vif->sta.vif_status == SLSI_VIF_STATUS_CONNECTED) {
-					if (ndev_vif->chan->hw_value == (chan_start + (k * 4)))
+					if (ndev_vif->chan && ndev_vif->chan->hw_value == (chan_start + (k * 4)))
 						radio_stat->channels[radio_stat->num_channels + k].on_time =
 								radio_stat->on_time;
 				}
@@ -2961,14 +2961,17 @@ static int slsi_apf_read_filter(struct wiphy *wiphy, struct wireless_dev *wdev, 
 	int                               ret = 0;
 	struct slsi_dev                   *sdev = SDEV_FROM_WIPHY(wiphy);
 	struct net_device *dev = wdev->netdev;
-	u8 *host_dst;
-	int datalen;
+	struct netdev_vif *ndev_vif = netdev_priv(dev);
+	u8 *host_dst = NULL;
+	int datalen = 0;
 
 	SLSI_DBG1_NODEV(SLSI_GSCAN, "SUBCMD_APF_READ_FILTER\n");
+	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
 	SLSI_MUTEX_LOCK(sdev->device_config_mutex);
 	if (!sdev->device_config.fw_apf_supported) {
 		SLSI_WARN(sdev, "APF not supported by the firmware.\n");
 		SLSI_MUTEX_UNLOCK(sdev->device_config_mutex);
+		SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
 		return -ENOTSUPP;
 	}
 
@@ -2976,7 +2979,9 @@ static int slsi_apf_read_filter(struct wiphy *wiphy, struct wireless_dev *wdev, 
 	if (!ret)
 		ret = slsi_vendor_cmd_reply(wiphy, host_dst, datalen);
 
+	kfree(host_dst);
 	SLSI_MUTEX_UNLOCK(sdev->device_config_mutex);
+	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
 	return ret;
 }
 
@@ -5486,6 +5491,7 @@ static int slsi_acs_init(struct wiphy *wiphy,
 {
 	struct slsi_dev    *sdev = SDEV_FROM_WIPHY(wiphy);
 	struct net_device *dev = wdev->netdev;
+	struct net_device *sta_dev;
 	struct netdev_vif  *ndev_vif;
 	struct slsi_acs_request *request;
 	int                      temp;
@@ -5514,6 +5520,16 @@ static int slsi_acs_init(struct wiphy *wiphy,
 		return -ENOMEM;
 	}
 	ndev_vif = netdev_priv(dev);
+
+	/* The radio can only do one scan: stop the one of the station first */
+	sta_dev = slsi_get_netdev(sdev, SLSI_NET_INDEX_WLAN);
+	if (sta_dev && sta_dev != dev) {
+		struct netdev_vif *sta_vif = netdev_priv(sta_dev);
+
+		SLSI_MUTEX_LOCK(sta_vif->vif_mutex);
+		slsi_abort_hw_scan(sdev, sta_dev);
+		SLSI_MUTEX_UNLOCK(sta_vif->vif_mutex);
+	}
 
 	SLSI_MUTEX_LOCK(ndev_vif->scan_mutex);
 	nla_for_each_attr(attr, data, len, temp) {
@@ -5634,6 +5650,11 @@ static int slsi_acs_init(struct wiphy *wiphy,
 				       NULL,                   /* ie */
 				       0,                      /* ie_len */
 				       ndev_vif->scan[SLSI_SCAN_HW_ID].is_blocking_scan);
+		if (r) {
+			sdev->acs_scan = false;
+			ndev_vif->scan[SLSI_SCAN_HW_ID].acs_request = NULL;
+			kfree(request);
+		}
 	} else {
 		SLSI_ERR(sdev, "Invalid freq_list len:%d or ch_width:%d or hw_mode:%d\n", freq_list_len,
 			 request->ch_width, request->hw_mode);

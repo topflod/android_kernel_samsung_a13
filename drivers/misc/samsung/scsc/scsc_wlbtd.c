@@ -546,6 +546,9 @@ int wlbtd_write_file(const char *file_path, const char *file_content)
 
 	genlmsg_end(skb, msg);
 
+	/* Before sending: the answer can be here before we wait, and a late one from last time must not count */
+	reinit_completion(&write_file_done);
+
 	SCSC_TAG_INFO(WLBTD, "finalize & send msg\n");
 	/* genlmsg_multicast_allns() frees skb */
 	rc = genlmsg_multicast_allns(&scsc_nlfamily, skb, 0, 0);
@@ -576,9 +579,6 @@ int wlbtd_write_file(const char *file_path, const char *file_content)
 		SCSC_TAG_INFO(WLBTD, "written %s in %dms\n", file_path,
 			completion_jiffies ? completion_jiffies : 1);
 	}
-
-	/* reinit so completion can be re-used */
-	reinit_completion(&write_file_done);
 
 	SCSC_TAG_DEBUG(WLBTD, "end\n");
 done:

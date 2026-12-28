@@ -99,6 +99,10 @@ struct mxmgmt_transport {
 	mxmgmt_channel_handler channel_handler_fns[MMTRANS_NUM_CHANNELS];
 	void                   *channel_handler_data[MMTRANS_NUM_CHANNELS];
 	struct mutex           channel_handler_mutex;
+	/* One writer at a time on mif_ostream */
+	spinlock_t             send_lock;
+	/* Interrupts thrown away while the chip is in error */
+	int                    discard_cnt;
 };
 
 #endif /* MXMANAGEMENT_TRANSPORT_H__ */

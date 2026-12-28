@@ -530,6 +530,12 @@ int slsi_scan(struct wiphy                 *wiphy,
 		return -EBUSY;
 	}
 
+	/* The firmware picks the hotspot's channel right now */
+	if (sdev->acs_scan && time_before(jiffies, sdev->acs_scan_time + 10 * HZ)) {
+		SLSI_NET_INFO(dev, "Rejecting scan request, auto channel selection is running\n");
+		return -EBUSY;
+	}
+
 	SLSI_MUTEX_LOCK(ndev_vif->scan_mutex);
 
 	if (ndev_vif->scan[SLSI_SCAN_HW_ID].scan_req) {
@@ -852,7 +858,7 @@ exit:
 	return r;
 }
 
-static void slsi_abort_hw_scan(struct slsi_dev *sdev, struct net_device *dev)
+void slsi_abort_hw_scan(struct slsi_dev *sdev, struct net_device *dev)
 {
 	struct netdev_vif   *ndev_vif = netdev_priv(dev);
 
@@ -869,6 +875,23 @@ static void slsi_abort_hw_scan(struct slsi_dev *sdev, struct net_device *dev)
 	SLSI_MUTEX_UNLOCK(ndev_vif->scan_mutex);
 }
 
+static void slsi_abort_scan(struct wiphy *wiphy, struct wireless_dev *wdev)
+{
+	struct slsi_dev   *sdev = SDEV_FROM_WIPHY(wiphy);
+	struct net_device *dev = wdev->netdev;
+	struct netdev_vif *ndev_vif;
+
+	if (!dev)
+		return;
+
+	ndev_vif = netdev_priv(dev);
+	SLSI_MUTEX_LOCK(sdev->start_stop_mutex);
+	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
+	slsi_abort_hw_scan(sdev, dev);
+	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
+	SLSI_MUTEX_UNLOCK(sdev->start_stop_mutex);
+}
+
 #if !(defined(SCSC_SEP_VERSION) && SCSC_SEP_VERSION < 11)
 void slsi_save_connection_params(struct slsi_dev *sdev, struct net_device *dev,
 				 struct cfg80211_connect_params *sme,
@@ -877,8 +900,11 @@ void slsi_save_connection_params(struct slsi_dev *sdev, struct net_device *dev,
 {
 	struct netdev_vif *ndev_vif = netdev_priv(dev);
 
-	memset(&ndev_vif->sta.sme, 0, sizeof(struct cfg80211_connect_params));
+	slsi_free_connection_params(sdev, dev);
 	ndev_vif->sta.sme = *sme;
+	/* the pointers below belong to the caller */
+	ndev_vif->sta.sme.bssid = NULL;
+	ndev_vif->sta.sme.channel = NULL;
 
 	if (sme->ie && sme->ie_len)
 		ndev_vif->sta.sme.ie = slsi_mem_dup((u8 *)sme->ie, sme->ie_len);
@@ -2214,13 +2240,18 @@ exit:
 int slsi_change_bss(struct wiphy *wiphy, struct net_device *dev,
 		    struct bss_parameters *params)
 {
-	struct slsi_dev   *sdev = SDEV_FROM_WIPHY(wiphy);
-	int               r = 0;
+	struct netdev_vif *ndev_vif = netdev_priv(dev);
 
-	SLSI_UNUSED_PARAMETER(params);
-	SLSI_UNUSED_PARAMETER(sdev);
+	if (ndev_vif->iftype != NL80211_IFTYPE_AP)
+		return 0;
 
-	return r;
+	/* -1 means "do not change" */
+	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
+	if (params->ap_isolate >= 0)
+		ndev_vif->ap.ap_isolate = params->ap_isolate;
+	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
+
+	return 0;
 }
 
 static void slsi_ap_start_obss_scan(struct slsi_dev *sdev, struct net_device *dev, struct netdev_vif *ndev_vif)
@@ -2229,6 +2260,8 @@ static void slsi_ap_start_obss_scan(struct slsi_dev *sdev, struct net_device *de
 	struct ieee80211_channel *channel;
 	int                      n_ssids = 1, n_channels = 1, i;
 
+	if (!ndev_vif->chan)
+		return;
 	SLSI_NET_DBG1(dev, SLSI_CFG80211, "channel %u\n", ndev_vif->chan->hw_value);
 
 	SLSI_MUTEX_LOCK(ndev_vif->scan_mutex);
@@ -2471,9 +2504,20 @@ void slsi_set_ap_mode(struct netdev_vif *ndev_vif, struct cfg80211_ap_settings *
 
 void slsi_store_settings_for_recovery(struct cfg80211_ap_settings *settings, struct netdev_vif *ndev_vif)
 {
-	ndev_vif->backup_settings = *settings;
 	if (&ndev_vif->backup_settings == settings)
 		return;
+	/* The copies of the previous hotspot start */
+	kfree(ndev_vif->backup_settings.chandef.chan);
+	kfree(ndev_vif->backup_settings.beacon.head);
+	kfree(ndev_vif->backup_settings.beacon.tail);
+	kfree(ndev_vif->backup_settings.beacon.beacon_ies);
+	kfree(ndev_vif->backup_settings.beacon.proberesp_ies);
+	kfree(ndev_vif->backup_settings.beacon.assocresp_ies);
+	kfree(ndev_vif->backup_settings.beacon.probe_resp);
+	kfree(ndev_vif->backup_settings.ssid);
+	kfree(ndev_vif->backup_settings.ht_cap);
+	kfree(ndev_vif->backup_settings.vht_cap);
+	ndev_vif->backup_settings = *settings;
 	ndev_vif->backup_settings.chandef.chan =
 	(struct ieee80211_channel *)slsi_mem_dup((u8 *)settings->chandef.chan, sizeof(struct ieee80211_channel));
 	ndev_vif->backup_settings.beacon.head = slsi_mem_dup((u8 *)settings->beacon.head, settings->beacon.head_len);
@@ -2878,6 +2922,11 @@ static int slsi_p2p_group_mgmt_tx(const struct ieee80211_mgmt *mgmt, struct wiph
 	netdev = slsi_get_netdev(sdev, SLSI_NET_INDEX_P2PX_SWLAN);
 	ndev_vif = netdev_priv(netdev);
 	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
+	if (!ndev_vif->chan) {
+		SLSI_NET_ERR(dev, "ndev_vif->chan is NULL\n");
+		SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
+		return -EINVAL;
+	}
 	SLSI_NET_DBG2(dev, SLSI_CFG80211, "Sending Action frame (%s) on p2p group vif (%d), vif_index = %d,"
 		      "vif_type = %d, chan->hw_value = %d, ndev_vif->chan->hw_value = %d, wait = %d,"
 		      "sdev->p2p_group_exp_frame = %d\n", slsi_pa_subtype_text(subtype), ndev_vif->activated,
@@ -3184,7 +3233,7 @@ int slsi_wlan_mgmt_tx(struct slsi_dev *sdev, struct net_device *dev,
 				goto exit_with_vif;
 			sdev->wlan_unsync_vif_state = WLAN_UNSYNC_VIF_TX;
 			queue_delayed_work(sdev->device_wq, &ndev_vif->unsync.hs2_del_vif_work, msecs_to_jiffies(wait));
-		} else if (ndev_vif->chan->hw_value == chan->hw_value) {
+		} else if (ndev_vif->chan && ndev_vif->chan->hw_value == chan->hw_value) {
 			/* Dwell time not provided when sending frames on connected channel. */
 			SLSI_NET_DBG1(dev, SLSI_CFG80211, "STA VIF is active on same channel, send frame on channel freq %d\n", chan->center_freq);
 			r = slsi_mlme_send_frame_mgmt(sdev, dev, buf, len, FAPI_DATAUNITDESCRIPTOR_IEEE802_11_FRAME, FAPI_MESSAGETYPE_IEEE80211_ACTION, host_tag, 0, 0, 0);
@@ -3223,7 +3272,7 @@ int slsi_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
 	 */
 
 	struct net_device           *dev = wdev->netdev;
-	struct ieee80211_channel    *chan = params->chan;
+	struct ieee80211_channel    *chan;
 	bool                        offchan = params->offchan;
 	unsigned int                wait = params->wait;
 	const u8                    *buf = params->buf;
@@ -3245,8 +3294,22 @@ int slsi_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
 	}
 
 	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
+	if (!(ieee80211_is_mgmt(mgmt->frame_control))) {
+		SLSI_NET_ERR(dev, "Drop Tx frame: Not a Management frame\n");
+		r = -EINVAL;
+		goto exit;
+	}
+
+	/* nl80211 allows a frame without a channel: it goes out on the current one */
+	chan = params->chan ? params->chan : ndev_vif->chan;
+	if (!chan) {
+		SLSI_NET_ERR(dev, "Drop Tx frame: no channel\n");
+		r = -EINVAL;
+		goto exit;
+	}
+
 	SLSI_NET_INFO(dev, "fc:%d, len:%d\n", mgmt->frame_control, len);
-	
+
 	if (!(ieee80211_is_auth(mgmt->frame_control))) {
 		SLSI_NET_DBG2(dev, SLSI_CFG80211, "Mgmt Frame Tx: iface_num = %d, channel = %d, wait = %d, noAck = %d,"
 			      "offchannel = %d, mgmt->frame_control = %d, vif_type = %d\n", ndev_vif->ifnum, chan->hw_value,
@@ -3260,11 +3323,6 @@ int slsi_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
 		SLSI_INFO(sdev, "Send Auth Frame\n");
 	}
 
-	if (!(ieee80211_is_mgmt(mgmt->frame_control))) {
-		SLSI_NET_ERR(dev, "Drop Tx frame: Not a Management frame\n");
-		r = -EINVAL;
-		goto exit;
-	}
 	if (SLSI_IS_VIF_INDEX_WLAN(ndev_vif) || (ndev_vif->iftype == NL80211_IFTYPE_AP && (ieee80211_is_auth(mgmt->frame_control)))) {
 		r = slsi_wlan_mgmt_tx(SDEV_FROM_WIPHY(wiphy), dev, chan, wait, buf, len, dont_wait_for_ack, cookie);
 		goto exit;
@@ -3291,7 +3349,7 @@ int slsi_mgmt_tx(struct wiphy *wiphy, struct wireless_dev *wdev,
 		else
 			r = slsi_p2p_mgmt_tx(mgmt, wiphy, dev, ndev_vif, chan, wait, buf, len, dont_wait_for_ack, cookie);
 	} else if (SLSI_IS_VIF_INDEX_P2P_GROUP(sdev, ndev_vif))
-		if (chan->hw_value == ndev_vif->chan->hw_value) {
+		if (ndev_vif->chan && chan->hw_value == ndev_vif->chan->hw_value) {
 			struct slsi_dev *sdev = SDEV_FROM_WIPHY(wiphy);
 			u16             host_tag = slsi_tx_mgmt_host_tag(sdev);
 
@@ -3387,6 +3445,8 @@ int slsi_synchronised_response(struct wiphy *wiphy, struct net_device *dev,
 #endif
 	r = slsi_mlme_synchronised_response(sdev, dev, params);
 	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
+	if (slsi_wake_lock_active(&sdev->wlan_wl_sae))
+		slsi_wake_unlock(&sdev->wlan_wl_sae);
 	return r;
 }
 #endif
@@ -3610,6 +3670,7 @@ static struct cfg80211_ops slsi_ops = {
 	.change_virtual_intf = slsi_change_virtual_intf,
 
 	.scan = slsi_scan,
+	.abort_scan = slsi_abort_scan,
 	.connect = slsi_connect,
 	.disconnect = slsi_disconnect,
 

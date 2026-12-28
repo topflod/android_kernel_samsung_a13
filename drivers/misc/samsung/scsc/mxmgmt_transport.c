@@ -14,8 +14,10 @@
 /** Uses */
 #include <scsc/scsc_logring.h>
 #include <linux/module.h>
+#include <linux/delay.h>
 #include "mxmgmt_transport_format.h"
 #include "mifintrbit.h"
+#include "mxman.h"
 
 /* Flag that an error has occurred so the I/O thread processing should stop */
 void mxmgmt_transport_set_error(struct mxmgmt_transport *mxmgmt_transport)
@@ -24,6 +26,8 @@ void mxmgmt_transport_set_error(struct mxmgmt_transport *mxmgmt_transport)
 
 	mxmgmt_transport->mxmgmt_thread.block_thread = 1;
 }
+
+#define MAX_MXMGMT_DISCARD_CNT 5
 
 /** MIF Interrupt handler for writes made to the AP */
 static void input_irq_handler(int irq, void *data)
@@ -49,6 +53,9 @@ static void input_irq_handler(int irq, void *data)
 	 */
 	if (th->block_thread == 1) {
 		SCSC_TAG_DEBUG(MXMGT_TRANS, "discard message.\n");
+		/* A crashed chip can keep raising it. The start of the chip sets the stream up again. */
+		if (++mxmgmt_transport->discard_cnt == MAX_MXMGMT_DISCARD_CNT)
+			mif_abs->irq_bit_mask(mif_abs, irq);
 		/*
 		 * Do not try to acknowledge a pending interrupt here.
 		 * This function is called by a function which in turn can be
@@ -254,6 +261,7 @@ int mxmgmt_transport_init(struct mxmgmt_transport *mxmgmt_transport, struct scsc
 	memset(mxmgmt_transport, 0, sizeof(struct mxmgmt_transport));
 	num_packets = mem_length / packet_size;
 	mutex_init(&mxmgmt_transport->channel_handler_mutex);
+	spin_lock_init(&mxmgmt_transport->send_lock);
 	mxmgmt_transport->mx = mx;
 	r = mif_stream_init(&mxmgmt_transport->mif_istream, SCSC_MIF_ABS_TARGET_R4, MIF_STREAM_DIRECTION_IN, num_packets, packet_size, mx, MIF_STREAM_INTRBIT_TYPE_ALLOC, input_irq_handler, mxmgmt_transport);
 	if (r) {
@@ -290,18 +298,34 @@ void mxmgmt_transport_register_channel_handler(struct mxmgmt_transport *mxmgmt_t
 	mutex_unlock(&mxmgmt_transport->channel_handler_mutex);
 }
 
+#define MXMGMT_WRITE_RETRIES 10
+
 void mxmgmt_transport_send(struct mxmgmt_transport *mxmgmt_transport, enum mxmgr_channels channel_id,
 			   void *message, uint32_t message_length)
 {
 	struct mxmgr_message transport_msg = { .channel_id = channel_id };
-	bool res;
+	int                  retries = MXMGMT_WRITE_RETRIES;
+	unsigned long        flags;
+	bool                 res;
 
 	const void           *bufs[2] = { &transport_msg.channel_id, message };
 	uint32_t             buf_lengths[2] = { sizeof(transport_msg.channel_id), message_length };
 
-	res = mif_stream_write_gather(&mxmgmt_transport->mif_ostream, bufs, buf_lengths, 2);
+	/* The callers hold mutexes and wait for answers, so sleeping is fine here */
+	for (;;) {
+		spin_lock_irqsave(&mxmgmt_transport->send_lock, flags);
+		res = mif_stream_write_gather(&mxmgmt_transport->mif_ostream, bufs, buf_lengths, 2);
+		spin_unlock_irqrestore(&mxmgmt_transport->send_lock, flags);
+		if (res)
+			return;
 
-	if (res == false)
-		SCSC_TAG_ERR(MXMGT_TRANS, "mif_stream_write_gather message error. Channel %d message_len %u\n",
-					  channel_id, message_length);
+		SCSC_TAG_ERR(MXMGT_TRANS, "mif_stream_write_gather message error. Channel %d message_len %u, %d retries left\n",
+			     channel_id, message_length, retries);
+		if (!retries--)
+			break;
+		msleep(10);
+	}
+
+	/* The chip has not read its messages for 100 ms. Ignored unless the chip counts as running. */
+	mxman_fail(scsc_mx_get_mxman(mxmgmt_transport->mx), SCSC_PANIC_CODE_HOST << 15, __func__);
 }

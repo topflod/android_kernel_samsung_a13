@@ -99,11 +99,17 @@ static inline struct mbulk *mbulk_pool_get(struct mbulk_pool *pool, enum mbulk_c
 /* put a segment to a pool */
 static inline void mbulk_pool_put(struct mbulk_pool *pool, struct mbulk *m)
 {
-	if (m->flag == MBULK_F_FREE)
+	if (WARN_ON_ONCE((char *)m < pool->base_addr || (char *)m >= pool->end_addr))
 		return;
 
 	spin_lock_bh(&mbulk_pool_lock);
-	pool->usage[m->clas]--;
+	/* two CPUs can return the same segment: only the first one counts */
+	if (m->flag == MBULK_F_FREE) {
+		spin_unlock_bh(&mbulk_pool_lock);
+		return;
+	}
+	if (m->clas < MBULK_CLASS_MAX)
+		pool->usage[m->clas]--;
 	pool->free_cnt++;
 
 	SCSC_HIP4_SAMPLER_MBULK(pool->minor, (pool->free_cnt & 0x100) >> 8, (pool->free_cnt & 0xff), pool->pid);

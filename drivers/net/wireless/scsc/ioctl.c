@@ -3043,7 +3043,7 @@ static ssize_t slsi_auto_chan_write(struct net_device *dev, char *command, int b
 #ifdef CONFIG_SCSC_WLAN_WIFI_SHARING
 	if (ndev_sta_vif->activated && ndev_sta_vif->vif_type == FAPI_VIFTYPE_STATION &&
 	    (ndev_sta_vif->sta.vif_status == SLSI_VIF_STATUS_CONNECTING ||
-	     ndev_sta_vif->sta.vif_status == SLSI_VIF_STATUS_CONNECTED)) {
+	     ndev_sta_vif->sta.vif_status == SLSI_VIF_STATUS_CONNECTED) && ndev_sta_vif->chan) {
 		sta_frequency = ndev_sta_vif->chan->center_freq;
 		SLSI_MUTEX_LOCK(sdev->device_config_mutex);
 		if ((sta_frequency / 1000) == 2)
@@ -3158,6 +3158,9 @@ static int slsi_send_action_frame(struct net_device *dev, char *command, int buf
 		kfree(ioctl_args);
 		return 0;
 	}
+
+	/* The text can be shorter than the length that came with it */
+	len = min_t(int, len, strlen(ioctl_args->args[4]));
 
 	buf = kmalloc((len + 1) / 2, GFP_KERNEL);
 

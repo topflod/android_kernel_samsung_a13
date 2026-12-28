@@ -330,12 +330,6 @@ static int slsi_extract_mbssids(struct slsi_dev *sdev, struct netdev_vif *ndev_v
 			const u8 *ssid_ie;
 			int ssid_len = 0;
 
-			if ((sub_elem->data - (u8 *)elem) + sub_elem->datalen > elem->datalen) {
-				SLSI_WARN(sdev, "Invalid mbssid set length found\n");
-				break;
-			}
-
-
 			if (sub_elem->id != 0 || sub_elem->datalen < 4) {
 				/* not a valid BSS profile */
 				continue;
@@ -901,7 +895,7 @@ void slsi_handle_wips_beacon(struct slsi_dev *sdev, struct net_device *dev, stru
 #endif
 	int ret = 0;
 
-	u8 channel = (u8)(ndev_vif->chan->hw_value);
+	u8 channel = ndev_vif->chan ? (u8)ndev_vif->chan->hw_value : 0;
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0))
 	sys_time = ktime_to_timespec64(ktime_get_boottime());
@@ -1661,6 +1655,7 @@ void slsi_acs_scan_complete(struct slsi_dev *sdev, struct netdev_vif *ndev_vif, 
 		SLSI_ERR(sdev, "set_auto_channel failed: %d\n", r);
 	}
 	sdev->acs_channel_switched = true;
+	sdev->acs_scan = false;
 	kfree(ndev_vif->scan[SLSI_SCAN_HW_ID].acs_request);
 	ndev_vif->scan[SLSI_SCAN_HW_ID].acs_request = NULL;
 }
@@ -2132,6 +2127,8 @@ void slsi_rx_roamed_ind(struct slsi_dev *sdev, struct net_device *dev, struct sk
 
 		slsi_peer_reset_stats(sdev, dev, peer);
 		slsi_peer_update_assoc_req(sdev, dev, peer, ndev_vif->sta.roam_mlme_procedure_started_ind);
+		/* The procedure-started-ind now belongs to the peer (or is freed) */
+		ndev_vif->sta.roam_mlme_procedure_started_ind = NULL;
 		slsi_peer_update_assoc_rsp(sdev, dev, peer, skb);
 
 		/* skb is consumed by slsi_peer_update_assoc_rsp. So do not access this anymore. */
@@ -2165,8 +2162,6 @@ void slsi_rx_roamed_ind(struct slsi_dev *sdev, struct net_device *dev, struct sk
 		 */
 		if (!sta_wmm_update_wmm_ac_ies(sdev, dev, peer, assoc_rsp_ie, assoc_rsp_ie_len))
 			SLSI_NET_DBG1(dev, SLSI_MLME, "Fail to update WMM AC ies\n");
-
-		ndev_vif->sta.roam_mlme_procedure_started_ind = NULL;
 
 		if (temporal_keys_required) {
 			peer->pairwise_key_set = 0;
@@ -2252,7 +2247,12 @@ void slsi_rx_roam_ind(struct slsi_dev *sdev, struct net_device *dev, struct sk_b
 		goto exit_with_lock;
 	}
 
-	WARN(ndev_vif->vif_type != FAPI_VIFTYPE_STATION, "Not a Station VIF\n");
+	if (WARN(ndev_vif->vif_type != FAPI_VIFTYPE_STATION, "Not a Station VIF\n"))
+		goto exit_with_lock;
+
+	/* A roam that failed never sends roamed-ind, so nothing else clears this */
+	if (fapi_get_u16(skb, u.mlme_roam_ind.result_code) != FAPI_RESULTCODE_SUCCESS)
+		ndev_vif->sta.roam_in_progress = false;
 
 exit_with_lock:
 	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
@@ -2272,7 +2272,8 @@ static void slsi_tdls_event_discovered(struct slsi_dev *sdev, struct net_device 
 	SLSI_INFO(sdev, "\n");
 
 	if (len != 0) {
-		cfg80211_rx_mgmt(&ndev_vif->wdev, ndev_vif->chan->center_freq, 0, (const u8 *)mgmt, len, GFP_ATOMIC);
+		if (ndev_vif->chan)
+			cfg80211_rx_mgmt(&ndev_vif->wdev, ndev_vif->chan->center_freq, 0, (const u8 *)mgmt, len, GFP_ATOMIC);
 		/* Handling MLME-TDLS-PEER.response */
 		slsi_mlme_tdls_peer_resp(sdev, dev, peer_index, tdls_event);
 	}
@@ -2481,10 +2482,54 @@ void slsi_rx_buffered_frames(struct slsi_dev *sdev, struct net_device *dev, stru
 }
 
 #ifdef CONFIG_SCSC_WLAN_SAE_CONFIG
+/* AKM selectors are kept the way they stand in the RSN IE (first byte lowest) */
+#define SLSI_RSN_AKM(p)		((u32)(p)[0] | (u32)(p)[1] << 8 | (u32)(p)[2] << 16 | (u32)(p)[3] << 24)
+#define SLSI_AKM_OUI		0x00ac0f00
+#define SLSI_AKM_PSK		(SLSI_AKM_OUI | 2 << 24)
+#define SLSI_AKM_PSK_SHA256	(SLSI_AKM_OUI | 6 << 24)
+#define SLSI_AKM_SAE		(SLSI_AKM_OUI | 8 << 24)
+
+/* The host has this long after connect-cfm to get ready for external auth */
+#define SLSI_SYNC_IND_DELAY_MS	50
+
+/* On an AP that offers both WPA2 and WPA3 the connect request can carry a PSK
+ * AKM while the firmware picks SAE. Use the SAE suite if the AP offers it.
+ */
+static u32 slsi_sync_ind_akm(struct netdev_vif *ndev_vif, struct sk_buff *skb)
+{
+	struct ieee80211_mgmt *mgmt = fapi_get_mgmt(skb);
+	int hdr = offsetof(struct ieee80211_mgmt, u.probe_resp.variable);
+	int len = fapi_get_mgmtlen(skb);
+	u32 akm = ndev_vif->sta.crypto.akm_suites[0];
+	const u8 *rsn;
+	int pos, end, count;
+
+	if ((akm != SLSI_AKM_PSK && akm != SLSI_AKM_PSK_SHA256) || len <= hdr)
+		return akm;
+
+	rsn = cfg80211_find_ie(WLAN_EID_RSN, mgmt->u.probe_resp.variable, len - hdr);
+	if (!rsn)
+		return akm;
+
+	end = 2 + rsn[1];
+	pos = 2 + 2 + 4;			/* version, group cipher */
+	if (pos + 2 > end)
+		return akm;
+	pos += 2 + (rsn[pos] | rsn[pos + 1] << 8) * 4;	/* pairwise ciphers */
+	if (pos + 2 > end)
+		return akm;
+	count = rsn[pos] | rsn[pos + 1] << 8;
+	for (pos += 2; count-- > 0 && pos + 4 <= end; pos += 4)
+		if (SLSI_RSN_AKM(rsn + pos) == SLSI_AKM_SAE)
+			return SLSI_AKM_SAE;
+	return akm;
+}
+
 void slsi_rx_synchronised_ind(struct slsi_dev *sdev, struct net_device *dev, struct sk_buff *skb)
 {
 	struct netdev_vif *ndev_vif = netdev_priv(dev);
-	struct cfg80211_external_auth_params auth_request;
+	struct cfg80211_external_auth_params auth_request = {};
+	unsigned long ready;
 	int r;
 
 	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
@@ -2501,11 +2546,26 @@ void slsi_rx_synchronised_ind(struct slsi_dev *sdev, struct net_device *dev, str
 	memcpy(auth_request.bssid, fapi_get_mgmt(skb)->bssid, ETH_ALEN);
 	memcpy(auth_request.ssid.ssid, ndev_vif->sta.ssid, ndev_vif->sta.ssid_len);
 	auth_request.ssid.ssid_len = ndev_vif->sta.ssid_len;
-	auth_request.key_mgmt_suite = ndev_vif->sta.crypto.akm_suites[0];
+	auth_request.key_mgmt_suite = slsi_sync_ind_akm(ndev_vif, skb);
+	if (auth_request.key_mgmt_suite != ndev_vif->sta.crypto.akm_suites[0]) {
+		ndev_vif->sta.crypto.akm_suites[0] = auth_request.key_mgmt_suite;
+		ndev_vif->sta.crypto.wpa_versions = 3;
+		ndev_vif->sta.use_set_pmksa = 1;
+	}
+
+	/* Keep the CPU awake for the login; released with the answer or by time */
+	slsi_wake_lock_timeout(&sdev->wlan_wl_sae, msecs_to_jiffies(5 * 1000));
+
+	ready = ndev_vif->sta.connect_cfm_time + msecs_to_jiffies(SLSI_SYNC_IND_DELAY_MS);
+	if (time_before(jiffies, ready) &&
+	    time_in_range(ndev_vif->sta.connect_cfm_time, jiffies - msecs_to_jiffies(SLSI_SYNC_IND_DELAY_MS), jiffies))
+		msleep(jiffies_to_msecs(ready - jiffies));
 
 	r = cfg80211_external_auth_request(dev, &auth_request, GFP_KERNEL);
-	if (r)
+	if (r) {
 		SLSI_NET_DBG1(dev, SLSI_MLME, "cfg80211_external_auth_request failed");
+		slsi_wake_unlock(&sdev->wlan_wl_sae);
+	}
 
 #if !(defined(SCSC_SEP_VERSION) && SCSC_SEP_VERSION < 11)
 	ndev_vif->sta.wpa3_auth_state = SLSI_WPA3_AUTHENTICATING;
@@ -2941,7 +3001,7 @@ void slsi_rx_connect_ind(struct slsi_dev *sdev, struct net_device *dev, struct s
 		    (fw_result_code == FAPI_RESULTCODE_AUTH_TIMEOUT || fw_result_code == FAPI_RESULTCODE_AUTH_NO_ACK ||
 		     fw_result_code == FAPI_RESULTCODE_AUTH_TX_FAIL)) {
 			int r;
-			struct cfg80211_external_auth_params auth_request;
+			struct cfg80211_external_auth_params auth_request = {};
 
 			auth_request.action = NL80211_EXTERNAL_AUTH_ABORT;
 			memcpy(auth_request.bssid, ndev_vif->sta.bssid, ETH_ALEN);
@@ -3011,7 +3071,7 @@ void slsi_rx_connect_ind(struct slsi_dev *sdev, struct net_device *dev, struct s
 			    fw_result_code == FAPI_RESULTCODE_AUTH_NO_ACK ||
 			    fw_result_code == FAPI_RESULTCODE_AUTH_TX_FAIL) {
 				int r;
-				struct cfg80211_external_auth_params auth_request;
+				struct cfg80211_external_auth_params auth_request = {};
 
 				auth_request.action = NL80211_EXTERNAL_AUTH_ABORT;
 				memcpy(auth_request.bssid, ndev_vif->sta.bssid, ETH_ALEN);

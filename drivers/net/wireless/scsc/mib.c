@@ -515,6 +515,10 @@ u8 *slsi_mib_find(struct slsi_mib_data *buffer, const struct slsi_mib_get_entry 
 			 */
 			length++;
 
+		if (length > buffer_length) {
+			SLSI_WARN_NODEV("Invalid Mib data: %zu bytes left, entry of %zu\n", buffer_length, length);
+			break;
+		}
 		buff += length;
 		buffer_length -= length;
 	}
@@ -549,7 +553,7 @@ struct slsi_mib_value *slsi_mib_decode_get_list(struct slsi_mib_data *buffer, u1
 
 			results[i] = value.value;
 		} else {
-			len += snprintf(&psids_not_found[0] + len, 150 - len, "%d ", psids[i].psid);
+			len += scnprintf(&psids_not_found[0] + len, sizeof(psids_not_found) - len, "%d ", psids[i].psid);
 			results[i].type = SLSI_MIB_TYPE_NONE;
 		}
 	}

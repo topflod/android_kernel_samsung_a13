@@ -55,11 +55,11 @@ static bool hip4_qos_enable = true;
 module_param(hip4_qos_enable, bool, S_IRUGO | S_IWUSR);
 MODULE_PARM_DESC(hip4_qos_enable, "enable HIP4 PM QoS. (default: Y)");
 
-static int hip4_qos_max_tput_in_mbps = 250;
+static int hip4_qos_max_tput_in_mbps = 100;
 module_param(hip4_qos_max_tput_in_mbps, int, S_IRUGO | S_IWUSR);
 MODULE_PARM_DESC(hip4_qos_max_tput_in_mbps, "throughput (in Mbps) to apply Max PM QoS");
 
-static int hip4_qos_med_tput_in_mbps = 150;
+static int hip4_qos_med_tput_in_mbps = 50;
 module_param(hip4_qos_med_tput_in_mbps, int, S_IRUGO | S_IWUSR);
 MODULE_PARM_DESC(hip4_qos_med_tput_in_mbps, "throughput (in Mbps) to apply Median PM QoS");
 #endif
@@ -673,8 +673,10 @@ static struct mbulk *hip4_skb_to_mbulk(struct hip4_priv *hip, struct sk_buff *sk
 						    payload + headroom + tailroom);
 		if (!m)
 			return NULL;
-		if (!mbulk_reserve_head(m, headroom))
+		if (!mbulk_reserve_head(m, headroom)) {
+			mbulk_free_virt_host(m);
 			return NULL;
+		}
 	} else {
 		/* If it is only a signal do not add headroom */
 		m = mbulk_with_signal_alloc_by_pool(pool_id, colour, clas, cb->sig_length + 4, 0);

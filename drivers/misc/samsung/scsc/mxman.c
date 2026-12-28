@@ -125,7 +125,8 @@ static struct work_struct	wlbtd_work;
 #define SCSC_R4_V2_MINOR_53 53
 #define SCSC_R4_V2_MINOR_54 54
 
-#define MM_HALT_RSP_TIMEOUT_MS 100
+/* 100 ms can be too short for a busy chip, which was then cut off in the middle of its work */
+#define MM_HALT_RSP_TIMEOUT_MS 1000
 
 /* If limits below are exceeded, a service level reset will be raised to level 7 */
 #define SYSERR_LEVEL7_HISTORY_SIZE      (4)
@@ -768,6 +769,8 @@ static int send_mm_msg_stop_blocking(struct mxman *mxman)
 #else
 	struct ma_msg_packet message = { .ma_msg = MM_HALT_REQ };
 #endif
+	/* An answer that came too late last time must not count for this stop */
+	reinit_completion(&mxman->mm_msg_halt_rsp_completion);
 	mxmgmt_transport_send(scsc_mx_get_mxmgmt_transport(mxman->mx), MMTRANS_CHAN_ID_MAXWELL_MANAGEMENT, &message, sizeof(message));
 
 	r = wait_for_mm_msg_halt_rsp(mxman);

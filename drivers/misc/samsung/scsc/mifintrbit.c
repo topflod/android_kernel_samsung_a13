@@ -71,10 +71,8 @@ int mifintrbit_alloc_tohost(struct mifintrbit *intr, mifintrbit_handler handler,
 	if (which_bit >= MIFINTRBIT_NUM_INT)
 		goto error;
 
-	if (intr->mifintrbit_irq_handler[which_bit] != mifintrbit_default_handler) {
-		spin_unlock_irqrestore(&intr->spinlock, flags);
+	if (intr->mifintrbit_irq_handler[which_bit] != mifintrbit_default_handler)
 		goto error;
-	}
 
 	/* Get abs implementation */
 	mif = intr->mif;

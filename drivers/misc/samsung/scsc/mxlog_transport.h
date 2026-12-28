@@ -72,6 +72,8 @@ struct mxlog_transport {
 	mxlog_channel_handler   channel_handler_fn;
 	void                    *channel_handler_data;
 	struct mutex            lock;
+	/* Interrupts thrown away while the chip is in error */
+	int                     discard_cnt;
 };
 
 #endif /* MXLOG_TRANSPORT_H__ */

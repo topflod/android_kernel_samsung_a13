@@ -17,6 +17,10 @@
  * frames can be ordered or when this timeout occurs
  */
 static uint ba_mpdu_reorder_age_timeout = 100; /* 100 milliseconds */
+/* With hotspot or Wi-Fi Direct next to the station link the radio is away for longer */
+static uint ba_mpdu_reorder_age_timeout_mvif = 200;
+module_param(ba_mpdu_reorder_age_timeout_mvif, uint, 0644);
+MODULE_PARM_DESC(ba_mpdu_reorder_age_timeout_mvif, "Same timeout (in ms) while more than one interface is in use");
 module_param(ba_mpdu_reorder_age_timeout, uint, S_IRUGO | S_IWUSR);
 MODULE_PARM_DESC(ba_mpdu_reorder_age_timeout, "Timeout (in ms) before a BA frame in Reorder buffer is passed to upper layers");
 
@@ -80,6 +84,22 @@ static void slsi_rx_ba_free_buffer(struct net_device *dev, struct slsi_peer *pee
 	struct netdev_vif *ndev_vif = netdev_priv(dev);
 	struct slsi_dev *sdev = ndev_vif->sdev;
 
+	/* Do not hand the old window to the next user of this buffer */
+	if (peer && peer->ba_session_rx[tid]) {
+		struct slsi_ba_session_rx *ba = peer->ba_session_rx[tid];
+
+		slsi_spinlock_lock(&ndev_vif->ba_lock);
+		ba->active = false;
+		ba->closing = false;
+		ba->trigger_ba_after_ssn = false;
+		ba->occupied_slots = 0;
+		ba->buffer_size = 0;
+		ba->start_sn = 0;
+		ba->expected_sn = 0;
+		ba->highest_received_sn = 0;
+		slsi_spinlock_unlock(&ndev_vif->ba_lock);
+	}
+
 	slsi_spinlock_lock(&sdev->rx_ba_buffer_pool_lock);
 	if (peer && peer->ba_session_rx[tid]) {
 		peer->ba_session_rx[tid]->used = false;
@@ -91,6 +111,21 @@ static void slsi_rx_ba_free_buffer(struct net_device *dev, struct slsi_peer *pee
 		      sdev->rx_ba_buffer_pool[0].used, sdev->rx_ba_buffer_pool[1].used, sdev->rx_ba_buffer_pool[2].used,
 		      sdev->rx_ba_buffer_pool[3].used, sdev->rx_ba_buffer_pool[4].used, sdev->rx_ba_buffer_pool[5].used,
 		      sdev->rx_ba_buffer_pool[6].used, sdev->rx_ba_buffer_pool[7].used);
+}
+
+static unsigned long ba_age_timeout(struct net_device *dev)
+{
+	struct netdev_vif *ndev_vif = netdev_priv(dev);
+	struct slsi_dev *sdev = ndev_vif->sdev;
+	int i, active = 0;
+
+	for (i = 1; i <= CONFIG_SCSC_WLAN_MAX_INTERFACES; i++) {
+		struct net_device *other = rcu_access_pointer(sdev->netdev[i]);
+
+		if (other && ((struct netdev_vif *)netdev_priv(other))->activated)
+			active++;
+	}
+	return msecs_to_jiffies(active > 1 ? ba_mpdu_reorder_age_timeout_mvif : ba_mpdu_reorder_age_timeout);
 }
 
 /* This code - slsi_ba_process_complete()
@@ -365,7 +400,7 @@ static void slsi_ba_aging_timeout_handler(unsigned long data)
 		/* do not rearm the timer if BA session is going down */
 		if (ba_session_rx->active && ba_session_rx->occupied_slots) {
 			SLSI_NET_DBG3(dev, SLSI_RX_BA, "Timer start\n");
-			mod_timer(&ba_session_rx->ba_age_timer, jiffies + msecs_to_jiffies(ba_mpdu_reorder_age_timeout));
+			mod_timer(&ba_session_rx->ba_age_timer, jiffies + ba_age_timeout(dev));
 			ba_session_rx->timer_on = true;
 		}
 		/* Process the data now marked as completed */
@@ -412,6 +447,15 @@ int slsi_ba_process_frame(struct net_device *dev, struct slsi_peer *peer,
 	i = ba_consume_frame_or_get_buffer_index(dev, peer, ba_session_rx, sequence_number, &frame_desc, &stop_timer);
 	if (i >= 0) {
 		SLSI_NET_DBG4(dev, SLSI_RX_BA, "Store frame(sn=%d) at i = %d\n", sequence_number, i);
+		if (ba_session_rx->buffer[i].active) {
+			SLSI_NET_DBG1(dev, SLSI_RX_BA, "drop duplicate frame (sn=%d) at i = %d\n", sequence_number, i);
+#ifdef CONFIG_SCSC_SMAPPER
+			hip4_smapper_free_mapped_skb(skb);
+#endif
+			kfree_skb(skb);
+			slsi_spinlock_unlock(&ndev_vif->ba_lock);
+			return 0;
+		}
 		ba_session_rx->buffer[i] = frame_desc;
 		ba_session_rx->occupied_slots++;
 	} else {
@@ -438,7 +482,7 @@ int slsi_ba_process_frame(struct net_device *dev, struct slsi_peer *peer,
 		if (ba_session_rx->occupied_slots) {
 			stop_timer = false;
 			SLSI_NET_DBG3(dev, SLSI_RX_BA, "Timer start\n");
-			mod_timer(&ba_session_rx->ba_age_timer, jiffies + msecs_to_jiffies(ba_mpdu_reorder_age_timeout));
+			mod_timer(&ba_session_rx->ba_age_timer, jiffies + ba_age_timeout(dev));
 			ba_session_rx->timer_on = true;
 		}
 	} else if (!ba_session_rx->occupied_slots) {
@@ -446,7 +490,7 @@ int slsi_ba_process_frame(struct net_device *dev, struct slsi_peer *peer,
 	} else if (stop_timer) {
 		stop_timer = false;
 		SLSI_NET_DBG3(dev, SLSI_RX_BA, "Timer restart\n");
-		mod_timer(&ba_session_rx->ba_age_timer, jiffies + msecs_to_jiffies(ba_mpdu_reorder_age_timeout));
+		mod_timer(&ba_session_rx->ba_age_timer, jiffies + ba_age_timeout(dev));
 		ba_session_rx->timer_on = true;
 	}
 
@@ -653,8 +697,12 @@ void slsi_handle_blockack(struct net_device *dev, struct slsi_peer *peer,
 			}
 			break;
 		case FAPI_REASONCODE_UNSPECIFIED_REASON:
-			if (ba_session_rx)
+			if (ba_session_rx) {
+				/* A BlockAck request moves the whole window: its end is SSN + size - 1 */
+				ba_session_rx->highest_received_sn =
+					(sequence_number + ba_session_rx->buffer_size - 1) & 0xFFF;
 				slsi_ba_update_window(dev, ba_session_rx, sequence_number);
+			}
 			break;
 		default:
 			SLSI_NET_ERR(dev, "Invalid value: reason_code=%d\n", reason_code);

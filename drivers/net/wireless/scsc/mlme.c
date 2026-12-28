@@ -1393,6 +1393,10 @@ static inline int slsi_set_scan_params(
 
 	fapi_set_u16(req, u.mlme_add_scan_req.scan_id, scan_id);
 	fapi_set_u16(req, u.mlme_add_scan_req.scan_type, scan_type);
+	if (scan_type == FAPI_SCANTYPE_AP_AUTO_CHANNEL_SELECTION) {
+		sdev->acs_scan_time = jiffies;
+		sdev->acs_scan = true;
+	}
 	fapi_set_u16(req, u.mlme_add_scan_req.report_mode_bitmap, report_mode);
 
 #ifdef CONFIG_SCSC_WLAN_ENABLE_MAC_RANDOMISATION
@@ -2448,8 +2452,11 @@ int slsi_mlme_connect(struct slsi_dev *sdev, struct net_device *dev, struct cfg8
 	req = fapi_alloc(mlme_connect_req, MLME_CONNECT_REQ, ndev_vif->ifnum,
 			 2 + sme->ssid_len +   /*SSID IE*/
 			 sec_ie_len);          /*WPA/WPA2/WAPI/OSEN*/
-	if (!req)
+	if (!req) {
+		if (rsnx_ie_flag)
+			kfree(sec_ie);
 		return -ENOMEM;
+	}
 
 	fapi_set_memcpy(req, u.mlme_connect_req.bssid, bssid);
 	fapi_set_u16(req, u.mlme_connect_req.authentication_type, auth_type);
@@ -2458,6 +2465,8 @@ int slsi_mlme_connect(struct slsi_dev *sdev, struct net_device *dev, struct cfg8
 
 	p = fapi_append_data(req, NULL, 2 + sme->ssid_len + sec_ie_len);
 	if (!p) {
+		if (rsnx_ie_flag)
+			kfree(sec_ie);
 		kfree_skb(req);
 		return -EINVAL;
 	}
@@ -2482,6 +2491,7 @@ int slsi_mlme_connect(struct slsi_dev *sdev, struct net_device *dev, struct cfg8
 #if !(defined(SCSC_SEP_VERSION) && SCSC_SEP_VERSION < 11)
 	else {
 		ndev_vif->sta.drv_connect_req_ongoing = true;
+		ndev_vif->sta.connect_cfm_time = jiffies;
 	}
 #endif
 	kfree_skb(cfm);
@@ -3011,7 +3021,7 @@ int slsi_mlme_get_sinfo_mib(struct slsi_dev *sdev, struct net_device *dev,
 	}
 
 	/*check if function is called within given period*/
-	if (__ratelimit(&peer->sinfo_mib_get_rs))
+	if (!__ratelimit(&peer->sinfo_mib_get_rs))
 		return 0;
 
 	r = slsi_mib_encode_get_list(&mibreq, (sizeof(get_values) / sizeof(struct slsi_mib_get_entry)),
@@ -4597,8 +4607,8 @@ int slsi_mlme_set_p2p_noa(struct slsi_dev *sdev, struct net_device *dev, unsigne
 	if (!interval)
 		fapi_set_u32(req, u.mlme_set_noa_req.interval, (1 * 1024 * ndev_vif->ap.beacon_interval));
 	else
-		fapi_set_u32(req, u.mlme_set_noa_req.interval, interval * 1000);
-	fapi_set_u32(req, u.mlme_set_noa_req.duration, duration * 1000);
+		fapi_set_u32(req, u.mlme_set_noa_req.interval, interval * 1024);
+	fapi_set_u32(req, u.mlme_set_noa_req.duration, duration * 1024);
 
 	cfm = slsi_mlme_req_cfm(sdev, dev, req, MLME_SET_NOA_CFM);
 	if (!cfm)
@@ -4661,7 +4671,7 @@ int slsi_mlme_read_apf_request(struct slsi_dev *sdev, struct net_device *dev, u8
 	struct sk_buff    *rx;
 	int               r = 0;
 
-	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
+	WARN_ON(!SLSI_MUTEX_IS_LOCKED(ndev_vif->vif_mutex));
 
 	if (!ndev_vif->activated) {
 		SLSI_ERR(sdev, "ndev_vif is not activated\n");
@@ -4694,11 +4704,16 @@ int slsi_mlme_read_apf_request(struct slsi_dev *sdev, struct net_device *dev, u8
 		r = -EINVAL;
 	}
 
-	*datalen = fapi_get_datalen(rx);
-	*host_dst = fapi_get_data(rx);
+	/* A copy that the caller frees: the received message was never given back */
+	if (!r) {
+		*datalen = fapi_get_datalen(rx);
+		*host_dst = kmemdup(fapi_get_data(rx), *datalen, GFP_KERNEL);
+		if (!*host_dst)
+			r = -ENOMEM;
+	}
+	kfree_skb(rx);
 
 exit:
-	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
 	return r;
 }
 

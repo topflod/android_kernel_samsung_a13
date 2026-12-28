@@ -1286,6 +1286,7 @@ void slsi_scan_cleanup(struct slsi_dev *sdev, struct net_device *dev)
 		kfree(ndev_vif->scan[i].acs_request);
 		ndev_vif->scan[i].acs_request = NULL;
 	}
+	sdev->acs_scan = false;
 	SLSI_MUTEX_UNLOCK(ndev_vif->scan_mutex);
 }
 
@@ -2374,7 +2375,8 @@ struct slsi_peer *slsi_peer_add(struct slsi_dev *sdev, struct net_device *dev, u
 	/* Initialise the Station info */
 	slsi_peer_reset_stats(sdev, dev, peer);
 	peer->ndp_count = 1;
-	ratelimit_state_init(&peer->sinfo_mib_get_rs, SLSI_SINFO_MIB_ACCESS_TIMEOUT, 0);
+	ratelimit_state_init(&peer->sinfo_mib_get_rs, SLSI_SINFO_MIB_ACCESS_TIMEOUT, 1);
+	ratelimit_set_flags(&peer->sinfo_mib_get_rs, RATELIMIT_MSG_ON_RELEASE);
 
 	if (scsc_wifi_fcq_ctrl_q_init(&peer->ctrl_q) < 0) {
 		SLSI_NET_ERR(dev, "scsc_wifi_fcq_ctrl_q_init failed\n");
@@ -2849,6 +2851,8 @@ void slsi_peer_update_assoc_rsp(struct slsi_dev *sdev, struct net_device *dev, s
 
 		skb_pull(skb, mgmt_hdr_len);
 		peer->assoc_resp_ie = skb;
+	} else {
+		kfree_skb(skb);
 	}
 	return;
 
@@ -2961,6 +2965,31 @@ int slsi_vif_activated(struct slsi_dev *sdev, struct net_device *dev)
 	return 0;
 }
 
+/* Game mode belongs to one connection. Nobody turns it off after the link is
+ * gone, and the chip then keeps its power saving off.
+ */
+static void slsi_clear_low_latency_state(struct slsi_dev *sdev, struct net_device *dev)
+{
+	u16 host_state;
+
+	SLSI_MUTEX_LOCK(sdev->device_config_mutex);
+	host_state = sdev->device_config.host_state;
+	if (host_state & SLSI_HOSTSTATE_LOW_LATENCY_ACTIVE) {
+		host_state &= ~SLSI_HOSTSTATE_LOW_LATENCY_ACTIVE;
+		if (sdev->mlme_blocked || !slsi_mlme_set_host_state(sdev, dev, host_state))
+			sdev->device_config.host_state = host_state;
+	}
+	sdev->device_config.crt_latency_mode = 0;
+	SLSI_MUTEX_UNLOCK(sdev->device_config_mutex);
+
+	if (sdev->device_config.scan_timing_changed) {
+		sdev->device_config.scan_timing_changed = false;
+		if (!sdev->mlme_blocked)
+			slsi_mlme_set_scan_mode_req(sdev, dev, 0, sdev->max_channel_time, sdev->home_away_time,
+						    sdev->home_time, sdev->max_channel_passive_time);
+	}
+}
+
 void slsi_vif_deactivated(struct slsi_dev *sdev, struct net_device *dev)
 {
 	struct netdev_vif *ndev_vif           = netdev_priv(dev);
@@ -3004,6 +3033,8 @@ void slsi_vif_deactivated(struct slsi_dev *sdev, struct net_device *dev)
 
 	/* MUST be done first to ensure that other code doesn't treat the VIF as still active */
 	ndev_vif->activated = false;
+	if (ndev_vif->vif_type == FAPI_VIFTYPE_STATION && SLSI_IS_VIF_INDEX_WLAN(ndev_vif))
+		slsi_clear_low_latency_state(sdev, dev);
 #ifndef CONFIG_SCSC_WLAN_RX_NAPI
 	skb_queue_purge(&ndev_vif->rx_data.queue);
 #endif
@@ -3414,7 +3445,7 @@ int slsi_retry_connection(struct slsi_dev *sdev, struct net_device *dev)
 	size_t probe_req_ie_len;
 
 	ap_found = slsi_select_ap_for_connection(sdev, dev, NULL, NULL, true);
-	if (!ap_found) {
+	if (!ap_found || !ndev_vif->sta.sme.bssid || !ndev_vif->sta.sme.channel || !ndev_vif->sta.sme.ssid) {
 		SLSI_NET_ERR(dev, "Could not find BSSID for reconnection\n");
 		return 0;
 	}
@@ -3462,6 +3493,7 @@ int slsi_retry_connection(struct slsi_dev *sdev, struct net_device *dev)
 	}
 	ndev_vif->sta.vif_status = SLSI_VIF_STATUS_CONNECTING;
 	SLSI_ETHER_COPY(peer->address, ndev_vif->sta.sme.bssid);
+	SLSI_ETHER_COPY(ndev_vif->sta.bssid, ndev_vif->sta.sme.bssid);
 	ndev_vif->chan = ndev_vif->sta.sme.channel;
 	r = 1;
 exit_with_probe_req_ies:
@@ -3476,8 +3508,14 @@ void slsi_free_connection_params(struct slsi_dev *sdev, struct net_device *dev)
 	kfree(ndev_vif->sta.sme.ssid);
 	ndev_vif->sta.sme.ssid = NULL;
 	ndev_vif->sta.sme.ssid_len = 0;
+	kfree(ndev_vif->sta.sme.bssid);
+	ndev_vif->sta.sme.bssid = NULL;
+	ndev_vif->sta.sme.channel = NULL;
 	kfree(ndev_vif->sta.connected_bssid);
 	ndev_vif->sta.connected_bssid = NULL;
+	kfree(ndev_vif->sta.connected_ssid);
+	ndev_vif->sta.connected_ssid = NULL;
+	ndev_vif->sta.connected_ssid_len = 0;
 	kfree(ndev_vif->sta.sme.key);
 	ndev_vif->sta.sme.key = NULL;
 	kfree(ndev_vif->sta.sme.ie);
@@ -3851,7 +3889,7 @@ int slsi_band_update(struct slsi_dev *sdev, int band)
 		 */
 		if ((ndev_vif->activated) && (ndev_vif->vif_type == FAPI_VIFTYPE_STATION) &&
 		    (ndev_vif->sta.vif_status == SLSI_VIF_STATUS_CONNECTING || ndev_vif->sta.vif_status == SLSI_VIF_STATUS_CONNECTED) &&
-		    (ndev_vif->chan->hw_value <= 14 ? band == SLSI_FREQ_BAND_5GHZ : band == SLSI_FREQ_BAND_2GHZ)) {
+		    ndev_vif->chan && (ndev_vif->chan->hw_value <= 14 ? band == SLSI_FREQ_BAND_5GHZ : band == SLSI_FREQ_BAND_2GHZ)) {
 			int r;
 
 			if (!ndev_vif->sta.sta_bss) {
@@ -5293,6 +5331,8 @@ u8 slsi_bss_connect_type_get(struct slsi_dev *sdev, const u8 *ie, size_t ie_len)
 		if (ie_len < 9)
 			return akm_type;
 		pos = 7 + 2 + (rsn[8] * 4);
+		if (ie_len < (pos + 2))
+			return akm_type;
 		akm_count = rsn[pos + 1];
 		pos += 2;
 		if (ie_len < (pos + 1))
@@ -5325,6 +5365,8 @@ u8 slsi_bss_connect_type_get(struct slsi_dev *sdev, const u8 *ie, size_t ie_len)
 		if (ie_len < 13)
 			return akm_type;
 		pos = 13 + (wpa_ie[12] * 4);
+		if (ie_len < (pos + 2))
+			return akm_type;
 		akm_count = wpa_ie[pos + 1];
 		pos += 2;
 		if (ie_len < (pos + 1))
@@ -5651,7 +5693,7 @@ void slsi_roam_channel_cache_add_entry(struct slsi_dev *sdev, struct net_device 
 		struct slsi_roaming_network_map_entry *network_map;
 
 		SLSI_NET_DBG3(dev, SLSI_MLME, "New Entry : Channel: %d : %.*s\n", channel, ssid[1], &ssid[2]);
-		network_map = kmalloc(sizeof(*network_map), GFP_ATOMIC);
+		network_map = kzalloc(sizeof(*network_map), GFP_ATOMIC);
 		if (network_map) {
 			network_map->ssid.ssid_len = ssid[1];
 			memcpy(network_map->ssid.ssid, &ssid[2], ssid[1]);
@@ -5935,6 +5977,8 @@ static u32 slsi_remap_reg_rule_flags(u8 flags)
 		remapped_flags |= NL80211_RRF_NO_INDOOR;
 	if (flags & SLSI_REGULATORY_NO_OUTDOOR)
 		remapped_flags |= NL80211_RRF_NO_OUTDOOR;
+	if (flags & SLSI_REGULATORY_NO_IR)
+		remapped_flags |= NL80211_RRF_NO_IR;
 
 	return remapped_flags;
 }
@@ -6339,7 +6383,11 @@ int slsi_get_mhs_ws_chan_vsdb(struct wiphy *wiphy, struct net_device *dev,
 {
 	struct net_device *sta_dev = slsi_get_netdev(sdev, SLSI_NET_INDEX_WLAN);
 	struct netdev_vif *ndev_sta_vif  = netdev_priv(sta_dev);
-	int sta_frequency = ndev_sta_vif->chan->center_freq;
+	int sta_frequency;
+
+	if (!ndev_sta_vif->chan)
+		return 0;
+	sta_frequency = ndev_sta_vif->chan->center_freq;
 
 	if (!slsi_check_if_non_indoor_non_dfs_channel(sdev, sta_frequency))
 		return 1; /*AP cannot start on indoor/DFS channel so we will reject request from the host*/
@@ -6360,7 +6408,11 @@ int slsi_get_mhs_ws_chan_rsdb(struct wiphy *wiphy, struct net_device *dev,
 {
 	struct net_device *sta_dev = slsi_get_netdev(sdev, SLSI_NET_INDEX_WLAN);
 	struct netdev_vif *ndev_sta_vif  = netdev_priv(sta_dev);
-	int sta_frequency = ndev_sta_vif->chan->center_freq;
+	int sta_frequency;
+
+	if (!ndev_sta_vif->chan)
+		return 0;
+	sta_frequency = ndev_sta_vif->chan->center_freq;
 
 	if (((sta_frequency) / 1000) == 2) { /*For 2.4GHz */
 		if ((((settings->chandef.chan->center_freq) / 1000) == 5) &&
@@ -6944,14 +6996,12 @@ bool slsi_select_ap_for_connection(struct slsi_dev *sdev, struct net_device *dev
 								      ssid_info->ssid.ssid_len);
 				ndev_vif->sta.sme.ssid_len = ssid_info->ssid.ssid_len;
 
-				if (ndev_vif->sta.sme.bssid)
-					kfree(ndev_vif->sta.sme.bssid);
+				kfree(ndev_vif->sta.sme.bssid);
 				ndev_vif->sta.sme.bssid = slsi_mem_dup((u8 *)bssid_info->bssid,
 								       ETH_ALEN);
-				ndev_vif->sta.sme.channel =
-				(struct ieee80211_channel *)slsi_mem_dup((u8 *)ieee80211_get_channel(sdev->wiphy,
-									(bssid_info->freq / 2)),
-									 sizeof(struct ieee80211_channel));
+				/* points into the wiphy's channel list, not a copy */
+				ndev_vif->sta.sme.channel = ieee80211_get_channel(sdev->wiphy,
+										  bssid_info->freq / 2);
 				if (ndev_vif->sta.sta_bss) {
 					cfg80211_put_bss(sdev->wiphy, ndev_vif->sta.sta_bss);
 					ndev_vif->sta.sta_bss = NULL;
@@ -7334,10 +7384,15 @@ int slsi_set_latency_mode(struct net_device *dev, int latency_mode, int cmd_len)
 	host_state = sdev->device_config.host_state;
 
 	/* latency_mode = 0 (Normal), latency_mode = 1 or 2 (Low) */
-	if (latency_mode)
+	if (latency_mode || sdev->device_config.crt_latency_mode)
 		host_state = host_state | SLSI_HOSTSTATE_LOW_LATENCY_ACTIVE;
 	else
 		host_state = host_state & ~SLSI_HOSTSTATE_LOW_LATENCY_ACTIVE;
+
+	if (host_state == sdev->device_config.host_state) {
+		SLSI_MUTEX_UNLOCK(sdev->device_config_mutex);
+		return 0;
+	}
 
 	ret = slsi_mlme_set_host_state(sdev, dev, host_state);
 	if (ret != 0)
@@ -7380,9 +7435,11 @@ int slsi_set_latency_crt_data(struct net_device *dev, int latency_mode)
 		return ret;
 	}
 	sdev->device_config.host_state = host_state;
+	sdev->device_config.crt_latency_mode = latency_mode;
 	SLSI_MUTEX_UNLOCK(sdev->device_config_mutex);
 	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
 	if (latency_mode != 1) {
+		sdev->device_config.scan_timing_changed = latency_mode != 0;
 		if (latency_mode == 2) {
 			scan_mode = FAPI_SCANMODE_LOW_LATENCY_2;
 			passive_time = 60;

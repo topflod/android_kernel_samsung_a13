@@ -17,6 +17,7 @@
 #define MXLOG_TRANSPORT_BUF_LENGTH (16 * 1024)
 #define MXLOG_TRANSPORT_PACKET_SIZE (4)
 #define MXLOG_TRANSPORT_MAX_BAD_SYNC_HEADER_CNT (250)
+#define MAX_MXLOG_DISCARD_CNT 5
 
 /* Flag that an error has occurred so the I/O thread processing should stop */
 void mxlog_transport_set_error(struct mxlog_transport *mxlog_transport)
@@ -51,6 +52,9 @@ static void input_irq_handler(int irq, void *data)
 	 */
 	if (th->block_thread == 1) {
 		SCSC_TAG_DEBUG(MXLOG_TRANS, "discard message.\n");
+		/* A crashed chip can keep raising it. The start of the chip sets the stream up again. */
+		if (++mxlog_transport->discard_cnt == MAX_MXLOG_DISCARD_CNT)
+			mif_abs->irq_bit_mask(mif_abs, irq);
 		/*
 		 * Do not try to acknowledge a pending interrupt here.
 		 * This function is called by a function which in turn can be

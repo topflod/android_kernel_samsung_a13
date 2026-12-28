@@ -97,8 +97,8 @@ static bool cpacketbuffer_write_block(struct cpacketbuffer *buffer, const void *
 	} else
 		memcpy(cpacketbuffer_index_to_address(buffer, buffer->write_index), source_data, num_bytes);
 
-	/* CPU memory barrier */
-	smp_wmb();
+	/* The other side is the chip, not a CPU */
+	dma_wmb();
 	cpacketbuffer_advance_index(buffer->write_index, num_packets, buffer->num_packets);
 
 	return true;
@@ -185,8 +185,8 @@ bool cpacketbuffer_write(struct cpacketbuffer *buffer, const void *buf, uint32_t
 		return false;
 	}
 
-	/* CPU memory barrier */
-	smp_wmb();
+	/* The other side is the chip, not a CPU */
+	dma_wmb();
 
 	SCSC_TAG_DBG4(CPKTBUFF, "After: *buffer->read_index=0x%x *buffer->write_index=0x%x\n",
 		      *buffer->read_index, *buffer->write_index);
@@ -196,7 +196,8 @@ bool cpacketbuffer_write(struct cpacketbuffer *buffer, const void *buf, uint32_t
 
 bool cpacketbuffer_write_gather(struct cpacketbuffer *buffer, const void **bufs, uint32_t *num_bytes, uint32_t num_bufs)
 {
-	uint32_t start_write_index;
+	uint32_t total_bytes = 0;
+	uint32_t num_packets;
 	uint32_t i;
 
 	if (bufs == NULL || num_bytes == 0 || num_bufs == 0) {
@@ -204,7 +205,16 @@ bool cpacketbuffer_write_gather(struct cpacketbuffer *buffer, const void **bufs,
 		return false;
 	}
 
-	start_write_index = cpacketbuffer_write_index(buffer);
+	/* All of it or nothing: without this check a full buffer lost the messages that the chip had not read yet */
+	for (i = 0; i < num_bufs; ++i)
+		total_bytes += num_bytes[i];
+	num_packets = DIV_ROUND_UP(total_bytes, buffer->packet_size);
+	if (num_packets > cpacketbuffer_free_space(buffer)) {
+		SCSC_TAG_ERR(CPKTBUFF, "Not enough free packets in buffer, requested %u free_space %u\n",
+			     num_packets, cpacketbuffer_free_space(buffer));
+		return false;
+	}
+
 	for (i = 0; i < num_bufs; ++i) {
 		/* Write all the whole packets from this buffer */
 		uint32_t partial_packet_len = num_bytes[i] % buffer->packet_size;
@@ -241,14 +251,14 @@ bool cpacketbuffer_write_gather(struct cpacketbuffer *buffer, const void **bufs,
 					++i;
 			}
 
-			/* CPU memory barrier */
-			smp_wmb();
+			/* The other side is the chip, not a CPU */
+			dma_wmb();
 			cpacketbuffer_advance_index(buffer->write_index, 1, buffer->num_packets);
 		}
 	}
 
-	/* CPU memory barrier */
-	smp_wmb();
+	/* The other side is the chip, not a CPU */
+	dma_wmb();
 
 	return true;
 }
@@ -286,12 +296,12 @@ uint32_t cpacketbuffer_read(struct cpacketbuffer *buffer, void *buf, uint32_t nu
 	} else
 		memcpy(buf, read_start, num_bytes);
 
-	/* CPU memory barrier */
-	smp_wmb();
+	/* The other side is the chip, not a CPU */
+	dma_wmb();
 	/* Update the read index with how many packets we pulled out of the stream */
 	cpacketbuffer_advance_index(buffer->read_index, num_packets, buffer->num_packets);
-	/* CPU memory barrier */
-	smp_wmb();
+	/* The other side is the chip, not a CPU */
+	dma_wmb();
 
 	return num_bytes;
 }
@@ -325,8 +335,8 @@ void cpacketbuffer_peek_complete(struct cpacketbuffer *buffer, const void *curre
 	/* The address we're given is the last packet read, so the new read index is for the next one */
 	*buffer->read_index = cpacketbuffer_address_to_index(buffer,
 							     (const uint8_t *)current_packet + buffer->packet_size);
-	/* CPU memory barrier */
-	smp_wmb();
+	/* The other side is the chip, not a CPU */
+	dma_wmb();
 }
 
 bool cpacketbuffer_is_empty(const struct cpacketbuffer *buffer)
