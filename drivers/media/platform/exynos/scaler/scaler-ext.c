@@ -185,7 +185,7 @@ static void show_mscl_buf(struct mscl_buffer *buf, char *str)
 
 	pr_info("  - [%s] buffer (count:%d, rsvd:%d) -\n",
 				str, buf->count, buf->reserved);
-	for (i = 0; i < buf->count; i++)
+	for (i = 0; i < min_t(int, buf->count, MSCL_MAX_PLANES); i++)
 		pr_info("   Plane[%d] dmabuf: %#x, offset: %#x\n",
 				i, buf->dmabuf[i], buf->offset[i]);
 }
@@ -513,8 +513,11 @@ static int sc_ext_check_buf_range(struct sc_ext_dev *xdev,
 {
 	int i = 0;
 
-	if (width > span)
-		goto err_buf_range;
+	if (width > span) {
+		dev_err(xdev->dev, "width %d is larger than span %d\n",
+			width, span);
+		return -EINVAL;
+	}
 
 	for (i = 0; i < buf->count; i++) {
 		if (!sc_ext_buf_access_safe(buf, width, height, span, i))
@@ -524,7 +527,7 @@ static int sc_ext_check_buf_range(struct sc_ext_dev *xdev,
 	return 0;
 
 err_buf_range:
-	dev_err(xdev->dev, "Error for buf %d, size %d, %d x %d (span:%d)\n",
+	dev_err(xdev->dev, "Error for buf %d, size %zu, %d x %d (span:%d)\n",
 			i, buf->dma[i].dmabuf->size, width, height, span);
 
 	return -EINVAL;

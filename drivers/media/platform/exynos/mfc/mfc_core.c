@@ -10,6 +10,7 @@
  * (at your option) any later version.
  */
 
+#include <linux/dma-iommu.h>
 #include <linux/samsung-iommu-fault.h>
 #include <linux/module.h>
 #include <linux/device.h>
@@ -640,6 +641,9 @@ static int mfc_core_probe(struct platform_device *pdev)
 
 	/* set async suspend/resume */
 	device_enable_async_suspend(core->device);
+
+	/* large frame buffers of many sizes: keep the big holes whole */
+	iommu_dma_enable_best_fit_algo(core->device);
 
 	/* vOTF 1:1 mapping */
 	core->domain = iommu_get_domain_for_dev(core->device);

@@ -248,6 +248,19 @@
 	pinctrl@14a60000 {
 		compatible = "samsung,s5e3830-pinctrl";
 	};
+
+	/* pick the clock of the video chip by the work a video really is */
+	mfc {
+		dynamic_weight = <1>;
+	};
+
+	/*
+	 * The JPEG chip moves about 1 GB/s at its 533 MHz, which the lowest
+	 * RAM speed (421 MHz) cannot give next to the rest of the phone.
+	 */
+	smfc@12C90000 {
+		smfc,mif_qos_minlock = <676000>;
+	};
 };
 
 &{/interrupt-controller@12a00000} {

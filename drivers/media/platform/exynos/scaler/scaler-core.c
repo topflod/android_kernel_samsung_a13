@@ -9,6 +9,7 @@
  * published by the Free Software Foundation.
 */
 
+#include <linux/dma-iommu.h>
 #include <linux/samsung-iommu-fault.h>
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -944,9 +945,13 @@ unsigned int sc_calc_sbwc_bandwidth(struct sc_frame *frame, int framerate,
 unsigned int sc_calc_bandwidth(struct sc_ctx *ctx, bool is_read)
 {
 	struct sc_frame *frame = (is_read) ? &ctx->s_frame : &ctx->d_frame;
-	int framerate = ctx->framerate;
+	int framerate = ctx->framerate > 0 ? ctx->framerate :
+					     SC_FRAMERATE_DEFAULT;
 	unsigned long bw = 0;
 	bool is_rotation = (ctx->flip_rot_cfg & SCALER_ROT_90) ? 1: 0;
+
+	if (ctx->max_perf)
+		framerate = SC_FRAMERATE_MAX;
 
 	if (sc_fmt_is_sbwc(frame->sc_fmt->pixelformat))
 		return sc_calc_sbwc_bandwidth(frame, framerate,
@@ -1125,36 +1130,98 @@ static int sc_get_clock_khz(struct sc_ctx *ctx,
 	return (int)clk;
 }
 
-static int sc_get_pm_qos_level_by_ppc(struct sc_ctx *ctx, int framerate)
+/*
+ * Clock that one waiting context needs to be finished in time,
+ * or -1 if its time is over already.
+ */
+static s64 sc_calc_required_clk_of_ctx(struct sc_ctx *ctx, ktime_t now)
 {
-	struct sc_dev *sc = ctx->sc_dev;
-	struct sc_qos_table *qos_table = sc->qos_table;
-	int time_us = 1000000 / framerate;
-	int src_clk, dst_clk, target_clk;
+	s64 left_us = ktime_us_delta(ctx->ts_to_complete, now);
+	int src_clk, dst_clk, int_clk = 0;
+
+	if (left_us <= 0)
+		return -1;
+
+	src_clk = sc_get_clock_khz(ctx, &ctx->s_frame, left_us);
+	dst_clk = sc_get_clock_khz(ctx, &ctx->d_frame, left_us);
+	if (ctx->i_frame)
+		int_clk = sc_get_clock_khz(ctx, &ctx->i_frame->frame, left_us);
+
+	return (s64)max(src_clk, dst_clk) + int_clk;
+}
+
+/*
+ * The scaler runs one job at a time, so its clock has to be enough for all
+ * the contexts that wait for it, not only for the one that asks now.
+ */
+static int sc_get_pm_qos_level(struct sc_dev *sc)
+{
+	ktime_t now = ktime_get();
+	struct sc_ctx *ctx;
+	unsigned long flags;
+	s64 clk, target_clk = 0;
 	int i;
 
-	src_clk = sc_get_clock_khz(ctx, &ctx->s_frame, time_us);
-	dst_clk = sc_get_clock_khz(ctx, &ctx->d_frame, time_us);
-
-	target_clk = max(src_clk, dst_clk);
+	spin_lock_irqsave(&sc->ctxlist_qos_lock, flags);
+	list_for_each_entry(ctx, &sc->ctxlist_qos, node_qos) {
+		clk = ctx->max_perf ? -1 : sc_calc_required_clk_of_ctx(ctx, now);
+		if (clk < 0) {
+			spin_unlock_irqrestore(&sc->ctxlist_qos_lock, flags);
+			return 0;
+		}
+		target_clk += clk;
+	}
+	spin_unlock_irqrestore(&sc->ctxlist_qos_lock, flags);
 
 	for (i = sc->qos_table_cnt - 1; i > 0; i--) {
-		if (qos_table[i].freq_mscl >= target_clk)
+		if (sc->qos_table[i].freq_mscl >= target_clk)
 			break;
 	}
 
 	return i;
 }
 
-static int sc_get_pm_qos_level(struct sc_ctx *ctx, int framerate)
+/* A source and a destination buffer are waiting: count the job in. */
+static void sc_add_ctx_qos(struct sc_ctx *ctx)
 {
 	struct sc_dev *sc = ctx->sc_dev;
+	struct sc_ctx *tmp;
+	unsigned long flags;
 
 	/* No need to calculate if no qos_table exists. */
 	if (!sc->qos_table)
-		return -1;
+		return;
 
-	return sc_get_pm_qos_level_by_ppc(ctx, framerate);
+	spin_lock_irqsave(&sc->ctxlist_qos_lock, flags);
+	if (!list_empty(&ctx->node_qos)) {
+		spin_unlock_irqrestore(&sc->ctxlist_qos_lock, flags);
+		return;
+	}
+
+	ctx->ts_to_complete = ktime_add_us(ktime_get(), USEC_PER_SEC /
+			(ctx->framerate > 0 ? ctx->framerate :
+					      SC_FRAMERATE_DEFAULT));
+	/* the jobs that wait already are done before this one */
+	list_for_each_entry(tmp, &sc->ctxlist_qos, node_qos) {
+		if (ktime_after(tmp->ts_to_complete, ctx->ts_to_complete))
+			tmp->ts_to_complete = ctx->ts_to_complete;
+	}
+	list_add(&ctx->node_qos, &sc->ctxlist_qos);
+	spin_unlock_irqrestore(&sc->ctxlist_qos_lock, flags);
+
+	mutex_lock(&ctx->pm_qos_lock);
+	sc_request_devfreq(ctx, sc_get_pm_qos_level(sc));
+	mod_delayed_work(system_wq, &ctx->qos_work, msecs_to_jiffies(50));
+	mutex_unlock(&ctx->pm_qos_lock);
+}
+
+static void sc_del_ctx_qos(struct sc_ctx *ctx)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&ctx->sc_dev->ctxlist_qos_lock, flags);
+	list_del_init(&ctx->node_qos);
+	spin_unlock_irqrestore(&ctx->sc_dev->ctxlist_qos_lock, flags);
 }
 
 static int sc_get_min_bus_int(struct sc_dev *sc, struct sc_frame *frame)
@@ -1856,12 +1923,13 @@ static void sc_fence_timeout_handler(struct timer_list *t)
 
 	dma_fence_put(fence);
 
-	fence = sc_buf->out_sync_file->fence;
+	fence = sc_buf->out_sync_file ? sc_buf->out_sync_file->fence : NULL;
 	if (fence)
 		dev_err(ctx->sc_dev->dev,
 			"%s: out-fence: #%d\n", __func__, fence->seqno);
 
-	__sc_vb2_buf_queue(ctx->m2m_ctx, &sc_buf->mb.vb);
+	/* this is a timer, and asking for the clock can sleep */
+	schedule_work(&sc_buf->qbuf_work);
 }
 
 static const char *sc_fence_get_driver_name(struct dma_fence *fence)
@@ -2168,6 +2236,13 @@ static int sc_get_fract_val(struct v4l2_rect *rect, struct sc_ctx *ctx)
 	return 0;
 }
 
+static bool sc_crop_is_valid(u32 width, u32 height, const struct v4l2_rect *crop)
+{
+	return crop->left >= 0 && crop->top >= 0 &&
+	       crop->width <= width && crop->left <= width - crop->width &&
+	       crop->height <= height && crop->top <= height - crop->height;
+}
+
 static int sc_v4l2_s_selection(struct file *file, void *fh,
 			       struct v4l2_selection *s)
 {
@@ -2226,8 +2301,7 @@ static int sc_v4l2_s_selection(struct file *file, void *fh,
 			sc_fmt_is_s10bit_yuv(frame->sc_fmt->pixelformat))
 		rect.width = ALIGN_DOWN(rect.width, 4);
 
-	if ((rect.height > frame->height) || (rect.top > frame->height) ||
-		(rect.width > frame->width) || (rect.left > frame->width)) {
+	if (!sc_crop_is_valid(frame->width, frame->height, &rect)) {
 		v4l2_err(&ctx->sc_dev->m2m.v4l2_dev,
 			"Out of crop range: (%d,%d,%d,%d) from %dx%d\n",
 			rect.left, rect.top, rect.width, rect.height,
@@ -3039,12 +3113,24 @@ static void sc_vb2_buf_finish(struct vb2_buffer *vb)
 
 	if (sc_buf->out_sync_file)
 		sc_remove_out_fence(sc_buf);
+
+	/* a buffer that is given back without having been processed */
+	sc_del_ctx_qos(vb2_get_drv_priv(vb->vb2_queue));
 }
 
 static void __sc_vb2_buf_queue(struct v4l2_m2m_ctx *m2m_ctx,
 			       struct vb2_v4l2_buffer *v4l2_buf)
 {
+	struct sc_ctx *ctx = m2m_ctx->priv;
+	struct vb2_v4l2_buffer *src, *dst;
+
 	v4l2_m2m_buf_queue(m2m_ctx, v4l2_buf);
+
+	src = v4l2_m2m_next_src_buf(m2m_ctx);
+	dst = v4l2_m2m_next_dst_buf(m2m_ctx);
+	if (src && dst)
+		sc_add_ctx_qos(ctx);
+
 	v4l2_m2m_try_schedule(m2m_ctx);
 }
 
@@ -3235,39 +3321,6 @@ static bool sc_configure_rotation_degree(struct sc_ctx *ctx, int degree)
 	return true;
 }
 
-static void sc_set_framerate(struct sc_ctx *ctx, int framerate, bool max_lv_en)
-{
-	if (!ctx->sc_dev->qos_table)
-		return;
-
-	mutex_lock(&ctx->pm_qos_lock);
-	if (framerate != 0) {
-		int ret_qos_lv;
-
-		if (max_lv_en == true)
-			ret_qos_lv = 0;
-		else
-			/* No need to check return because of previous check */
-			ret_qos_lv = sc_get_pm_qos_level(ctx, framerate);
-
-		ctx->framerate = framerate;
-
-		sc_request_devfreq(ctx, ret_qos_lv);
-
-		mod_delayed_work(system_wq,
-				 &ctx->qos_work, msecs_to_jiffies(50));
-	} else {
-		if (ctx->framerate != 0) {
-			cancel_delayed_work(&ctx->qos_work);
-			sc_remove_devfreq(ctx);
-			ctx->framerate = 0;
-			ctx->pm_qos_lv = -1;
-			ctx->mif_freq_req = 0;
-		}
-	}
-	mutex_unlock(&ctx->pm_qos_lock);
-}
-
 static int sc_s_ctrl(struct v4l2_ctrl *ctrl)
 {
 	struct sc_ctx *ctx;
@@ -3352,11 +3405,10 @@ static int sc_s_ctrl(struct v4l2_ctrl *ctrl)
 		ctx->dnoise_ft.strength = ctrl->val;
 		break;
 	case SC_CID_FRAMERATE:
-		sc_set_framerate(ctx, ctrl->val, false);
+		ctx->framerate = ctrl->val;
 		break;
 	case SC_CID_MAX_PERF:
-		if (ctrl->val)
-			sc_set_framerate(ctx, SC_FRAMERATE_MAX, true);
+		ctx->max_perf = !!ctrl->val;
 		break;
 	}
 
@@ -3627,7 +3679,7 @@ static void sc_timeout_qos_work(struct work_struct *work)
 	mutex_lock(&ctx->pm_qos_lock);
 
 	sc_remove_devfreq(ctx);
-	ctx->framerate = 0;
+	ctx->max_perf = false;
 	ctx->pm_qos_lv = -1;
 	ctx->mif_freq_req = 0;
 
@@ -3650,6 +3702,8 @@ static int sc_open(struct file *file)
 
 	ctx->context_type = SC_CTX_V4L2_TYPE;
 	INIT_LIST_HEAD(&ctx->node);
+	INIT_LIST_HEAD(&ctx->node_qos);
+	ctx->framerate = SC_FRAMERATE_DEFAULT;
 	ctx->sc_dev = sc;
 
 	v4l2_fh_init(&ctx->fh, sc->m2m.vfd);
@@ -3730,8 +3784,7 @@ static int sc_release(struct file *file)
 
 	destroy_intermediate_frame(ctx);
 
-	if (ctx->framerate)
-		flush_delayed_work(&ctx->qos_work);
+	flush_delayed_work(&ctx->qos_work);
 
 	if (!IS_ERR(sc->aclk))
 		clk_unprepare(sc->aclk);
@@ -3844,6 +3897,7 @@ static void sc_job_finish(struct sc_dev *sc, struct sc_ctx *ctx)
 
 		BUG_ON(!src_vb || !dst_vb);
 
+		sc_del_ctx_qos(ctx);
 		sc_buffer_done(src_vb, VB2_BUF_STATE_ERROR);
 		sc_buffer_done(dst_vb, VB2_BUF_STATE_ERROR);
 
@@ -4425,6 +4479,8 @@ static irqreturn_t sc_irq_handler(int irq, void *priv)
 			ctx->tws = NULL;
 		}
 
+		sc_del_ctx_qos(ctx);
+
 		sc_buffer_done(src_vb,
 			       SCALER_INT_OK(irq_status) ? VB2_BUF_STATE_DONE
 							 : VB2_BUF_STATE_ERROR);
@@ -4655,6 +4711,30 @@ static int sc_get_bufaddr(struct sc_dev *sc, struct vb2_buffer *vb2buf,
 	return 0;
 }
 
+/* The sizes can have been changed after the buffers were queued. */
+static bool sc_ctx_is_valid(struct sc_ctx *ctx, struct vb2_sc_buffer *src,
+			    struct vb2_sc_buffer *dst)
+{
+	struct sc_frame *f[2] = { &ctx->s_frame, &ctx->d_frame };
+	int i;
+
+	if (src->state || dst->state)
+		return false;
+
+	for (i = 0; i < 2; i++) {
+		if (!sc_crop_is_valid(f[i]->width, f[i]->height, &f[i]->crop)) {
+			dev_err(ctx->sc_dev->dev,
+				"%s crop (%d,%d,%d,%d) is out of %dx%d\n",
+				i ? "dst" : "src", f[i]->crop.left,
+				f[i]->crop.top, f[i]->crop.width,
+				f[i]->crop.height, f[i]->width, f[i]->height);
+			return false;
+		}
+	}
+
+	return true;
+}
+
 static void sc_m2m_device_run(void *priv)
 {
 	struct sc_ctx *ctx = priv;
@@ -4673,7 +4753,7 @@ static void sc_m2m_device_run(void *priv)
 	src_sc_buf = sc_from_vb2_to_sc_buf(src_vb);
 	dst_sc_buf = sc_from_vb2_to_sc_buf(dst_vb);
 
-	if (src_sc_buf->state || dst_sc_buf->state) {
+	if (!sc_ctx_is_valid(ctx, src_sc_buf, dst_sc_buf)) {
 		src_vb_v4l2 = v4l2_m2m_src_buf_remove(ctx->m2m_ctx);
 		dst_vb_v4l2 = v4l2_m2m_dst_buf_remove(ctx->m2m_ctx);
 
@@ -4691,6 +4771,7 @@ static void sc_m2m_device_run(void *priv)
 			dst_sc_buf->tws = NULL;
 		}
 
+		sc_del_ctx_qos(ctx);
 		sc_buffer_done(src_vb_v4l2, VB2_BUF_STATE_ERROR);
 		sc_buffer_done(dst_vb_v4l2, VB2_BUF_STATE_ERROR);
 
@@ -5320,6 +5401,8 @@ static int sc_probe(struct platform_device *pdev)
 	sc->dev = &pdev->dev;
 
 	spin_lock_init(&sc->ctxlist_lock);
+	spin_lock_init(&sc->ctxlist_qos_lock);
+	INIT_LIST_HEAD(&sc->ctxlist_qos);
 	INIT_LIST_HEAD(&sc->context_list);
 	spin_lock_init(&sc->slock);
 	mutex_init(&sc->lock);
@@ -5443,6 +5526,9 @@ static int sc_probe(struct platform_device *pdev)
 	if (!IS_ERR(sc->pclk))
 		clk_disable_unprepare(sc->pclk);
 	pm_runtime_put(&pdev->dev);
+
+	/* large frame buffers of many sizes: keep the big holes whole */
+	iommu_dma_enable_best_fit_algo(&pdev->dev);
 
 	samsung_iommu_register_fault_handler(&pdev->dev,
 					    sc_sysmmu_fault_handler, sc);

@@ -914,9 +914,11 @@ static int v4l2_smfc_qbuf(struct file *file, void *priv,
 			container_of(vbuf, typeof(*mbuf), vb);
 		struct vb2_smfc_buffer *sbuf =
 			container_of(mbuf, typeof(*sbuf), mb);
+		unsigned int planes = min_t(unsigned int, buf->length,
+					    SMFC_MAX_PLANES);
 		unsigned int index;
 
-		for (index = 0; index < buf->length; index++) {
+		for (index = 0; index < planes; index++) {
 			sbuf->offset[index] =
 				buf->m.planes[index].data_offset;
 		}

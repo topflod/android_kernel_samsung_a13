@@ -112,6 +112,8 @@ struct smfc_dev {
 	struct clk *clk_gate2; /* available if clk_gate is valid */
 	struct exynos_pm_qos_request qosreq_int;
 	s32 qosreq_int_level;
+	struct exynos_pm_qos_request qosreq_mif;
+	s32 qosreq_mif_level;
 
 };
 

@@ -9,6 +9,7 @@
  * published by the Free Software Foundation.
  */
 
+#include <linux/dma-iommu.h>
 #include <linux/samsung-iommu-fault.h>
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -927,25 +928,35 @@ static const struct of_device_id exynos_smfc_match[] = {
 MODULE_DEVICE_TABLE(of, exynos_smfc_match);
 
 #if defined(CONFIG_EXYNOS_PM_QOS) || defined(CONFIG_EXYNOS_PM_QOS_MODULE)
+static void smfc_update_one_request(struct exynos_pm_qos_request *req,
+				    int class, s32 level)
+{
+	if (level <= 0)
+		return;
+
+	if (!exynos_pm_qos_request_active(req))
+		exynos_pm_qos_add_request(req, class, 0);
+	exynos_pm_qos_update_request(req, level);
+}
+
+static void smfc_remove_one_request(struct exynos_pm_qos_request *req)
+{
+	if (exynos_pm_qos_request_active(req))
+		exynos_pm_qos_remove_request(req);
+}
+
 static void smfc_pm_qos_update_request(struct smfc_dev *smfc)
 {
-	if (smfc->qosreq_int_level > 0) {
-		if (!exynos_pm_qos_request_active(&smfc->qosreq_int)) {
-			exynos_pm_qos_add_request(&smfc->qosreq_int,
-					PM_QOS_DEVICE_THROUGHPUT, 0);
-		}
-		exynos_pm_qos_update_request(&smfc->qosreq_int,
+	smfc_update_one_request(&smfc->qosreq_int, PM_QOS_DEVICE_THROUGHPUT,
 				smfc->qosreq_int_level);
-	}
+	smfc_update_one_request(&smfc->qosreq_mif, PM_QOS_BUS_THROUGHPUT,
+				smfc->qosreq_mif_level);
 }
 
 static void smfc_pm_qos_remove_request(struct smfc_dev *smfc)
 {
-	if (smfc->qosreq_int_level > 0) {
-		if (exynos_pm_qos_request_active(&smfc->qosreq_int)) {
-			exynos_pm_qos_remove_request(&smfc->qosreq_int);
-		}
-	}
+	smfc_remove_one_request(&smfc->qosreq_int);
+	smfc_remove_one_request(&smfc->qosreq_mif);
 }
 #else
 #define smfc_pm_qos_update_request(smfc) do { } while (0)
@@ -1009,17 +1020,13 @@ static int exynos_smfc_probe(struct platform_device *pdev)
 	pm_runtime_enable(&pdev->dev);
 
 #if defined(CONFIG_EXYNOS_PM_QOS) || defined(CONFIG_EXYNOS_PM_QOS_MODULE)
-	if (!of_property_read_u32(pdev->dev.of_node, "smfc,int_qos_minlock",
-				(u32 *)&smfc->qosreq_int_level)) {
-		if (smfc->qosreq_int_level > 0) {
-			exynos_pm_qos_add_request(&smfc->qosreq_int,
-					PM_QOS_DEVICE_THROUGHPUT, 0);
-			dev_info(&pdev->dev, "INT Min.Lock Freq. = %d\n",
-					smfc->qosreq_int_level);
-		} else {
-			smfc->qosreq_int_level = 0;
-		}
-	}
+	/* the levels are asked for while the JPEG chip is on */
+	of_property_read_u32(pdev->dev.of_node, "smfc,int_qos_minlock",
+			     (u32 *)&smfc->qosreq_int_level);
+	of_property_read_u32(pdev->dev.of_node, "smfc,mif_qos_minlock",
+			     (u32 *)&smfc->qosreq_mif_level);
+	dev_info(&pdev->dev, "min. frequency: INT %d MIF %d\n",
+		 smfc->qosreq_int_level, smfc->qosreq_mif_level);
 #endif
 
 	platform_set_drvdata(pdev, smfc);
@@ -1027,6 +1034,9 @@ static int exynos_smfc_probe(struct platform_device *pdev)
 	ret = smfc_init_v4l2(&pdev->dev, smfc);
 	if (ret < 0)
 		goto err_v4l2;
+
+	/* large frame buffers of many sizes: keep the big holes whole */
+	iommu_dma_enable_best_fit_algo(&pdev->dev);
 
 	samsung_iommu_register_fault_handler(&pdev->dev, smfc_iommu_fault_handler, smfc);
 

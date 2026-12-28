@@ -177,6 +177,7 @@ extern int sc_log_level;
 #define SC_CID_FRAMERATE		(V4L2_CID_EXYNOS_BASE + 110)
 #define SC_CID_MAX_PERF			(V4L2_CID_EXYNOS_BASE + 111)
 #define SC_FRAMERATE_MAX		(2000)
+#define SC_FRAMERATE_DEFAULT		(30)
 
 /* for denoising filter */
 #define SC_CID_DNOISE_FT		(V4L2_CID_EXYNOS_BASE + 150)
@@ -534,8 +535,10 @@ struct sc_dev {
 	struct mutex			lock;
 	struct sc_wdt			wdt;
 	spinlock_t			ctxlist_lock;
+	spinlock_t			ctxlist_qos_lock; /* for ctxlist_qos */
 	struct sc_ctx			*current_ctx;
 	struct list_head		context_list; /* for sc_ctx_abs.node */
+	struct list_head		ctxlist_qos; /* contexts with work left */
 	int				dev_id;
 	u32				version;
 	bool				pb_disable;
@@ -639,6 +642,9 @@ struct sc_ctx {
 	int				pm_qos_lv;
 	int				mif_freq_req;
 	int				framerate;
+	bool				max_perf;
+	struct list_head		node_qos;
+	ktime_t				ts_to_complete;
 	struct sc_tws			*tws;
 
 	int				pid;
