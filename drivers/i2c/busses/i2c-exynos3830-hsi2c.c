@@ -1010,8 +1010,10 @@ static int exynos5_i2c_xfer(struct i2c_adapter *adap,
 
 	clk_ret = pm_runtime_get_sync(i2c->dev);
 	if (clk_ret < 0) {
+		exynos_update_ip_idle_status(i2c->idle_ip_index, 0);
 		ret = clk_enable(i2c->clk);
 		if (ret) {
+			exynos_update_ip_idle_status(i2c->idle_ip_index, 1);
 			return ret;
 		}
 	}
@@ -1073,6 +1075,7 @@ static int exynos5_i2c_xfer(struct i2c_adapter *adap,
  out:
 	if (clk_ret < 0) {
 		clk_disable(i2c->clk);
+		exynos_update_ip_idle_status(i2c->idle_ip_index, 1);
 	} else {
 		pm_runtime_mark_last_busy(i2c->dev);
 		pm_runtime_put_autosuspend(i2c->dev);
@@ -1178,6 +1181,12 @@ static int exynos5_i2c_probe(struct platform_device *pdev)
 
 
 
+	/*
+	 * Report bus activity to the CPU power manager, as the stock A13
+	 * driver does, so no system low power mode is entered mid-transfer.
+	 */
+	i2c->idle_ip_index = exynos_get_idle_ip_index(dev_name(&pdev->dev), 1);
+
 	strscpy(i2c->adap.name, "exynos5-i2c", sizeof(i2c->adap.name));
 	i2c->adap.owner   = THIS_MODULE;
 	i2c->adap.algo    = &exynos5_i2c_algorithm;
@@ -1278,6 +1287,8 @@ static int exynos5_i2c_probe(struct platform_device *pdev)
 	pm_runtime_dont_use_autosuspend(&pdev->dev);
 	pm_runtime_disable(&pdev->dev);
 	clk_unprepare(i2c->clk);
+	/* a failed bus must not keep the SoC out of its low power modes */
+	exynos_update_ip_idle_status(i2c->idle_ip_index, 1);
 	return ret;
 }
 
@@ -1299,6 +1310,7 @@ static int exynos5_i2c_runtime_suspend(struct device *dev)
 	struct exynos5_i2c *i2c = platform_get_drvdata(pdev);
 
 	clk_disable(i2c->clk);
+	exynos_update_ip_idle_status(i2c->idle_ip_index, 1);
 	i2c->runtime_resumed = 0;
 
 	return 0;
@@ -1310,9 +1322,11 @@ static int exynos5_i2c_runtime_resume(struct device *dev)
 	struct exynos5_i2c *i2c = platform_get_drvdata(pdev);
 	int ret = 0;
 
+	exynos_update_ip_idle_status(i2c->idle_ip_index, 0);
 	ret = clk_enable(i2c->clk);
 	i2c->runtime_resumed = 1;
 	if (ret) {
+		exynos_update_ip_idle_status(i2c->idle_ip_index, 1);
 		return ret;
 	}
 
@@ -1346,8 +1360,10 @@ static int exynos5_i2c_resume_noirq(struct device *dev)
 	if (!pm_runtime_status_suspended(dev))
 		exynos5_i2c_runtime_resume(dev);
 
+	exynos_update_ip_idle_status(i2c->idle_ip_index, 0);
 	ret = clk_enable(i2c->clk);
 	if (ret) {
+		exynos_update_ip_idle_status(i2c->idle_ip_index, 1);
 		i2c_unlock_bus(&i2c->adap, I2C_LOCK_ROOT_ADAPTER);
 		return ret;
 	}
@@ -1355,6 +1371,7 @@ static int exynos5_i2c_resume_noirq(struct device *dev)
 	exynos_usi_init(i2c);
 	exynos5_i2c_reset(i2c);
 	clk_disable(i2c->clk);
+	exynos_update_ip_idle_status(i2c->idle_ip_index, 1);
 	i2c->suspended = 0;
 	i2c_unlock_bus(&i2c->adap, I2C_LOCK_ROOT_ADAPTER);
 

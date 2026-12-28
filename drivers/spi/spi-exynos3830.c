@@ -1585,8 +1585,13 @@ static int s3c64xx_spi_probe(struct platform_device *pdev)
 	sdd->is_probed = 0;
 	sdd->ops = NULL;
 
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
-	sdd->idle_ip_index = exynos_get_idle_ip_index(dev_name(&pdev->dev));
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
+	/*
+	 * Tell the CPU power manager when this SPI block is in use, as the
+	 * stock A13 driver does, so the SoC does not drop into a system low
+	 * power mode in the middle of a transfer.  io_cc=1 as on the A185F.
+	 */
+	sdd->idle_ip_index = exynos_get_idle_ip_index(dev_name(&pdev->dev), 1);
 #endif
 
 	if (pdev->dev.of_node) {
@@ -1703,7 +1708,7 @@ static int s3c64xx_spi_probe(struct platform_device *pdev)
 		}
 	}
 #else
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 	exynos_update_ip_idle_status(sdd->idle_ip_index, 0);
 #endif
 
@@ -1829,7 +1834,7 @@ static void s3c64xx_spi_remove(struct platform_device *pdev)
 
 	clk_disable_unprepare(sdd->clk);
 
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 	exynos_update_ip_idle_status(sdd->idle_ip_index, 1);
 #endif
 
@@ -1882,7 +1887,7 @@ static int s3c64xx_spi_runtime_suspend(struct device *dev)
 	//if (__clk_get_enable_count(sdd->src_clk))
 		clk_disable_unprepare(sdd->src_clk);
 
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 	exynos_update_ip_idle_status(sdd->idle_ip_index, 1);
 #endif
 
@@ -1923,7 +1928,7 @@ static int s3c64xx_spi_runtime_resume(struct device *dev)
 	}
 
 	if (sci->domain == DOMAIN_TOP) {
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 		exynos_update_ip_idle_status(sdd->idle_ip_index, 0);
 #endif
 		clk_prepare_enable(sdd->src_clk);
@@ -1932,7 +1937,7 @@ static int s3c64xx_spi_runtime_resume(struct device *dev)
 
 #if defined(CONFIG_VIDEO_EXYNOS_PABLO_ISP)
 	else if (sci->domain == DOMAIN_CAM1 || sci->domain == DOMAIN_ISP) {
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 		exynos_update_ip_idle_status(sdd->idle_ip_index, 0);
 #endif
 		clk_prepare_enable(sdd->src_clk);
@@ -1967,7 +1972,7 @@ static int s3c64xx_spi_suspend_operation(struct device *dev)
 		/* Disable the clock */
 		clk_disable_unprepare(sdd->src_clk);
 		clk_disable_unprepare(sdd->clk);
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 		exynos_update_ip_idle_status(sdd->idle_ip_index, 1);
 #endif
 	}
@@ -1996,7 +2001,7 @@ static int s3c64xx_spi_resume_operation(struct device *dev)
 
 	if (sci->domain == DOMAIN_TOP) {
 		/* Enable the clock */
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 		exynos_update_ip_idle_status(sdd->idle_ip_index, 0);
 #endif
 		clk_prepare_enable(sdd->src_clk);
@@ -2016,7 +2021,7 @@ static int s3c64xx_spi_resume_operation(struct device *dev)
 		/* Disable the clock */
 		clk_disable_unprepare(sdd->src_clk);
 		clk_disable_unprepare(sdd->clk);
-#if 0 /* CONFIG_EXYNOS_CPUPM is a module in 5.10, so this is left out there */
+#if IS_ENABLED(CONFIG_EXYNOS_CPUPM)
 		exynos_update_ip_idle_status(sdd->idle_ip_index, 1);
 #endif
 #endif
