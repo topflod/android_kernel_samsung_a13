@@ -46,6 +46,14 @@ config SEC_BOOTSTAT
 	  This adds support for Samsung boot-stat
 	  To compile this driver as a module, choose M here.
 
+config SEC_KPERFMON
+	bool "Performance log of One UI (/proc/kperfmon)"
+	depends on PROC_FS
+	help
+	  The log that perfmond and the framework of One UI write app starts,
+	  slow main loops and memory pressure into. It is part of a bug report.
+	  Takes 2 MB of RAM.
+
 config DRV_SAMSUNG
 	tristate "Samsung sec class/sysfs Feature"
 	depends on SEC_EXT

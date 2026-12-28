@@ -269,6 +269,21 @@ int exynos_cpupm_notifier_register(struct notifier_block *nb)
 }
 EXPORT_SYMBOL_GPL(exynos_cpupm_notifier_register);
 
+/*
+ * Announce a power mode. If somebody refuses, the ones already told get the exit
+ * event: the A18 fixed that they were left in the prepared state.
+ */
+static int exynos_cpupm_notify_enter(int enter, int exit, int v)
+{
+	int ret;
+
+	read_lock(&notifier_lock);
+	ret = raw_notifier_call_chain_robust(&notifier_chain, enter, exit, &v);
+	read_unlock(&notifier_lock);
+
+	return notifier_to_errno(ret);
+}
+
 static int exynos_cpupm_notify(int event, int v)
 {
 	int ret = 0;
@@ -758,6 +773,7 @@ static inline int ipi_pending(int cpu)
 
 static int cpus_busy(int target_residency, const struct cpumask *cpus)
 {
+	s64 sleep_us;
 	int cpu;
 	ktime_t now = ktime_get();
 
@@ -772,7 +788,13 @@ static int cpus_busy(int target_residency, const struct cpumask *cpus)
 		if (check_state_busy(pm))
 			return -EBUSY;
 
-		if (get_sleep_length(cpu, now) < target_residency)
+		/*
+		 * A timer that has already run out says nothing about how long the
+		 * CPU sleeps (from the A18). Such a CPU counts as idle as long as it
+		 * has nothing to run.
+		 */
+		sleep_us = get_sleep_length(cpu, now);
+		if (sleep_us > 0 ? sleep_us < target_residency : !idle_cpu(cpu))
 			return -EBUSY;
 
 		if (ipi_pending(cpu))
@@ -921,10 +943,10 @@ static int system_disable(struct power_mode *mode)
 		return 0;
 
 	if (mode->type == POWERMODE_TYPE_SYSTEM) {
-		if (unlikely(exynos_cpupm_notify(SICD_ENTER, 0)))
+		if (unlikely(exynos_cpupm_notify_enter(SICD_ENTER, SICD_EXIT, 0)))
 			return -EBUSY;
 	} else if (mode->type == POWERMODE_TYPE_DSU) {
-		if (unlikely(exynos_cpupm_notify(DSUPD_ENTER, 0)))
+		if (unlikely(exynos_cpupm_notify_enter(DSUPD_ENTER, DSUPD_EXIT, 0)))
 			return -EBUSY;
 	}
 

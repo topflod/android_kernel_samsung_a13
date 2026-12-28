@@ -804,7 +804,13 @@ static int gic_set_affinity(struct irq_data *d, const struct cpumask *mask_val,
 	if (unlikely(gic != &gic_data[0]))
 		return -EINVAL;
 
-	if (unlikely(irqd_is_gic_multi_target(d))) {
+	/*
+	 * As on the A18, an interrupt that is given exactly the CPUs of the first
+	 * cluster goes to all of them and the first free one takes it.
+	 */
+	if (unlikely(irqd_is_gic_multi_target(d) ||
+		     (!cpumask_equal(mask_val, cpu_possible_mask) &&
+		      cpumask_equal(mask_val, cpu_coregroup_mask(0))))) {
 		if (!cpumask_and(&mask, mask_val, cpu_online_mask) ||
 		    !cpumask_and(&mask, &mask, cpu_coregroup_mask(0)))
 			return -EINVAL;

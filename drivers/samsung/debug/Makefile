@@ -13,6 +13,8 @@ obj-$(CONFIG_SEC_DEBUG_BASE)		+= sec_debug_dprt.o
 
 obj-$(CONFIG_SEC_DEBUG_BASE_BUILT_IN)		+= sec_debug_base_built.o
 obj-$(CONFIG_SEC_DEBUG_MODE)			+= sec_debug_mode.o
+obj-$(CONFIG_SEC_DEBUG_BASE)		+= sec_debug_kerror_report.o
+obj-$(CONFIG_SEC_DEBUG_BASE)		+= sec_debug_resume_profile.o
 obj-$(CONFIG_SEC_DEBUG_AUTO_COMMENT)		+= sec_debug_auto_comment_built.o
 obj-$(CONFIG_SEC_DEBUG_MEMTAB)			+= sec_debug_memtab_built.o
 obj-$(CONFIG_SEC_DEBUG_EXTRA_INFO)		+= sec_debug_extra_info.o
