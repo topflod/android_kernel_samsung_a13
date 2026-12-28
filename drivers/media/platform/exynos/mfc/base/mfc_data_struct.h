@@ -2200,7 +2200,14 @@ struct mfc_dec {
 	int is_mbaff;
 	int is_dts_mode;
 	int inter_res_change;
+	/* Display sizes still to be read, one for each frame that changed it */
 	int disp_res_change;
+	int disp_res_head;
+	int disp_width[MFC_MAX_BUFFERS];
+	int disp_height[MFC_MAX_BUFFERS];
+	/* The size the last G_FMT returned, 0 if the newest one is in use */
+	int cur_disp_width;
+	int cur_disp_height;
 
 	int crc_enable;
 	int crc_luma0;

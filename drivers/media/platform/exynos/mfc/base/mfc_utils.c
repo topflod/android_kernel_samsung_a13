@@ -21,14 +21,17 @@ void mfc_core_handle_error(struct mfc_core *core)
 	struct mfc_dev *dev = core->dev;
 	struct mfc_ctx *ctx;
 	struct mfc_core_ctx *core_ctx;
+	bool locked;
 	int i;
 
 	mfc_core_err("[MSR] >>>>>>>> MFC CORE is Error state <<<<<<<<\n");
 	mfc_core_change_state(core, MFCCORE_ERROR);
 
-	mutex_lock(&dev->mfc_mutex);
+	/* A command can also fail while its caller holds this lock (open, close) */
+	locked = mutex_trylock(&dev->mfc_mutex);
 	for (i = 0; i < MFC_NUM_CONTEXTS; i++) {
-		if (!core->core_ctx[i])
+		if (!core->core_ctx[i] || !core->core_ctx[i]->ctx ||
+				core->core_ctx[i]->state == MFCINST_FREE)
 			continue;
 		/* TODO: need to check two core mode */
 		core_ctx = core->core_ctx[i];
@@ -42,7 +45,8 @@ void mfc_core_handle_error(struct mfc_core *core)
 		mfc_cleanup_queue(&ctx->buf_queue_lock, &ctx->src_buf_ready_queue);
 		mfc_cleanup_queue(&ctx->buf_queue_lock, &core_ctx->src_buf_queue);
 	}
-	mutex_unlock(&dev->mfc_mutex);
+	if (locked)
+		mutex_unlock(&dev->mfc_mutex);
 }
 
 int mfc_check_vb_with_fmt(struct mfc_fmt *fmt, struct vb2_buffer *vb)

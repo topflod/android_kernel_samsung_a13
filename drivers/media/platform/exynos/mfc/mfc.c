@@ -182,6 +182,9 @@ static int __mfc_init_dec_ctx(struct mfc_ctx *ctx)
 	dec->is_dts_mode = 0;
 	dec->inter_res_change = 0;
 	dec->disp_res_change = 0;
+	dec->disp_res_head = 0;
+	dec->cur_disp_width = 0;
+	dec->cur_disp_height = 0;
 
 	dec->is_dynamic_dpb = 1;
 	dec->dynamic_used = 0;
@@ -1343,7 +1346,7 @@ static int mfc_suspend(struct device *device)
 {
 	struct mfc_dev *dev = platform_get_drvdata(to_platform_device(device));
 	struct mfc_core *core[MFC_NUM_CORE];
-	int i, ret;
+	int i, ret = 0, locked_core_num = -1;
 
 	if (!dev) {
 		dev_err(device, "no mfc device to run\n");
@@ -1368,12 +1371,6 @@ static int mfc_suspend(struct device *device)
 	 * when there are no H/W operation both two core.
 	 */
 	for (i = 0; i < dev->num_core; i++) {
-		core[i] = dev->core[i];
-		if (!core[i]) {
-			dev_err(device, "no mfc core%d device to run\n", i);
-			return -EINVAL;
-		}
-
 		if (core[i]->num_inst == 0) {
 			core[i] = NULL;
 			continue;
@@ -1389,7 +1386,8 @@ static int mfc_suspend(struct device *device)
 					core[i]->hwlock.owned_by_irq,
 					core[i]->hwlock.wl_count,
 					core[i]->hwlock.transfer_owner);
-			return -EBUSY;
+			ret = -EBUSY;
+			goto unlock;
 		}
 
 		if (!mfc_core_pm_get_pwr_ref_cnt(core[i])) {
@@ -1398,6 +1396,7 @@ static int mfc_suspend(struct device *device)
 			core[i] = NULL;
 			continue;
 		}
+		locked_core_num = i;
 	}
 
 	for (i = 0; i < dev->num_core; i++) {
@@ -1405,7 +1404,8 @@ static int mfc_suspend(struct device *device)
 			ret = mfc_core_run_sleep(core[i]);
 			if (ret) {
 				mfc_dev_err("Failed core_run_sleep for MFC%d\n", i);
-				return -EFAULT;
+				ret = -EFAULT;
+				goto unlock;
 			}
 
 			if (core[i]->has_llc && core[i]->llc_on_status) {
@@ -1413,13 +1413,18 @@ static int mfc_suspend(struct device *device)
 				mfc_llc_disable(core[i]);
 			}
 
-			mfc_core_release_hwlock_dev(core[i]);
-
 			mfc_dev_info("MFC%d suspend is completed\n", i);
 		}
 	}
 
-	return 0;
+unlock:
+	/* A failed sleep must not keep the hardware locked */
+	for (i = 0; i <= locked_core_num; i++) {
+		if (core[i])
+			mfc_core_release_hwlock_dev(core[i]);
+	}
+
+	return ret;
 }
 
 static int mfc_resume(struct device *device)
@@ -1480,6 +1485,7 @@ static int mfc_resume(struct device *device)
 		ret = mfc_core_run_wakeup(core);
 		if (ret) {
 			mfc_dev_err("Failed core_run_wakeup for MFC%d\n", i);
+			mfc_core_release_hwlock_dev(core);
 			return -EFAULT;
 		}
 

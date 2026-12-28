@@ -474,7 +474,9 @@ void mfc_core_cache_flush(struct mfc_core *core, int is_drm,
 			mfc_core_err("Failed to CACHE_FLUSH\n");
 			core->logging_data->cause |=
 				(1 << MFC_CAUSE_FAIL_CACHE_FLUSH);
-			call_dop(core, dump_and_stop_always, core);
+			call_dop(core, dump_and_stop_debug_mode, core);
+			mfc_core_handle_error(core);
+			return;
 		}
 	} else if (do_cache_flush == MFC_NO_CACHEFLUSH) {
 		mfc_core_debug(2, "F/W has already done cache flush with prediction\n");
@@ -563,8 +565,12 @@ static int __mfc_nal_q_just_run(struct mfc_core *core, struct mfc_core_ctx *core
 					MFC_REG_R2H_CMD_COMPLETE_QUEUE_RET)) {
 				mfc_err("[NALQ] Failed to stop queue\n");
 				core->logging_data->cause |= (1 << MFC_CAUSE_FAIL_STOP_NAL_Q);
-				call_dop(core, dump_and_stop_always, core);
-	                }
+				call_dop(core, dump_and_stop_debug_mode, core);
+				mfc_core_handle_error(core);
+				/* the caller gives the hwlock back */
+				ret = -1;
+				break;
+			}
 			/* nal_q_exception 2 means stop NALQ and do not handle NAL_START command */
 			if (nal_q_handle->nal_q_exception == 2) {
 				mfc_debug(2, "[NALQ] stopped, handle new work\n");
@@ -820,7 +826,10 @@ int mfc_core_just_run(struct mfc_core *core, int new_ctx_index)
 		}
 	}
 
-	if (ctx->type == MFCINST_DECODER) {
+	if (core->state == MFCCORE_ERROR) {
+		/* the cache flush failed */
+		ret = -EIO;
+	} else if (ctx->type == MFCINST_DECODER) {
 		ret = __mfc_just_run_dec(core, ctx);
 	} else if (ctx->type == MFCINST_ENCODER) {
 		ret = __mfc_just_run_enc(core, ctx);

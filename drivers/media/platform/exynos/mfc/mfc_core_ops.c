@@ -262,7 +262,8 @@ static int __mfc_wait_close_inst(struct mfc_core *core, struct mfc_ctx *ctx)
 					MFC_REG_R2H_CMD_CLOSE_INSTANCE_RET)) {
 			mfc_err("waited once more but failed to wait CLOSE_INSTANCE\n");
 			core->logging_data->cause |= (1 << MFC_CAUSE_FAIL_CLOSE_INST);
-			call_dop(core, dump_and_stop_always, core);
+			call_dop(core, dump_and_stop_debug_mode, core);
+			mfc_core_handle_error(core);
 		}
 	} else if (ret == -1) {
 		mfc_err("failed to wait CLOSE_INSTANCE(err)\n");
@@ -793,7 +794,8 @@ int mfc_core_instance_move_from(struct mfc_core *core, struct mfc_ctx *ctx)
 	if (mfc_wait_for_done_core_ctx(core_ctx, MFC_REG_R2H_CMD_MOVE_INSTANCE_RET)) {
 		mfc_err("time out during move instance\n");
 		core->logging_data->cause |= (1 << MFC_CAUSE_FAIL_MOVE_INST);
-		call_dop(core, dump_and_stop_always, core);
+		call_dop(core, dump_and_stop_debug_mode, core);
+		mfc_core_handle_error(core);
 		return -EFAULT;
 	}
 	inst_no = mfc_core_get_inst_no();
@@ -914,7 +916,11 @@ void mfc_core_instance_dpb_flush(struct mfc_core *core, struct mfc_ctx *ctx)
 		if (mfc_wait_for_done_core_ctx(core_ctx, MFC_REG_R2H_CMD_DPB_FLUSH_RET)) {
 			mfc_err("time out during DPB flush\n");
 			core->logging_data->cause |= (1 << MFC_CAUSE_FAIL_DPB_FLUSH);
-			call_dop(core, dump_and_stop_always, core);
+			call_dop(core, dump_and_stop_debug_mode, core);
+			mfc_clear_bit(ctx->num, &core->work_bits);
+			mfc_core_release_hwlock_ctx(core_ctx);
+			mfc_core_handle_error(core);
+			return;
 		}
 
 		mfc_change_state(core_ctx, prev_state);

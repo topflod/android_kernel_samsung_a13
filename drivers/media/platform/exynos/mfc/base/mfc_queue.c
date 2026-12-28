@@ -1138,6 +1138,38 @@ int mfc_check_buf_mb_flag(struct mfc_core_ctx *core_ctx, enum mfc_mb_flag f)
 	return 0;
 }
 
+/* Should be called with drc_wait_mutex */
+void mfc_dec_push_disp_res(struct mfc_ctx *ctx)
+{
+	struct mfc_dec *dec = ctx->dec_priv;
+	int tail;
+
+	if (dec->disp_res_change == MFC_MAX_BUFFERS) {
+		/* nobody reads them, drop the oldest */
+		dec->disp_res_head = (dec->disp_res_head + 1) % MFC_MAX_BUFFERS;
+		dec->disp_res_change--;
+	}
+
+	tail = (dec->disp_res_head + dec->disp_res_change) % MFC_MAX_BUFFERS;
+	dec->disp_width[tail] = ctx->img_width;
+	dec->disp_height[tail] = ctx->img_height;
+	dec->disp_res_change++;
+}
+
+/* Should be called with drc_wait_mutex */
+void mfc_dec_pop_disp_res(struct mfc_ctx *ctx)
+{
+	struct mfc_dec *dec = ctx->dec_priv;
+
+	if (!dec->disp_res_change)
+		return;
+
+	dec->cur_disp_width = dec->disp_width[dec->disp_res_head];
+	dec->cur_disp_height = dec->disp_height[dec->disp_res_head];
+	dec->disp_res_head = (dec->disp_res_head + 1) % MFC_MAX_BUFFERS;
+	dec->disp_res_change--;
+}
+
 void mfc_dec_drc_find_del_buf(struct mfc_core_ctx *core_ctx)
 {
 	struct mfc_ctx *ctx = core_ctx->ctx;

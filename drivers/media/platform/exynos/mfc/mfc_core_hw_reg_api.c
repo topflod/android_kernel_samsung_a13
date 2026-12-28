@@ -96,7 +96,9 @@ void mfc_core_cmd_host2risc(struct mfc_core *core, int cmd)
 			ret = mfc_core_wait_fw_status(core);
 			if (ret != 0) {
 				mfc_err("Failed to wait firmware status\n");
-				call_dop(core, dump_and_stop_always, core);
+				call_dop(core, dump_and_stop_debug_mode, core);
+				mfc_core_handle_error(core);
+				return;
 			}
 		}
 	}

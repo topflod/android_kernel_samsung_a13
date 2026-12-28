@@ -193,7 +193,7 @@ void mfc_core_run_deinit_hw(struct mfc_core *core)
 int mfc_core_run_sleep(struct mfc_core *core)
 {
 	struct mfc_core_ctx *core_ctx;
-	int i;
+	int i, ret = 0;
 	int drm_switch = 0;
 
 	mfc_core_debug_enter();
@@ -233,8 +233,10 @@ int mfc_core_run_sleep(struct mfc_core *core)
 	if (mfc_wait_for_done_core(core, MFC_REG_R2H_CMD_SLEEP_RET)) {
 		mfc_core_err("Failed to SLEEP\n");
 		core->logging_data->cause |= (1 << MFC_CAUSE_FAIL_SLEEP);
-		call_dop(core, dump_and_stop_always, core);
-		return -EBUSY;
+		call_dop(core, dump_and_stop_debug_mode, core);
+		mfc_core_handle_error(core);
+		ret = -EBUSY;
+		goto err_sleep;
 	}
 
 	core->int_condition = 0;
@@ -243,9 +245,10 @@ int mfc_core_run_sleep(struct mfc_core *core)
 		mfc_core_err("Failed to sleep - error: %d, int: %d\n",
 				core->int_err, core->int_reason);
 		call_dop(core, dump_and_stop_debug_mode, core);
-		return -EBUSY;
+		ret = -EBUSY;
 	}
 
+err_sleep:
 	core->sleep = 1;
 
 	mfc_core_mfc_off(core);
@@ -256,7 +259,7 @@ int mfc_core_run_sleep(struct mfc_core *core)
 
 	mfc_core_debug_leave();
 
-	return 0;
+	return ret;
 }
 
 int mfc_core_run_wakeup(struct mfc_core *core)
@@ -302,8 +305,10 @@ int mfc_core_run_wakeup(struct mfc_core *core)
 		if (mfc_wait_for_done_core(core, MFC_REG_R2H_CMD_FW_STATUS_RET)) {
 			mfc_core_err("Failed to RISC_ON\n");
 			core->logging_data->cause |= (1 << MFC_CAUSE_FAIL_RISC_ON);
-			call_dop(core, dump_and_stop_always, core);
-			return -EBUSY;
+			call_dop(core, dump_and_stop_debug_mode, core);
+			mfc_core_handle_error(core);
+			ret = -EBUSY;
+			goto err_risc_on;
 		}
 	}
 
@@ -314,8 +319,10 @@ int mfc_core_run_wakeup(struct mfc_core *core)
 	if (mfc_wait_for_done_core(core, MFC_REG_R2H_CMD_WAKEUP_RET)) {
 		mfc_core_err("Failed to WAKEUP\n");
 		core->logging_data->cause |= (1 << MFC_CAUSE_FAIL_WAKEUP);
-		call_dop(core, dump_and_stop_always, core);
-		return -EBUSY;
+		call_dop(core, dump_and_stop_debug_mode, core);
+		mfc_core_handle_error(core);
+		ret = -EBUSY;
+		goto err_wakeup;
 	}
 
 	core->int_condition = 0;
@@ -326,8 +333,9 @@ int mfc_core_run_wakeup(struct mfc_core *core)
 		call_dop(core, dump_and_stop_debug_mode, core);
 	}
 
+err_wakeup:
 	core->sleep = 0;
-
+err_risc_on:
 	mfc_core_pm_clock_off(core);
 
 	mfc_core_debug_leave();

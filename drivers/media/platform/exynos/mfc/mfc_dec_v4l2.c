@@ -505,13 +505,18 @@ static int __mfc_dec_update_disp_res(struct mfc_ctx *ctx, struct v4l2_format *f)
 {
 	struct mfc_dec *dec = ctx->dec_priv;
 
-	dec->disp_res_change = 0;
-
 	if (mfc_rm_query_state(ctx, EQUAL_BIGGER, MFCINST_RUNNING)) {
 		mfc_debug(2, "dec update disp_res\n");
 		MFC_TRACE_CTX("** DEC update disp_res\n");
 
 		__mfc_dec_update_pix_format(ctx, f);
+
+		/* Several frames can each have changed it since the last call */
+		mfc_dec_pop_disp_res(ctx);
+		f->fmt.pix_mp.width = dec->cur_disp_width;
+		f->fmt.pix_mp.height = dec->cur_disp_height;
+		mfc_debug(2, "[DRC] display %dx%d, %d more\n", dec->cur_disp_width,
+				dec->cur_disp_height, dec->disp_res_change);
 
 		/*
 		 * Do not clear WAIT_G_FMT except RUNNING state
@@ -529,6 +534,7 @@ static int __mfc_dec_update_disp_res(struct mfc_ctx *ctx, struct v4l2_format *f)
 		 * the resolution would be changed and it is not display resolution
 		 * so cannot update display resolution
 		 */
+		dec->disp_res_change = 0;
 		mfc_ctx_err("dec update disp_res, wrong state\n");
 		return -EINVAL;
 	}
@@ -565,6 +571,9 @@ static int mfc_dec_g_fmt_vid_cap_mplane(struct file *file, void *priv,
 			return 0;
 		}
 	}
+	/* from here on the size of the stream itself counts */
+	dec->cur_disp_width = 0;
+	dec->cur_disp_height = 0;
 	mutex_unlock(&ctx->drc_wait_mutex);
 
 	if (core_ctx->state == MFCINST_GOT_INST ||
@@ -1575,8 +1584,15 @@ static int mfc_dec_g_selection(struct file *file, void *priv,
 		} else {
 			s->r.left = 0;
 			s->r.top = 0;
-			s->r.width = ctx->img_width;
-			s->r.height = ctx->img_height;
+			mutex_lock(&ctx->drc_wait_mutex);
+			if (dec->cur_disp_width) {
+				s->r.width = dec->cur_disp_width;
+				s->r.height = dec->cur_disp_height;
+			} else {
+				s->r.width = ctx->img_width;
+				s->r.height = ctx->img_height;
+			}
+			mutex_unlock(&ctx->drc_wait_mutex);
 			mfc_debug(2, "[FRAME] Composing info: w=%d h=%d fw=%d fh=%d\n",
 					s->r.width, s->r.height,
 					ctx->img_width, ctx->img_height);

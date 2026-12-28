@@ -76,7 +76,9 @@ void mfc_core_protection_on(struct mfc_core *core, int pending_check)
 		if (mfc_wait_for_done_core(core, MFC_REG_R2H_CMD_FW_STATUS_RET)) {
 			mfc_core_err("Failed to RISC_ON\n");
 			mfc_core_clean_dev_int_flags(core);
-			call_dop(core, dump_and_stop_always, core);
+			call_dop(core, dump_and_stop_debug_mode, core);
+			mfc_core_handle_error(core);
+			return;
 		}
 	} else {
 		mfc_core_set_risc_base_addr(core, MFCBUF_DRM);

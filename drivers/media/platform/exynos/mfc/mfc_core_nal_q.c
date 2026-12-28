@@ -502,7 +502,10 @@ void mfc_core_nal_q_stop(struct mfc_core *core, nal_queue_handle *nal_q_handle)
 
 	if (mfc_core_wait_nal_q_status(core)) {
 		mfc_core_err("[NALQ] Failed to wait status\n");
-		call_dop(core, dump_and_stop_always, core);
+		call_dop(core, dump_and_stop_debug_mode, core);
+		mfc_core_nal_q_clock_off(core, nal_q_handle);
+		mfc_core_handle_error(core);
+		return;
 	}
 
 	nal_q_handle->nal_q_state = NAL_Q_STATE_STOPPED;
@@ -542,7 +545,13 @@ void mfc_core_nal_q_stop_if_started(struct mfc_core *core)
 				MFC_REG_R2H_CMD_COMPLETE_QUEUE_RET)) {
 		mfc_core_err("[NALQ] Failed to stop qeueue during get hwlock\n");
 		core->logging_data->cause |= (1 << MFC_CAUSE_FAIL_STOP_NAL_Q_FOR_OTHER);
-		call_dop(core, dump_and_stop_always, core);
+		call_dop(core, dump_and_stop_debug_mode, core);
+		mfc_core_handle_error(core);
+		nal_q_handle->nal_q_state = NAL_Q_STATE_CREATED;
+		mfc_core_nal_q_cleanup_queue(core);
+		/* the queue is dead, so nobody else gives its clock back */
+		while (READ_ONCE(nal_q_handle->nal_q_clk_cnt))
+			mfc_core_nal_q_clock_off(core, nal_q_handle);
 	}
 
 	mfc_core_debug_leave();
@@ -2067,7 +2076,7 @@ static struct mfc_buf *__mfc_core_nal_q_handle_frame_output_del(struct mfc_core 
 			mutex_lock(&ctx->drc_wait_mutex);
 			ctx->wait_state = WAIT_G_FMT;
 			__mfc_core_nal_q_get_img_size(core, ctx, pOutStr, MFC_GET_RESOL_SIZE);
-			dec->disp_res_change = 1;
+			mfc_dec_push_disp_res(ctx);
 			mfc_set_mb_flag(dst_mb, MFC_FLAG_DISP_RES_CHANGE);
 			mutex_unlock(&ctx->drc_wait_mutex);
 		}

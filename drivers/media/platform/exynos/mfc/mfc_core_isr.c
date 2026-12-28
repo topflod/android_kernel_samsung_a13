@@ -390,7 +390,7 @@ static struct mfc_buf *__mfc_handle_frame_output_del(struct mfc_core *core,
 			mutex_lock(&ctx->drc_wait_mutex);
 			ctx->wait_state = WAIT_G_FMT;
 			mfc_core_get_img_size(core, ctx, MFC_GET_RESOL_SIZE);
-			dec->disp_res_change = 1;
+			mfc_dec_push_disp_res(ctx);
 			mfc_set_mb_flag(dst_mb, MFC_FLAG_DISP_RES_CHANGE);
 			mutex_unlock(&ctx->drc_wait_mutex);
 		}
