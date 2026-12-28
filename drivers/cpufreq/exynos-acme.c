@@ -390,10 +390,19 @@ static int __exynos_cpufreq_suspend(struct cpufreq_policy *policy,
 	mutex_lock(&domain->lock);
 	mutex_unlock(&domain->lock);
 
+	/* a restart needs no clock to resume with */
+	if (system_state == SYSTEM_RESTART)
+		return 0;
+
 	freq = domain->resume_freq;
 
-	freq_qos_update_request(policy->min_freq_req, freq);
-	freq_qos_update_request(policy->max_freq_req, freq);
+	/*
+	 * Not policy->min_freq_req and max_freq_req: those are the limits of
+	 * scaling_min_freq and scaling_max_freq, and what somebody has set there
+	 * would be gone after the first sleep.
+	 */
+	freq_qos_update_request(&domain->suspend_min_qos_req, freq);
+	freq_qos_update_request(&domain->suspend_max_qos_req, freq);
 
 	flush_work(update_work);
 
@@ -414,8 +423,8 @@ static int __exynos_cpufreq_resume(struct cpufreq_policy *policy,
 	mutex_lock(&domain->lock);
 	mutex_unlock(&domain->lock);
 
-	freq_qos_update_request(policy->max_freq_req, domain->max_freq);
-	freq_qos_update_request(policy->min_freq_req, domain->min_freq);
+	freq_qos_update_request(&domain->suspend_max_qos_req, domain->max_freq);
+	freq_qos_update_request(&domain->suspend_min_qos_req, domain->min_freq);
 
 	return 0;
 }
@@ -1236,6 +1245,17 @@ static void freq_qos_release(struct work_struct *work)
 	freq_qos_update_request(&domain->max_qos_req, domain->max_freq);
 }
 
+/* Android has started, the boot boost is over. Can be called from any context */
+void exynos_cpufreq_boot_completed(void)
+{
+	struct exynos_cpufreq_domain *domain;
+
+	list_for_each_entry(domain, &domains, list) {
+		if (xchg(&domain->booting_boost, 0))
+			mod_delayed_work(system_wq, &domain->work, 0);
+	}
+}
+
 static int init_freq_qos(struct exynos_cpufreq_domain *domain,
 				struct cpufreq_policy *policy)
 {
@@ -1280,8 +1300,24 @@ static int init_freq_qos(struct exynos_cpufreq_domain *domain,
 	if (ret < 0)
 		return ret;
 
-	/* boost_duration = 40s - now */
-	boost_duration = ktime_to_ms(ktime_sub(ktime_set(40, 0), ktime_get()));
+	ret = freq_qos_tracer_add_request(&policy->constraints,
+				&domain->suspend_min_qos_req,
+				FREQ_QOS_MIN, domain->min_freq);
+	if (ret < 0)
+		return ret;
+
+	ret = freq_qos_tracer_add_request(&policy->constraints,
+				&domain->suspend_max_qos_req,
+				FREQ_QOS_MAX, domain->max_freq);
+	if (ret < 0)
+		return ret;
+
+	/*
+	 * As on the A18 the boost lasts until Android has started, see
+	 * exynos_cpufreq_boot_completed(). This is only the latest end: with the
+	 * 40 s of before it was over 20 s too early.
+	 */
+	boost_duration = ktime_to_ms(ktime_sub(ktime_set(90, 0), ktime_get()));
 	if (boost_duration < 0)
 		return 0;
 
@@ -1300,6 +1336,7 @@ static int init_freq_qos(struct exynos_cpufreq_domain *domain,
 
 	INIT_DELAYED_WORK(&domain->work, freq_qos_release);
 	schedule_delayed_work(&domain->work, msecs_to_jiffies(boost_duration));
+	xchg(&domain->booting_boost, 1);
 
 	return 0;
 }

@@ -342,6 +342,10 @@
 
 	/* normal, touch */
 	set@0001 {
+		ecs_dynamic {
+			dynamic-busy-ratio = <50 50>;
+		};
+
 		util_est {
 			top-app = <1>;
 		};
@@ -385,6 +389,10 @@
 
 	/* power-scenario, touch */
 	set@0101 {
+		ecs_dynamic {
+			dynamic-busy-ratio = <50 50>;
+		};
+
 		dslt {
 			running-sensitivity {
 				background = <100>;
@@ -515,6 +523,10 @@
 
 	/* balance, touch */
 	set@0401 {
+		ecs_dynamic {
+			dynamic-busy-ratio = <50 50>;
+		};
+
 		dslt {
 			running-sensitivity {
 				background = <100>;
@@ -572,6 +584,10 @@
 
 	/* camera, touch */
 	set@0501 {
+		ecs_dynamic {
+			dynamic-busy-ratio = <20 20>;
+		};
+
 		tex {
 			top-app = <110>;
 			foreground = <110>;

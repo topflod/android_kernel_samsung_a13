@@ -1956,13 +1956,22 @@ static void emstune_boot(void)
 {
 	unsigned long flags;
 
+	INIT_DELAYED_WORK(&emstune.boot.work, emstune_boot_done);
+
 	spin_lock_irqsave(&emstune_lock, flags);
 	emstune.boot.ongoing = 1;
 	emstune_notify();
 	spin_unlock_irqrestore(&emstune_lock, flags);
 
-	INIT_DELAYED_WORK(&emstune.boot.work, emstune_boot_done);
-	schedule_delayed_work(&emstune.boot.work, msecs_to_jiffies(40000));
+	/* at the latest, normally emstune_boot_completed() ends it */
+	schedule_delayed_work(&emstune.boot.work, msecs_to_jiffies(90000));
+}
+
+/* Android has started. Can be called from any context */
+void emstune_boot_completed(void)
+{
+	if (READ_ONCE(emstune.boot.ongoing))
+		mod_delayed_work(system_wq, &emstune.boot.work, 0);
 }
 
 static int emstune_mode_init(struct device_node *dn)

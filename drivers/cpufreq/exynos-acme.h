@@ -65,6 +65,9 @@ struct exynos_cpufreq_domain {
 	struct freq_qos_request		max_qos_req;
 	struct freq_qos_request		user_min_qos_req;
 	struct freq_qos_request		user_max_qos_req;
+	struct freq_qos_request		suspend_min_qos_req;
+	struct freq_qos_request		suspend_max_qos_req;
+	int				booting_boost;
 	struct delayed_work		work;
 
 	/* fops node */

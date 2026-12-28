@@ -755,6 +755,7 @@ struct emstune_mode {
 };
 
 extern int emstune_sched_boost(void);
+extern void emstune_boot_completed(void);
 extern int emstune_support_uclamp(void);
 extern int emstune_should_spread(void);
 

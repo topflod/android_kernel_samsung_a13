@@ -109,6 +109,10 @@ struct systemserver_init_time_entry {
 	char buf[MAX_LENGTH_OF_SYSTEMSERVER_LOG];
 };
 
+/* the boot boost of the CPUs ends with the start of Android */
+extern void exynos_cpufreq_boot_completed(void);
+extern void emstune_boot_completed(void);
+
 static bool bootcompleted;
 static bool ebs_finished;
 unsigned long long boot_complete_time;
@@ -210,6 +214,10 @@ void sec_bootstat_add(const char *c)
 			}
 			// careful check bootcomplete message index 9
 			if (i == 9) {
+				if (!bootcompleted) {
+					exynos_cpufreq_boot_completed();
+					emstune_boot_completed();
+				}
 				bootcompleted = true;
 				boot_complete_time = local_clock();
 				do_div(boot_complete_time, 1000000);
