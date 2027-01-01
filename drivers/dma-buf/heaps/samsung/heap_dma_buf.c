@@ -470,7 +470,14 @@ static void *samsung_heap_do_vmap(struct samsung_dma_buffer *buffer)
 		return ERR_PTR(-EACCES);
 	}
 
-	pgprot = dma_heap_flags_uncached(buffer->flags) ?
+	/*
+	 * Protected buffers are never cache maintained (see
+	 * dma_heap_skip_cache_ops()), and dirty lines written back after the
+	 * secure world locks the memory are TZASC violations. Map them
+	 * non-cacheable, like uncached buffers, so CPU writes reach memory
+	 * before the buffer is protected.
+	 */
+	pgprot = dma_heap_skip_cache_ops(buffer->flags) ?
 		pgprot_writecombine(PAGE_KERNEL) : PAGE_KERNEL;
 
 	for_each_sgtable_page(table, &piter, 0) {
