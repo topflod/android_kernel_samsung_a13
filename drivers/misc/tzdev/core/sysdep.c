@@ -122,7 +122,11 @@ void sysdep_get_ts(struct tz_ree_time *ree_ts)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 	struct timespec64 ts;
-	ktime_get_ts64(&ts);
+	/*
+	 * Wall clock, as stock 4.19 A13 (getnstimeofday) and the A18
+	 * (ktime_get_real_ts64). ktime_get_ts64 is time since boot.
+	 */
+	ktime_get_real_ts64(&ts);
 #else
 	struct timespec ts;
 	getnstimeofday(&ts);

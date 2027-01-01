@@ -156,7 +156,7 @@ ssize_t circ_buf_write_local(struct circ_buf_desc *circ_buf_desc, const char *bu
 	unsigned int new_count;
 	ssize_t ret;
 	size_t cur_length = length;
-	size_t bytes_used;
+	size_t bytes_used_local;
 	unsigned int write_count_orig = circ_buf_desc->write_count;
 	unsigned int write_count_shared = circ_buf_desc->circ_buf->write_count;
 	unsigned int read_count_shared = circ_buf_desc->circ_buf->read_count;
@@ -170,18 +170,20 @@ ssize_t circ_buf_write_local(struct circ_buf_desc *circ_buf_desc, const char *bu
 
 	circ_buf_desc->read_count = read_count_shared;
 
-	if (circ_buf_desc->write_count >= circ_buf_desc->read_count) {
-		avail = size - (circ_buf_desc->write_count - circ_buf_desc->read_count);
-		bytes_used = write_count_shared - circ_buf_desc->read_count;
-	} else {
-		avail = circ_buf_desc->read_count - circ_buf_desc->write_count - 1;
-		bytes_used = end - circ_buf_desc->read_count + write_count_shared;
-	}
+	if (circ_buf_desc->write_count >= write_count_shared)
+		bytes_used_local = circ_buf_desc->write_count - write_count_shared;
+	else
+		bytes_used_local = end - write_count_shared + circ_buf_desc->write_count;
 
-	if (avail + bytes_used < cur_length) {
+	if (size - bytes_used_local < cur_length) {
 		ret = -EMSGSIZE;
 		goto fail;
 	}
+
+	if (circ_buf_desc->write_count >= circ_buf_desc->read_count)
+		avail = size - (circ_buf_desc->write_count - circ_buf_desc->read_count);
+	else
+		avail = circ_buf_desc->read_count - circ_buf_desc->write_count - 1;
 
 	if (avail < cur_length) {
 		ret = -EAGAIN;
@@ -267,7 +269,7 @@ ssize_t __circ_buf_read_local(struct circ_buf_desc *circ_buf_desc, char *buf,
 	unsigned int new_count;
 	ssize_t ret;
 	size_t cur_length = length;
-	size_t bytes_free;
+	size_t bytes_free_local;
 	unsigned int read_count_orig = circ_buf_desc->read_count;
 	unsigned int write_count_shared = circ_buf_desc->circ_buf->write_count;
 	unsigned int read_count_shared = circ_buf_desc->circ_buf->read_count;
@@ -279,19 +281,20 @@ ssize_t __circ_buf_read_local(struct circ_buf_desc *circ_buf_desc, char *buf,
 	circ_buf_desc->write_count = write_count_shared;
 	circ_buf_desc->read_count += offset;
 
-	if (circ_buf_desc->write_count >= circ_buf_desc->read_count) {
-		avail = circ_buf_desc->write_count - circ_buf_desc->read_count;
-		bytes_free = circ_buf_desc->size - circ_buf_desc->write_count
-				+ read_count_shared;
-	} else {
-		avail = end - (circ_buf_desc->read_count - circ_buf_desc->write_count);
-		bytes_free = read_count_shared - circ_buf_desc->write_count - 1;
-	}
+	if (circ_buf_desc->read_count >= read_count_shared)
+		bytes_free_local = circ_buf_desc->read_count - read_count_shared;
+	else
+		bytes_free_local = end - read_count_shared + circ_buf_desc->read_count;
 
-	if (avail + bytes_free < cur_length) {
+	if (circ_buf_desc->size - bytes_free_local < cur_length) {
 		ret = -EMSGSIZE;
 		goto fail;
 	}
+
+	if (circ_buf_desc->write_count >= circ_buf_desc->read_count)
+		avail = circ_buf_desc->write_count - circ_buf_desc->read_count;
+	else
+		avail = end - (circ_buf_desc->read_count - circ_buf_desc->write_count);
 
 	if (avail < cur_length) {
 		ret = -EAGAIN;
