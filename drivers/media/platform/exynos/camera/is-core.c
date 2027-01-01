@@ -1119,6 +1119,7 @@ static int is_probe(struct platform_device *pdev)
 	int i;
 	u32 stream;
 	struct pinctrl_state *s;
+	bool keep_core = false;
 #if defined(SECURE_CAMERA_IRIS) || defined(SECURE_CAMERA_FACE)
 	ulong mem_info_addr, mem_info_size;
 #endif
@@ -1174,6 +1175,15 @@ static int is_probe(struct platform_device *pdev)
 	}
 
 	dma_set_mask(&pdev->dev, DMA_BIT_MASK(32));
+
+	/*
+	 * From here on, parts of core are handed out: memory, interrupts,
+	 * the v4l2 device and about 40 video nodes. A failure after this
+	 * point must not free core, or those stay registered on freed
+	 * memory and the next walk over them (power off at the latest)
+	 * crashes. The memory is kept instead.
+	 */
+	keep_core = true;
 
 	ret = is_mem_init(&core->resourcemgr.mem, core->pdev);
 	if (ret) {
@@ -1638,9 +1648,13 @@ static int is_probe(struct platform_device *pdev)
 	return 0;
 
 p_err3:
-	iounmap(core->regs);
+	if (!keep_core)
+		iounmap(core->regs);
 p_err1:
-	kfree(core);
+	if (keep_core)
+		dev_err(&pdev->dev, "probe failed (%d), its nodes stay registered\n", ret);
+	else
+		kfree(core);
 	return ret;
 }
 
