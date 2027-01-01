@@ -879,8 +879,10 @@ static int dwc3_otg_start_gadget(struct otg_fsm *fsm, int on)
 		 */
 		dwc3_exynos_gadget_disconnect_proc(dwc);
 
-		if (dwc->ep0state != EP0_SETUP_PHASE ||
-				atomic_read(&dev->power.usage_count) > 1) {
+		/* with no host (EP0_UNCONNECTED) ep0 has no transfer to restart */
+		if (dwc->ep0state != EP0_UNCONNECTED &&
+				(dwc->ep0state != EP0_SETUP_PHASE ||
+				 atomic_read(&dev->power.usage_count) > 1)) {
 			pr_info("usb: %s: dwc->ep0state=%d, dep->flags=%d\n",
 				__func__, dwc->ep0state, dwc->eps[0]->flags);
 			usb_ep_set_halt(&(dwc->eps[0]->endpoint));

@@ -1441,7 +1441,14 @@ static const struct of_device_id himax_match_table[] = {
 #define himax_match_table NULL
 #endif
 
+/* the OF compatible, which 6.12 checks for */
+static const struct spi_device_id himax_common_id[] = {
+	{ "hxcommon", 0 },
+	{ }
+};
+
 static struct spi_driver himax_common_driver = {
+	.id_table = himax_common_id,
 	.driver = {
 		.name =		HIMAX_common_NAME,
 		.owner =	THIS_MODULE,

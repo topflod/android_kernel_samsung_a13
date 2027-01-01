@@ -914,6 +914,7 @@ static void ovt_tcm_spi_remove(struct spi_device *spi)
 
 static const struct spi_device_id ovt_tcm_id_table[] = {
 	{SPI_MODULE_NAME, 0},
+	{"tcm-spi", 0},	/* the OF compatible, which 6.12 checks for */
 	{},
 };
 MODULE_DEVICE_TABLE(spi, ovt_tcm_id_table);

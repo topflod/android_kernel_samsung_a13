@@ -3988,6 +3988,7 @@ static int nvt_pm_resume(struct device *dev)
 
 static const struct spi_device_id nvt_ts_id[] = {
 	{ NVT_SPI_NAME, 0 },
+	{ "NVT-ts-spi", 0 },	/* the OF compatible, which 6.12 checks for */
 	{ }
 };
 

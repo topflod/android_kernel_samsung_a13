@@ -872,7 +872,7 @@ static int init_dm(struct exynos_cpufreq_domain *domain,
 	 * freq/voltage domain.
 	 */
 	if (cpumask_intersects(&domain->cpus, cpu_online_mask))
-		cur_freq = exynos_cpufreq_get(cpumask_any(&domain->cpus));
+		cur_freq = get_freq(domain);	/* not in the domain list yet */
 	else
 		cur_freq = domain->min_freq;
 

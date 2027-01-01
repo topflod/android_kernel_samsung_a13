@@ -839,6 +839,9 @@ static int power_keys_probe(struct platform_device *pdev)
 	ddata->irq_pwronr = mpdata->irq_base + S2MPU12_PMIC_IRQ_PWRONR_INT1;
 	ddata->irq_pwronf = mpdata->irq_base + S2MPU12_PMIC_IRQ_PWRONF_INT1;
 
+	/* the key IRQs can fire as soon as they are requested, and each report needs this */
+	device_init_wakeup(dev, wakeup);
+
 	ret = devm_request_threaded_irq(&pdev->dev, ddata->irq_pwronr, NULL,
 			power_keys_rising_irq_handler, 0, "pwronr-irq", ddata);
 	if (ret < 0) {
@@ -875,9 +878,6 @@ static int power_keys_probe(struct platform_device *pdev)
 	}
 #endif
 
-	/* before the console opens the key, its first report needs this */
-	device_init_wakeup(dev, wakeup);
-
 	ret = input_register_device(input);
 	if (ret) {
 		dev_err(dev, "Unable to register input device, error: %d\n",
@@ -898,9 +898,9 @@ static int power_keys_probe(struct platform_device *pdev)
 	return 0;
 
  fail3:
-	device_init_wakeup(dev, 0);
 	sysfs_remove_group(&dev->kobj, &power_keys_attr_group);
  fail2:
+	device_init_wakeup(dev, 0);
 	while (--i >= 0) {
 		struct power_button_data *bdata = &ddata->button_data[i];
 

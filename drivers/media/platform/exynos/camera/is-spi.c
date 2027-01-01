@@ -232,7 +232,15 @@ static const struct of_device_id exynos_is_spi_match[] = {
 };
 MODULE_DEVICE_TABLE(of, exynos_is_spi_match);
 
+/* the OF compatibles, which 6.12 checks for */
+static const struct spi_device_id is_spi_id[] = {
+	{ "is_spi0", 0 },
+	{ "is_spi1", 0 },
+	{ }
+};
+
 struct spi_driver is_spi_driver = {
+	.id_table = is_spi_id,
 	.driver = {
 		.name = "is_spi",
 		.bus = &spi_bus_type,
