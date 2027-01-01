@@ -95,10 +95,13 @@ static void make_checksum_for_bl_item(struct dbg_snapshot_bl *item_info)
 		item_info->checksum ^= data[i];
 }
 
+static DEFINE_SPINLOCK(dss_bl_cnt_lock);
+
 int dbg_snapshot_add_bl_item_info(const char *name, unsigned long paddr,
 				  unsigned long size)
 {
 	unsigned int i;
+	unsigned long flags;
 
 	if (!paddr || !size) {
 		dev_err(dss_desc.dev, "Invalid address(%s) or size(%s)\n",
@@ -106,24 +109,35 @@ int dbg_snapshot_add_bl_item_info(const char *name, unsigned long paddr,
 		return -EINVAL;
 	}
 
-	if (!dss_bl || dss_bl->item_count >= DSS_MAX_BL_SIZE) {
-		dev_err(dss_desc.dev, "Item list full or null!\n");
+	if (!dss_bl) {
+		dev_err(dss_desc.dev, "Item list null!\n");
+		return -ENOMEM;
+	}
+
+	/* drivers probe in parallel: count, fill and checksum under one lock, as the A18 */
+	spin_lock_irqsave(&dss_bl_cnt_lock, flags);
+	if (dss_bl->item_count >= DSS_MAX_BL_SIZE) {
+		spin_unlock_irqrestore(&dss_bl_cnt_lock, flags);
+		dev_err(dss_desc.dev, "Item list full!\n");
 		return -ENOMEM;
 	}
 
 	for (i = 0; i < dss_bl->item_count; i++) {
 		if (!strncmp(dss_bl->item[i].name, name,
 					strlen(dss_bl->item[i].name))) {
+			spin_unlock_irqrestore(&dss_bl_cnt_lock, flags);
 			dev_err(dss_desc.dev, "Already has %s item\n", name);
 			return -EEXIST;
 		}
 	}
 
-	memcpy(dss_bl->item[dss_bl->item_count].name, name, strlen(name) + 1);
+	strscpy(dss_bl->item[dss_bl->item_count].name, name,
+		sizeof(dss_bl->item[dss_bl->item_count].name));
 	dss_bl->item[dss_bl->item_count].paddr = paddr;
 	dss_bl->item[dss_bl->item_count].size = size;
 	dss_bl->item_count++;
 	make_checksum_for_bl_item(dss_bl);
+	spin_unlock_irqrestore(&dss_bl_cnt_lock, flags);
 
 	return 0;
 }
