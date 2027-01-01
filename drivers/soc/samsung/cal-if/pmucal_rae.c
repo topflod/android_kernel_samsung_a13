@@ -358,6 +358,9 @@ int pmucal_rae_handle_seq(struct pmucal_seq *seq, unsigned int seq_size)
 			pmucal_rae_write(&seq[i]);
 			return 0;
 		case PMUCAL_DELAY:
+			/* as the A18: the writes before the delay have to be done first */
+			dsb(sy);
+			isb();
 			udelay(seq[i].value);
 			break;
 		case PMUCAL_SET_BIT_ATOMIC:
