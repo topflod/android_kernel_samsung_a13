@@ -2840,9 +2840,15 @@ static int dwc3_gadget_soft_connect(struct dwc3 *dwc)
 	 * device-initiated disconnect requires a core soft reset
 	 * (DCTL.CSftRst) before enabling the run/stop bit.
 	 */
-	ret = dwc3_core_soft_reset(dwc);
-	if (ret)
-		return ret;
+	/*
+	 * Not on the Exynos3830: its 5.10 kernel connects without this
+	 * reset, and with it the link can stay down after a cable replug.
+	 */
+	if (!IS_ENABLED(CONFIG_USB_DWC3_EXYNOS3830)) {
+		ret = dwc3_core_soft_reset(dwc);
+		if (ret)
+			return ret;
+	}
 
 	dwc3_event_buffers_setup(dwc);
 	__dwc3_gadget_start(dwc);
