@@ -2645,6 +2645,7 @@
 
 				aud3004x@07 {
 					compatible = "codec,aud3004x";
+					acpm-ipc-channel = <0x02>;
 					#sound-dai-cells = <0x00>;
 					reg = <0x07>;
 					i2c-speedy-address;
