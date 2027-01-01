@@ -1019,7 +1019,10 @@ static int usblog_proc_show(struct seq_file *m, void *v)
 	unsigned long long ts;
 	unsigned long rem_nsec;
 	unsigned long i;
+	unsigned long flags = 0;
 
+	/* as the A18: store_usblog_notify() writes the buffers under this lock */
+	spin_lock_irqsave(&usblog_root.usblog_lock, flags);
 	temp_usblog_buffer = usblog_root.usblog_buffer;
 	temp_usblog_vm_buffer = usblog_root.usblog_vm_buffer;
 
@@ -1253,6 +1256,7 @@ static int usblog_proc_show(struct seq_file *m, void *v)
 		extra_string(temp_usblog_buffer->extra_buffer[i].event));
 	}
 err:
+	spin_unlock_irqrestore(&usblog_root.usblog_lock, flags);
 	return 0;
 }
 

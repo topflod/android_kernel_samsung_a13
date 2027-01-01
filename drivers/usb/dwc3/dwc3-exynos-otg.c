@@ -305,6 +305,16 @@ void dwc3_otg_pm_ctrl(struct dwc3_exynos *dwc_exynos, int onoff)
 {
 	u32 reg;
 
+	/*
+	 * As the A18: the unlock timer can fire after the controller went to
+	 * runtime suspend, with its clocks off; leave DCTL alone then. The bus
+	 * clock request is still given back below.
+	 */
+	if (pm_runtime_suspended(dwc_exynos->dev)) {
+		pr_info("%s: AP Suspend state, no register access\n", __func__);
+		goto qos;
+	}
+
 	if (onoff == 0) {
 		pr_info("Disable USB U1/U2 for performance.\n");
 		/* Disable U1U2 */
@@ -320,6 +330,7 @@ void dwc3_otg_pm_ctrl(struct dwc3_exynos *dwc_exynos, int onoff)
 		dwc3_writel(dwc_exynos->dwc->regs, DWC3_DCTL, reg);
 	}
 
+qos:
 	dwc3_otg_qos_lock(dwc_exynos, onoff);
 }
 
