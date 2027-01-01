@@ -79,12 +79,12 @@ long dss_get_len_##item##_log(void) {					\
 }									\
 EXPORT_SYMBOL_GPL(dss_get_len_##item##_log);				\
 long dss_get_last_##item##_log_idx(void) {				\
-	return (atomic_read(&dss_log_misc.item##_log_idx) - 1) %	\
+	return ((unsigned int)atomic_read(&dss_log_misc.item##_log_idx) - 1) %	\
 			dss_get_len_##item##_log();			\
 }									\
 EXPORT_SYMBOL_GPL(dss_get_last_##item##_log_idx);			\
 long dss_get_first_##item##_log_idx(void) {				\
-	int v = atomic_read(&dss_log_misc.item##_log_idx);		\
+	unsigned int v = atomic_read(&dss_log_misc.item##_log_idx);	\
 	return v < dss_get_len_##item##_log() ? 0 :			\
 			v % dss_get_len_##item##_log();			\
 }									\
@@ -154,14 +154,15 @@ EXPORT_SYMBOL_GPL(dss_get_len_##item##_log_by_cpu);			\
 long dss_get_last_##item##_log_idx(int cpu) {				\
 	if (cpu < 0 || cpu >= dss_get_len_##item##_log())		\
 		return -EINVAL;						\
-	return (atomic_read(&dss_log_misc.item##_log_idx[cpu]) - 1) %	\
+	return ((unsigned int)atomic_read(&dss_log_misc.item##_log_idx[cpu]) - 1) %	\
 			dss_get_len_##item##_log_by_cpu(cpu);		\
 }									\
 EXPORT_SYMBOL_GPL(dss_get_last_##item##_log_idx);			\
 long dss_get_first_##item##_log_idx(int cpu) {				\
-	int v = atomic_read(&dss_log_misc.item##_log_idx[cpu]);		\
+	unsigned int v;							\
 	if (cpu < 0 || cpu >= dss_get_len_##item##_log())		\
 		return -EINVAL;						\
+	v = atomic_read(&dss_log_misc.item##_log_idx[cpu]);		\
 	return v < dss_get_len_##item##_log_by_cpu(cpu) ? 0 :		\
 		v % dss_get_len_##item##_log_by_cpu(cpu);		\
 }									\
@@ -356,7 +357,7 @@ static void dbg_snapshot_task(int cpu, struct task_struct *task)
 	struct dbg_snapshot_log_item *log_item = &dss_log_items[DSS_LOG_TASK_ID];
 	struct task_log *entry = (struct task_log *)log_item->entry.vaddr;
 
-	idx = (atomic_fetch_inc(&dss_log_misc.task_log_idx[cpu]) % log_item->log_num) +
+	idx = ((unsigned int)atomic_fetch_inc(&dss_log_misc.task_log_idx[cpu]) % log_item->log_num) +
 								(cpu * log_item->log_num);
 	entry[idx].time = local_clock();
 	entry[idx].task = task;
@@ -379,7 +380,7 @@ static void dbg_snapshot_work(work_func_t fn, int en)
 	struct work_log *entry = (struct work_log *)log_item->entry.vaddr;
 	int cpu = raw_smp_processor_id();
 
-	idx = (atomic_fetch_inc(&dss_log_misc.work_log_idx[cpu]) % log_item->log_num) +
+	idx = ((unsigned int)atomic_fetch_inc(&dss_log_misc.work_log_idx[cpu]) % log_item->log_num) +
 								(cpu * log_item->log_num);
 	entry[idx].time = local_clock();
 	entry[idx].fn = fn;
@@ -407,7 +408,7 @@ void dbg_snapshot_cpuidle(char *modes, unsigned int state, s64 diff, int en)
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_CPUIDLE_ID))
 		return;
 
-	idx = (atomic_fetch_inc(&dss_log_misc.cpuidle_log_idx[cpu]) % log_item->log_num) +
+	idx = ((unsigned int)atomic_fetch_inc(&dss_log_misc.cpuidle_log_idx[cpu]) % log_item->log_num) +
 									(cpu * log_item->log_num);
 	entry[idx].time = cpu_clock(cpu);
 	entry[idx].modes = modes;
@@ -426,7 +427,7 @@ static void dbg_snapshot_irq(int irq, void *fn, int en)
 	unsigned long flags = arch_local_irq_save();
 	int cpu = raw_smp_processor_id();
 
-	idx = (atomic_fetch_inc(&dss_log_misc.irq_log_idx[cpu]) % log_item->log_num) +
+	idx = ((unsigned int)atomic_fetch_inc(&dss_log_misc.irq_log_idx[cpu]) % log_item->log_num) +
 								(cpu * log_item->log_num);
 	entry[idx].time = local_clock();
 	entry[idx].irq = irq;
@@ -457,7 +458,7 @@ static void dbg_snapshot_hrtimer(struct hrtimer *timer, s64 now,
 	struct hrtimer_log *entry = (struct hrtimer_log *)log_item->entry.vaddr;
 	int cpu = raw_smp_processor_id();
 
-	idx = (atomic_fetch_inc(&dss_log_misc.hrtimer_log_idx[cpu]) % log_item->log_num) +
+	idx = ((unsigned int)atomic_fetch_inc(&dss_log_misc.hrtimer_log_idx[cpu]) % log_item->log_num) +
 									(cpu * log_item->log_num);
 	entry[idx].time = local_clock();
 	entry[idx].now = now;
@@ -487,7 +488,7 @@ __maybe_unused static void dbg_snapshot_reg(unsigned char io_type,
 	struct reg_log *entry = (struct reg_log *)log_item->entry.vaddr;
 	int cpu = raw_smp_processor_id();
 
-	idx = (atomic_fetch_inc(&dss_log_misc.reg_log_idx[cpu]) % log_item->log_num) +
+	idx = ((unsigned int)atomic_fetch_inc(&dss_log_misc.reg_log_idx[cpu]) % log_item->log_num) +
 								(cpu * log_item->log_num);
 	entry[idx].time = local_clock();
 	entry[idx].io_type = io_type;
@@ -527,7 +528,7 @@ static void dbg_snapshot_suspend(const char *log, struct device *dev,
 	struct dbg_snapshot_log_item *log_item = &dss_log_items[DSS_LOG_SUSPEND_ID];
 	struct suspend_log *entry = (struct suspend_log *)log_item->entry.vaddr;
 
-	idx = atomic_fetch_inc(&dss_log_misc.suspend_log_idx) % log_item->log_num;
+	idx = (unsigned int)atomic_fetch_inc(&dss_log_misc.suspend_log_idx) % log_item->log_num;
 
 	entry[idx].time = local_clock();
 	entry[idx].log = log ? log : NULL;
@@ -567,7 +568,7 @@ void dbg_snapshot_regulator(unsigned long long timestamp, char* f_name,
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_REGULATOR_ID))
 		return;
 
-	idx = atomic_fetch_inc(&dss_log_misc.regulator_log_idx) % log_item->log_num;
+	idx = (unsigned int)atomic_fetch_inc(&dss_log_misc.regulator_log_idx) % log_item->log_num;
 
 	entry[idx].time = local_clock();
 	entry[idx].cpu = raw_smp_processor_id();
@@ -590,7 +591,7 @@ void dbg_snapshot_thermal(void *data, unsigned int temp, char *name,
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_THERMAL_ID))
 		return;
 
-	idx = atomic_fetch_inc(&dss_log_misc.thermal_log_idx) % log_item->log_num;
+	idx = (unsigned int)atomic_fetch_inc(&dss_log_misc.thermal_log_idx) % log_item->log_num;
 
 	entry[idx].time = local_clock();
 	entry[idx].cpu = raw_smp_processor_id();
@@ -611,7 +612,7 @@ void dbg_snapshot_clk(void *clock, const char *func_name, unsigned long arg, int
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_CLK_ID))
 		return;
 
-	idx = atomic_fetch_inc(&dss_log_misc.clk_log_idx) % log_item->log_num;
+	idx = (unsigned int)atomic_fetch_inc(&dss_log_misc.clk_log_idx) % log_item->log_num;
 
 	entry[idx].time = local_clock();
 	entry[idx].mode = mode;
@@ -630,7 +631,7 @@ void dbg_snapshot_pmu(int id, const char *func_name, int mode)
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_PMU_ID))
 		return;
 
-	idx = atomic_fetch_inc(&dss_log_misc.pmu_log_idx) % log_item->log_num;
+	idx = (unsigned int)atomic_fetch_inc(&dss_log_misc.pmu_log_idx) % log_item->log_num;
 
 	entry[idx].time = local_clock();
 	entry[idx].mode = mode;
@@ -646,13 +647,13 @@ void dbg_snapshot_freq(int type, unsigned int old_freq,
 	struct dbg_snapshot_log_item *log_item = &dss_log_items[DSS_LOG_FREQ_ID];
 	struct freq_log *entry = (struct freq_log *)log_item->entry.vaddr;
 
-	if (unlikely(type < 0 || type > dss_freq_size))
+	if (unlikely(type < 0 || type >= dss_freq_size))
 		return;
 
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_FREQ_ID))
 		return;
 
-	idx = (atomic_fetch_inc(&dss_log_misc.freq_log_idx[type]) % log_item->log_num) +
+	idx = ((unsigned int)atomic_fetch_inc(&dss_log_misc.freq_log_idx[type]) % log_item->log_num) +
 								(type * log_item->log_num);
 
 	entry[idx].time = local_clock();
@@ -673,7 +674,7 @@ void dbg_snapshot_dm(int type, unsigned int min, unsigned int max,
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_DM_ID))
 		return;
 
-	idx = atomic_fetch_inc(&dss_log_misc.dm_log_idx) % log_item->log_num;
+	idx = (unsigned int)atomic_fetch_inc(&dss_log_misc.dm_log_idx) % log_item->log_num;
 
 	entry[idx].time = local_clock();
 	entry[idx].cpu = raw_smp_processor_id();
@@ -695,7 +696,7 @@ void dbg_snapshot_acpm(unsigned long long timestamp, const char *log,
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_ACPM_ID))
 		return;
 
-	idx = atomic_fetch_inc(&dss_log_misc.acpm_log_idx) % log_item->log_num;
+	idx = (unsigned int)atomic_fetch_inc(&dss_log_misc.acpm_log_idx) % log_item->log_num;
 
 	entry[idx].time = local_clock();
 	entry[idx].acpm_time = timestamp;
@@ -714,7 +715,7 @@ void dbg_snapshot_printk(const char *fmt, ...)
 	if (!dbg_snapshot_is_log_item_enabled(DSS_LOG_PRINTK_ID))
 		return;
 
-	idx = atomic_fetch_inc(&dss_log_misc.print_log_idx) % log_item->log_num;
+	idx = (unsigned int)atomic_fetch_inc(&dss_log_misc.print_log_idx) % log_item->log_num;
 
 	va_start(args, fmt);
 	vsnprintf(entry[idx].log, sizeof(entry[idx].log), fmt, args);
@@ -742,7 +743,7 @@ static void dbg_snapshot_print_last_irq(int cpu)
 	if (!log_item->entry.enabled)
 		return;
 
-	idx = ((atomic_read(&dss_log_misc.irq_log_idx[cpu]) - 1) % log_item->log_num) +
+	idx = (((unsigned int)atomic_read(&dss_log_misc.irq_log_idx[cpu]) - 1) % log_item->log_num) +
 								(cpu * log_item->log_num);
 	dbg_snapshot_get_sec(entry[idx].time, &sec, &msec);
 
@@ -764,7 +765,7 @@ static void dbg_snapshot_print_last_task(int cpu)
 	if (!log_item->entry.enabled)
 		return;
 
-	idx = ((atomic_read(&dss_log_misc.task_log_idx[cpu]) - 1) % log_item->log_num) +
+	idx = (((unsigned int)atomic_read(&dss_log_misc.task_log_idx[cpu]) - 1) % log_item->log_num) +
 								(cpu * log_item->log_num);
 	dbg_snapshot_get_sec(entry[idx].time, &sec, &msec);
 	task = entry[idx].task;
@@ -785,7 +786,7 @@ static void dbg_snapshot_print_last_work(int cpu)
 	if (!log_item->entry.enabled)
 		return;
 
-	idx = ((atomic_read(&dss_log_misc.work_log_idx[cpu]) - 1) % log_item->log_num) +
+	idx = (((unsigned int)atomic_read(&dss_log_misc.work_log_idx[cpu]) - 1) % log_item->log_num) +
 								(cpu * log_item->log_num);
 	dbg_snapshot_get_sec(entry[idx].time, &sec, &msec);
 
@@ -805,7 +806,7 @@ static void dbg_snapshot_print_last_cpuidle(int cpu)
 	if (!log_item->entry.enabled)
 		return;
 
-	idx = ((atomic_read(&dss_log_misc.cpuidle_log_idx[cpu]) - 1) % log_item->log_num) +
+	idx = (((unsigned int)atomic_read(&dss_log_misc.cpuidle_log_idx[cpu]) - 1) % log_item->log_num) +
 									(cpu * log_item->log_num);
 	dbg_snapshot_get_sec(entry[idx].time, &sec, &msec);
 
@@ -852,7 +853,7 @@ static void dbg_snapshot_print_freqinfo(void)
 			pr_info("%10s: no infomation\n", dss_freq_name[i]);
 			continue;
 		}
-		idx = ((atomic_read(&dss_log_misc.freq_log_idx[i]) - 1) % log_item->log_num) +
+		idx = (((unsigned int)atomic_read(&dss_log_misc.freq_log_idx[i]) - 1) % log_item->log_num) +
 									(i * log_item->log_num);
 		dbg_snapshot_get_sec(entry[idx].time, &sec, &msec);
 		old_freq = entry[idx].old_freq;
@@ -1040,10 +1041,13 @@ void dbg_snapshot_init_log(void)
 		register_rwmmio_post_read(dbg_snapshot_reg_post_read, NULL);
 	}
 
-	dss_freq_size = of_property_count_strings(np, "freq_names");
+	/* the names fill a fixed table: count only what fits */
 	of_property_for_each_string(np, "freq_names", prop, str) {
-		strncpy(dss_freq_name[i++], str, strlen(str));
+		if (i >= ARRAY_SIZE(dss_freq_name))
+			break;
+		strscpy(dss_freq_name[i++], str, sizeof(dss_freq_name[0]));
 	}
+	dss_freq_size = i;
 
 	dbg_snapshot_log_output();
 }

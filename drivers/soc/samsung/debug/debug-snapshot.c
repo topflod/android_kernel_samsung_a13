@@ -756,7 +756,10 @@ static void *_dbg_snapshot_rmem_set_vmap(struct reserved_mem *rmem)
 	void *vaddr;
 
 	page_size = rmem->size / PAGE_SIZE;
-	pages = kzalloc(sizeof(struct page *) * page_size, GFP_KERNEL);
+	pages = kcalloc(page_size, sizeof(struct page *), GFP_KERNEL);
+	/* the caller treats NULL as a failed map */
+	if (!pages)
+		return NULL;
 	page = phys_to_page(rmem->base);
 
 	for (i = 0; i < page_size; i++)
