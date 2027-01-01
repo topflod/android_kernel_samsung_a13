@@ -204,6 +204,13 @@ static int exynos_bcm_init_run_ip_parse_dt(struct device_node *np,
 			return ret;
 		}
 
+		/* the value indexes a table of bcm_ip_nr entries */
+		if (run_ip >= data->bcm_ip_nr) {
+			BCM_ERR("%s: Invalid BCM IP(%u)\n", __func__, run_ip);
+			kfree(data->initial_run_ip);
+			return -EINVAL;
+		}
+
 		data->initial_run_ip[run_ip] = BCM_IP_EN;
 	}
 
