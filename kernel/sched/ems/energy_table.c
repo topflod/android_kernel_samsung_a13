@@ -677,8 +677,20 @@ static void update_capacity(void)
 			capacity = (capacity << 10) / max_mips;
 			table->states[i].capacity = capacity;
 		}
+	}
 
-		/* Set CPU scale with max capacity of the CPU */
+	/*
+	 * Set CPU scale with max capacity of the CPU, on every CPU of a table
+	 * and not only on its first one. The two groups of the A13 have
+	 * different top clocks (2002 and 2210 MHz), so CPUs 1-3 would
+	 * otherwise keep the default of 1024 next to 927 on CPU 0.
+	 */
+	for_each_possible_cpu(cpu) {
+		table = per_cpu_et(cpu);
+
+		if (unlikely(!table) || !table->nr_states)
+			continue;
+
 		per_cpu(cpu_scale, cpu) = table->states[table->nr_states - 1].capacity;
 	}
 }

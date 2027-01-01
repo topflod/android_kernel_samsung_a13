@@ -354,6 +354,7 @@ static int ems_init_ioctl(void)
 static cpumask_var_t cpus_to_visit;
 static void parsing_done_workfn(struct work_struct *work);
 static DECLARE_WORK(parsing_done_work, parsing_done_workfn);
+static void cpumask_speed_init(void);
 
 static int ems_cpufreq_policy_notify_callback(struct notifier_block *nb,
 					unsigned long val, void *data)
@@ -374,6 +375,14 @@ static int ems_cpufreq_policy_notify_callback(struct notifier_block *nb,
 		pr_debug("ems: energy: init energy table done\n");
 		schedule_work(&parsing_done_work);
 	}
+
+	/*
+	 * The capacities come from the energy tables, built here one group
+	 * at a time, so the slowest and fastest CPUs are known only now. At
+	 * probe time every CPU still had 1024, and both masks held all of
+	 * them. Cores 4-7 of the A13 have a higher top clock than 0-3.
+	 */
+	cpumask_speed_init();
 
 	return 0;
 }
@@ -511,9 +520,10 @@ static void cpumask_speed_init(void)
 {
 	int cpu;
 	unsigned long min_cap = ULONG_MAX, max_cap = 0;
+	struct cpumask slowest, fastest;
 
-	cpumask_clear(&slowest_mask);
-	cpumask_clear(&fastest_mask);
+	cpumask_clear(&slowest);
+	cpumask_clear(&fastest);
 
 	for_each_cpu(cpu, cpu_possible_mask) {
 		unsigned long cap;
@@ -530,10 +540,14 @@ static void cpumask_speed_init(void)
 
 		cap = capacity_cpu_orig(cpu);
 		if (cap == min_cap)
-			cpumask_set_cpu(cpu, &slowest_mask);
+			cpumask_set_cpu(cpu, &slowest);
 		if (cap == max_cap)
-			cpumask_set_cpu(cpu, &fastest_mask);
+			cpumask_set_cpu(cpu, &fastest);
 	}
+
+	/* readers never see an empty mask */
+	cpumask_copy(&slowest_mask, &slowest);
+	cpumask_copy(&fastest_mask, &fastest);
 }
 
 static void qjump_rq_list_init(void)
