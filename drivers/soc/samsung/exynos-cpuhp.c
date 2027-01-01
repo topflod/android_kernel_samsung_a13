@@ -471,7 +471,7 @@ static void init_setup_cpus(void)
 	mutex_unlock(&cpuhp.lock);
 
 	if (ret)
-		pr_warn("%s: Failed setup_cpus %*pbl", cpumask_pr_args(&setup_mask));
+		pr_warn("%s: Failed setup_cpus %*pbl", __func__, cpumask_pr_args(&setup_mask)); /* as the A18: __func__ was missing */
 	else
 		pr_info("%s: bootargs setup_cpus = %s\n", __func__, setup_cpus);
 }
