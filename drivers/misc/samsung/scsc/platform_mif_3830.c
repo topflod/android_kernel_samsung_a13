@@ -509,6 +509,11 @@ static int platform_mif_pm_qos_add_request(struct scsc_mif_abs *interface, struc
 
 	if ((!qos_req->cpu_cluster0_policy) || (!qos_req->cpu_cluster1_policy)) {
 		SCSC_TAG_INFO_DEV(PLAT_MIF, platform->dev, "PM QoS add request error. CPU policy not loaded");
+		/* cpufreq_cpu_put() takes NULL */
+		cpufreq_cpu_put(qos_req->cpu_cluster0_policy);
+		cpufreq_cpu_put(qos_req->cpu_cluster1_policy);
+		qos_req->cpu_cluster0_policy = NULL;
+		qos_req->cpu_cluster1_policy = NULL;
 		return -ENOENT;
 	}
 	exynos_pm_qos_add_request(&qos_req->pm_qos_req_mif, PM_QOS_BUS_THROUGHPUT, table.freq_mif);
@@ -581,6 +586,11 @@ static int platform_mif_pm_qos_remove_request(struct scsc_mif_abs *interface, st
 	exynos_pm_qos_remove_request(&qos_req->pm_qos_req_int);
 	freq_qos_tracer_remove_request(&qos_req->pm_qos_req_cl0);
 	freq_qos_tracer_remove_request(&qos_req->pm_qos_req_cl1);
+	/* the references cpufreq_cpu_get() took in the add request */
+	cpufreq_cpu_put(qos_req->cpu_cluster0_policy);
+	cpufreq_cpu_put(qos_req->cpu_cluster1_policy);
+	qos_req->cpu_cluster0_policy = NULL;
+	qos_req->cpu_cluster1_policy = NULL;
 #else
 	pm_qos_remove_request(&qos_req->pm_qos_req_mif);
 	pm_qos_remove_request(&qos_req->pm_qos_req_int);
