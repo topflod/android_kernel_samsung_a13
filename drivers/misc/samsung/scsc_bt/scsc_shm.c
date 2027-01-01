@@ -1678,6 +1678,12 @@ unsigned scsc_bt_shm_h4_poll(struct file *file, poll_table *wait)
 	     (0 != atomic_read(&bt_service.error_count) ||
 	     bt_service.bsmhcp_protocol->header.panic_deathbed_confession))) {
 		SCSC_TAG_DEBUG(BT_H4, "queue(s) changed\n");
+		/*
+		 * The lock below may have dropped the one that the interrupt
+		 * took for this data: hold one again until it is read.
+		 */
+		if (!wake_lock_active(&bt_service.read_wake_lock))
+			wake_lock_timeout(&bt_service.read_wake_lock, HZ);
 		return POLLIN | POLLRDNORM; /* readeable */
 	}
 
