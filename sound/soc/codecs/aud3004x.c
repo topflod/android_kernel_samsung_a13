@@ -1572,6 +1572,7 @@ static int dvmid_ev(struct snd_soc_dapm_widget *w,
 				CP_TYPE_SEL_MASK | DMIC_OSR_MASK,
 				FILTER_TYPE_UHQA_WO_LP_DMIC << CP_TYPE_SEL_SHIFT |
 				DMIC_OSR_64 << DMIC_OSR_SHIFT);
+			break;
 		default:
 			aud3004x_update_bits(aud3004x, AUD3004X_DIGITAL_ADDR, AUD3004X_33_ADC4,
 				CP_TYPE_SEL_MASK | DMIC_OSR_MASK,

@@ -1563,6 +1563,7 @@ int pdic_policy_send_msg(void *data, int msg, int param1, int param2)
 	case MSG_CC2:
 	case MSG_NOCC_WAKE:
 		process_policy_cc_active(pp_data, msg);
+		break;
 	case MSG_WATER:
 	case MSG_DRY:
 		process_policy_water(pp_data, msg);
@@ -1594,8 +1595,10 @@ int pdic_policy_send_msg(void *data, int msg, int param1, int param2)
 		break;
 	case MSG_DEVICE_INFO:
 		process_policy_device_info(pp_data);
+		break;
 	case MSG_SVID_INFO:
 		process_policy_svid_info(pp_data, param1);
+		break;
 	case MSG_SELECT_PDO:
 	case MSG_CURRENT_PDO:
 		pdic_policy_update_pdo_num(pp_data, msg, param1);
@@ -2066,6 +2069,7 @@ static int pdic_policy_handle_usb_ext_noti(struct notifier_block *nb,
 					ic_data->p_ops->set_alt_mode(ALTERNATE_MODE_START);
 			}
 		}
+		break;
 	default:
 		break;
 	}
