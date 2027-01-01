@@ -1988,21 +1988,32 @@ int slsi_set_pmksa(struct wiphy *wiphy, struct net_device *dev,
 
 				/* Pairwise and AKM suite count and suite list */
 				i = 0;
+				/* every count and list must stay inside the element, or the copies below overrun */
 				while (i < 2) {
+					if (left < 2)
+						goto bad_rsnie;
 					pos += 2;
 					left -= 2;
 					count = le16_to_cpu(*(u16 *)(&ndev_vif->sta.rsn_ie[pos - 2]));
+					if (count * RSN_SELECTOR_LEN > left)
+						goto bad_rsnie;
 					pos += count * RSN_SELECTOR_LEN;
 					left -= count * RSN_SELECTOR_LEN;
 					i++;
 				}
+				if (left < 2)
+					goto bad_rsnie;
 				pos += 2; /* RSN Capabilities */
 				left -= 2;
+				if (left == 1)
+					goto bad_rsnie;
 				memcpy(rsnie, ndev_vif->sta.rsn_ie, pos);
 				count = 0;
 				if (left > 0 && left >= 2) {
 					count = le16_to_cpu(*(u16 *)(&ndev_vif->sta.rsn_ie[pos]));  /* PMKID count */
 					left -= 2;
+					if (count * PMKID_LEN > left)
+						goto bad_rsnie;
 				}
 				pos += 2; /* PMKID count */
 				rsnie[pos - 2] = 1;
@@ -2052,6 +2063,13 @@ int slsi_set_pmksa(struct wiphy *wiphy, struct net_device *dev,
 exit:
 		SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
 	}
+	return ret;
+
+bad_rsnie:
+	SLSI_NET_ERR(dev, "RSN IE too short for its counts\n");
+	kfree(rsnie);
+	ret = -EINVAL;
+	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
 	return ret;
 }
 
