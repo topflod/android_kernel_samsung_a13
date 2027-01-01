@@ -2510,7 +2510,11 @@ static ssize_t exynos_serial_bt_log(struct file *file, char __user *userbuf, siz
 	int ret;
 	struct exynos_uart_port *ourport = &exynos_serial_ports[BLUETOOTH_UART_PORT_LINE];
 	static int copied_bytes;
+	static DEFINE_MUTEX(log_lock);
 	int offset;
+
+	/* two readers would move copied_bytes under each other: as the A18, one at a time */
+	guard(mutex)(&log_lock);
 
 	if (copied_bytes >= LOG_BUFFER_SIZE) {
 		struct uart_port *port;
@@ -2529,7 +2533,7 @@ static ssize_t exynos_serial_bt_log(struct file *file, char __user *userbuf, siz
 		ret = copy_to_user(userbuf, ourport->uart_local_buf.buffer + offset, bytes);
 		if (ret) {
 			pr_err("Failed to exynos_serial_bt_log : %d\n", (int)ret);
-			return ret;
+			return -EFAULT;
 		}
 		copied_bytes += bytes;
 		return bytes;
@@ -2539,7 +2543,7 @@ static ssize_t exynos_serial_bt_log(struct file *file, char __user *userbuf, siz
 		ret = copy_to_user(userbuf, ourport->uart_local_buf.buffer + offset, byte_to_read);
 		if (ret) {
 			pr_err("Failed to exynos_serial_bt_log : %d\n", (int)ret);
-			return ret;
+			return -EFAULT;
 		}
 		copied_bytes += byte_to_read;
 		return byte_to_read;
@@ -2559,7 +2563,11 @@ static ssize_t exynos_serial_uart_log(struct file *file, char __user *userbuf, s
 	int ret;
 	struct exynos_uart_port *ourport = &exynos_serial_ports[SERIAL_UART_PORT_LINE];
 	static int copied_bytes;
+	static DEFINE_MUTEX(log_lock);
 	int offset;
+
+	/* two readers would move copied_bytes under each other: as the A18, one at a time */
+	guard(mutex)(&log_lock);
 
 	if (copied_bytes >= LOG_BUFFER_SIZE) {
 		struct uart_port *port;
@@ -2578,7 +2586,7 @@ static ssize_t exynos_serial_uart_log(struct file *file, char __user *userbuf, s
 		ret = copy_to_user(userbuf, ourport->uart_local_buf.buffer + offset, bytes);
 		if (ret) {
 			pr_err("Failed to exynos_serial_serial_log : %d\n", (int)ret);
-			return ret;
+			return -EFAULT;
 		}
 		copied_bytes += bytes;
 		return bytes;
@@ -2588,7 +2596,7 @@ static ssize_t exynos_serial_uart_log(struct file *file, char __user *userbuf, s
 		ret = copy_to_user(userbuf, ourport->uart_local_buf.buffer + offset, byte_to_read);
 		if (ret) {
 			pr_err("Failed to exynos_serial_log : %d\n", (int)ret);
-			return ret;
+			return -EFAULT;
 		}
 		copied_bytes += byte_to_read;
 		return byte_to_read;
