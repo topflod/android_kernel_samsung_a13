@@ -2475,7 +2475,15 @@ static void ffs_epfiles_destroy(struct ffs_epfile *epfiles, unsigned count)
 		BUG_ON(mutex_is_locked(&epfile->mutex));
 		__ffs_epfile_read_buffer_free(epfile);
 		if (epfile->dentry) {
-			simple_recursive_removal(epfile->dentry, clear_one);
+			/*
+			 * Remove the file without an fsnotify event, as 5.10
+			 * does. The USB gadget HAL of the vendor partition
+			 * unbinds the gadget when it sees IN_DELETE here, and
+			 * then does not bind it again after a replug.
+			 */
+			clear_one(epfile->dentry);
+			d_delete(epfile->dentry);
+			dput(epfile->dentry);
 			epfile->dentry = NULL;
 		}
 	}
