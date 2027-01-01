@@ -401,6 +401,8 @@ struct himax_ts_data {
 	struct work_struct fb_work;
 	bool fb_screen_on;
 	bool sysinput_seen;
+	bool tsp_rst_enabled;
+	bool irq_wake_enabled;
 	bool initialized;
 	bool suspended;
 	bool shutdown;

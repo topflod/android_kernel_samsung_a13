@@ -3585,17 +3585,22 @@ int himax_ctrl_tsp_reset_regulator(struct himax_ts_data *ts, bool on)
 	input_info(true, ts->dev, "%s: called! %s, regulator_is_enabled(%d)\n",
 				__func__, on ? "on" : "off", regulator_is_enabled(ts->regulator_tsp_rst));
 
-	if (regulator_is_enabled(ts->regulator_tsp_rst) == on)
+	if (ts->tsp_rst_enabled == on && regulator_is_enabled(ts->regulator_tsp_rst) == on)
 		return ret;
 
-	if (on) {
+	/* regulators count enables per consumer; take our own reference on the boot-on regulator before dropping it */
+	if (!ts->tsp_rst_enabled) {
 		ret = regulator_enable(ts->regulator_tsp_rst);
 		if (ret) {
 			input_err(true, ts->dev, "%s: Failed to enable regulator_tsp_rst: %d\n", __func__, ret);
 			goto out;
 		}
-	} else {
+		ts->tsp_rst_enabled = true;
+	}
+
+	if (!on) {
 		regulator_disable(ts->regulator_tsp_rst);
+		ts->tsp_rst_enabled = false;
 	}
 
 out:
@@ -3811,7 +3816,10 @@ int himax_chip_common_early_suspend(struct himax_ts_data *ts)
 			atomic_set(&ts->suspend_mode, HIMAX_STATE_LPM);
 			I("[himax] %s: set SMART_WAKEUP\n", __func__);
 		}
-		enable_irq_wake(ts->hx_irq);
+		if (!ts->irq_wake_enabled) {
+			enable_irq_wake(ts->hx_irq);
+			ts->irq_wake_enabled = true;
+		}
 		himax_ctrl_lcd_regulators(ts, true);
 		himax_ctrl_lcd_reset_regulator(ts, true);
 
@@ -4045,7 +4053,10 @@ int himax_chip_common_early_resume(struct himax_ts_data *ts)
 		goto END;
 	}
 	if ((atomic_read(&ts->suspend_mode) != HIMAX_STATE_POWER_ON) && (atomic_read(&ts->suspend_mode) != HIMAX_STATE_POWER_OFF)) {
-		disable_irq_wake(ts->hx_irq);
+		if (ts->irq_wake_enabled) {
+			disable_irq_wake(ts->hx_irq);
+			ts->irq_wake_enabled = false;
+		}
 		himax_ctrl_lcd_reset_regulator(ts, false);
 	}
 
