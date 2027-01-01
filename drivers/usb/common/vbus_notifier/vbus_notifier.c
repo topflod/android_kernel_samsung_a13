@@ -56,15 +56,15 @@ int vbus_notifier_unregister(struct notifier_block *nb)
 }
 EXPORT_SYMBOL(vbus_notifier_unregister);
 
-static int vbus_notifier_notify(void)
+/* gets a copy: the state can change again while the chain runs */
+static int vbus_notifier_notify(int cmd, vbus_status_t vbus_type)
 {
 	int ret = 0;
 
-	pr_info("%s: CMD=%d, DATA=%d\n", __func__, vbus_notifier.cmd,
-			vbus_notifier.vbus_type);
+	pr_info("%s: CMD=%d, DATA=%d\n", __func__, cmd, vbus_type);
 
 	ret = blocking_notifier_call_chain(&vbus_notifier_head,
-			vbus_notifier.cmd, &(vbus_notifier.vbus_type));
+			cmd, &vbus_type);
 
 	switch (ret) {
 	case NOTIFY_STOP_MASK:
@@ -87,20 +87,28 @@ void vbus_notifier_handle(vbus_status_t new_dev)
 {
 	pr_info("%s: (%d)->(%d)\n", __func__, vbus_notifier.vbus_type, new_dev);
 
-	if (vbus_notifier.vbus_type == new_dev)
-		return;
+	int cmd;
+	vbus_status_t vbus_type;
 
+	/* as on the A18: compare and take the copy under the lock */
 	mutex_lock(&vbus_mutex);
+	if (vbus_notifier.vbus_type == new_dev) {
+		mutex_unlock(&vbus_mutex);
+		return;
+	}
+
 	if (new_dev == STATUS_VBUS_HIGH)
 		vbus_notifier.cmd = VBUS_NOTIFY_CMD_RISING;
 	else if (new_dev == STATUS_VBUS_LOW)
 		vbus_notifier.cmd = VBUS_NOTIFY_CMD_FALLING;
 
 	vbus_notifier.vbus_type = new_dev;
+	cmd = vbus_notifier.cmd;
+	vbus_type = vbus_notifier.vbus_type;
 	mutex_unlock(&vbus_mutex);
 
 	/* vbus attach broadcast */
-	vbus_notifier_notify();
+	vbus_notifier_notify(cmd, vbus_type);
 }
 EXPORT_SYMBOL(vbus_notifier_handle);
 
