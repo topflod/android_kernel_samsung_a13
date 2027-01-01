@@ -492,8 +492,9 @@ err_fw_prot:
 #endif
 
 err_fw_load:
-	core->core_ctx[ctx->num] = 0;
+	/* free first: clearing the slot first made this kfree(NULL), a leak */
 	kfree(core->core_ctx[ctx->num]);
+	core->core_ctx[ctx->num] = 0;
 
 err_init_inst:
 	core->num_inst--;
@@ -533,6 +534,7 @@ int mfc_core_instance_deinit(struct mfc_core *core, struct mfc_ctx *ctx)
 {
 	struct mfc_core_ctx *core_ctx = core->core_ctx[ctx->num];
 	int ret = 0;
+	unsigned long flags;
 
 	if (!core_ctx) {
 		mfc_core_err("There is no instance\n");
@@ -573,7 +575,9 @@ int mfc_core_instance_deinit(struct mfc_core *core, struct mfc_ctx *ctx)
 
 	mfc_delete_queue(&core_ctx->src_buf_queue);
 
+	spin_lock_irqsave(&core->dev->ctx_list_lock, flags);
 	core->core_ctx[core_ctx->num] = 0;
+	spin_unlock_irqrestore(&core->dev->ctx_list_lock, flags);
 	kfree(core_ctx);
 
 	mfc_perf_print(core);

@@ -625,6 +625,7 @@ static int mfc_release(struct file *file)
 	struct mfc_ctx *move_ctx;
 	int ret = 0;
 	int i;
+	unsigned long flags;
 
 	mutex_lock(&dev->mfc_mutex);
 	mutex_lock(&dev->mfc_migrate_mutex);
@@ -700,7 +701,9 @@ static int mfc_release(struct file *file)
 		}
 	}
 
+	spin_lock_irqsave(&dev->ctx_list_lock, flags);
 	dev->ctx[ctx->num] = NULL;
+	spin_unlock_irqrestore(&dev->ctx_list_lock, flags);
 	kfree(ctx);
 
 	mfc_dev_info("mfc driver release finished [%d:%d]\n", dev->num_drm_inst, dev->num_inst);

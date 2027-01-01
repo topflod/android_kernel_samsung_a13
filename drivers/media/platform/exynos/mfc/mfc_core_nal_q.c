@@ -27,7 +27,7 @@
 #include "base/mfc_mem.h"
 
 #define CBR_I_LIMIT_MAX			5
-int mfc_core_nal_q_check_enable(struct mfc_core *core)
+static int __mfc_core_nal_q_check_enable(struct mfc_core *core)
 {
 	struct mfc_dev *dev = core->dev;
 	struct mfc_ctx *ctx;
@@ -146,6 +146,24 @@ int mfc_core_nal_q_check_enable(struct mfc_core *core)
 	mfc_core_debug_leave();
 
 	return 1;
+}
+
+/*
+ * As the A18: walk dev->ctx[] and core->core_ctx[] under ctx_list_lock.
+ * mfc_release() and mfc_core_instance_deinit() clear those slots under
+ * it before the kfree, so another instance's close cannot free them
+ * while this loop reads them.
+ */
+int mfc_core_nal_q_check_enable(struct mfc_core *core)
+{
+	unsigned long flags;
+	int ret;
+
+	spin_lock_irqsave(&core->dev->ctx_list_lock, flags);
+	ret = __mfc_core_nal_q_check_enable(core);
+	spin_unlock_irqrestore(&core->dev->ctx_list_lock, flags);
+
+	return ret;
 }
 
 void mfc_core_nal_q_clock_on(struct mfc_core *core, nal_queue_handle *nal_q_handle)
