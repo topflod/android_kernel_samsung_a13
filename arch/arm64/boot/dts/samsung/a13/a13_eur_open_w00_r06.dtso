@@ -1984,7 +1984,7 @@
 
 			sound {
 				compatible = "samsung,exynos3830-aud3004x";
-				samsung,routing = "ABOX SPDY Capture\0VINPUT_FM\0SPEAKER\0audio_out\0BLUETOOTH2 SPK\0ABOX UAIF2 Playback\0ABOX UAIF2 Capture\0BLUETOOTH2 MIC\0ECHO SPK\0ABOX ECHO Playback\0ABOX ECHO Capture\0ECHO MIC\0FWD SPK\0ABOX FWD Playback\0ABOX FWD Capture\0FWD MIC";
+				samsung,routing = "ABOX SPDY Capture\0VINPUT_FM\0SPEAKER\0audio_out\0BLUETOOTH SPK\0ABOX UAIF2 Playback\0ABOX UAIF2 Capture\0BLUETOOTH MIC\0ECHO SPK\0ABOX ECHO Playback\0ABOX ECHO Capture\0ECHO MIC\0FWD SPK\0ABOX FWD Playback\0ABOX FWD Capture\0FWD MIC";
 				samsung,aux = <0xffffffff>;
 
 				rdma0 {
@@ -1995,10 +1995,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2011,10 +2007,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma2 {
@@ -2025,10 +2017,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2041,10 +2029,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma4 {
@@ -2055,10 +2039,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2071,10 +2051,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma6 {
@@ -2085,10 +2061,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2101,10 +2073,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma8 {
@@ -2115,10 +2083,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2131,10 +2095,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma10 {
@@ -2145,10 +2105,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2161,10 +2117,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				wdma0 {
@@ -2175,10 +2127,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2191,10 +2139,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				wdma2 {
@@ -2205,10 +2149,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2221,10 +2161,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				wdma4 {
@@ -2235,10 +2171,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x00>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2251,10 +2183,6 @@
 					platform {
 						sound-dai = <0xffffffff>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				dual1 {
@@ -2265,10 +2193,6 @@
 
 					platform {
 						sound-dai = <0xffffffff>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2281,10 +2205,6 @@
 					platform {
 						sound-dai = <0xffffffff>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				dual3 {
@@ -2295,10 +2215,6 @@
 
 					platform {
 						sound-dai = <0xffffffff>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2311,10 +2227,6 @@
 					platform {
 						sound-dai = <0xffffffff>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				ddma0 {
@@ -2325,10 +2237,6 @@
 
 					platform {
 						sound-dai = <0xffffffff>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2341,10 +2249,6 @@
 					platform {
 						sound-dai = <0xffffffff>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				ddma2 {
@@ -2355,10 +2259,6 @@
 
 					platform {
 						sound-dai = <0xffffffff>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2371,10 +2271,6 @@
 					platform {
 						sound-dai = <0xffffffff>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				ddma4 {
@@ -2386,10 +2282,6 @@
 					platform {
 						sound-dai = <0xffffffff>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				ddma5 {
@@ -2400,10 +2292,6 @@
 
 					platform {
 						sound-dai = <0xffffffff>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2437,20 +2325,12 @@
 					cpu {
 						sound-dai = <0xffffffff>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				spdy {
 
 					cpu {
 						sound-dai = <0xffffffff>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2459,20 +2339,12 @@
 					cpu {
 						sound-dai = <0xffffffff 0x00>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				sifs1 {
 
 					cpu {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2481,20 +2353,12 @@
 					cpu {
 						sound-dai = <0xffffffff 0x02>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				sifs3 {
 
 					cpu {
 						sound-dai = <0xffffffff 0x03>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2503,20 +2367,12 @@
 					cpu {
 						sound-dai = <0xffffffff 0x04>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				sifs5 {
 
 					cpu {
 						sound-dai = <0xffffffff 0x05>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2525,20 +2381,12 @@
 					cpu {
 						sound-dai = <0xffffffff 0x08>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				nsrc1 {
 
 					cpu {
 						sound-dai = <0xffffffff 0x09>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2547,10 +2395,6 @@
 					cpu {
 						sound-dai = <0xffffffff 0x0a>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				nsrc3 {
@@ -2558,20 +2402,12 @@
 					cpu {
 						sound-dai = <0xffffffff 0x0b>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				nsrc4 {
 
 					cpu {
 						sound-dai = <0xffffffff 0x0c>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2584,10 +2420,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma1_be {
@@ -2598,10 +2430,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2614,10 +2442,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma3_be {
@@ -2628,10 +2452,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2644,10 +2464,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma5_be {
@@ -2658,10 +2474,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2674,10 +2486,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma7_be {
@@ -2688,10 +2496,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2704,10 +2508,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma9_be {
@@ -2718,10 +2518,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2734,10 +2530,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				rdma11_be {
@@ -2748,10 +2540,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2764,10 +2552,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				wdma1_be {
@@ -2778,10 +2562,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2794,10 +2574,6 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				wdma3_be {
@@ -2808,10 +2584,6 @@
 
 					platform {
 						sound-dai = <0xffffffff 0x01>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 
@@ -2824,9 +2596,12 @@
 					platform {
 						sound-dai = <0xffffffff 0x01>;
 					};
+				};
 
-					codec {
-						sound-dai = <0x21>;
+				usb {
+
+					cpu {
+						sound-dai = <0xffffffff 0x10>;
 					};
 				};
 
@@ -2835,20 +2610,12 @@
 					cpu {
 						sound-dai = <0xffffffff 0x11>;
 					};
-
-					codec {
-						sound-dai = <0x21>;
-					};
 				};
 
 				fwd {
 
 					cpu {
 						sound-dai = <0xffffffff 0x12>;
-					};
-
-					codec {
-						sound-dai = <0x21>;
 					};
 				};
 			};
@@ -7673,7 +7440,7 @@
 		abox_uaif_1 = "/fragment@model/__overlay__/sound/uaif1/cpu:sound-dai:0";
 		abox_uaif_2 = "/fragment@model/__overlay__/sound/uaif2/cpu:sound-dai:0";
 		abox_spdy = "/fragment@model/__overlay__/sound/spdy/cpu:sound-dai:0";
-		abox = "/fragment@model/__overlay__/sound/sifs0/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs1/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs2/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs3/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs4/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs5/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc0/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc1/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc2/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc3/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc4/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/echo/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/fwd/cpu:sound-dai:0\0/fragment@64:target:0";
+		abox = "/fragment@model/__overlay__/sound/sifs0/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs1/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs2/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs3/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs4/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/sifs5/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc0/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc1/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc2/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc3/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/nsrc4/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/echo/cpu:sound-dai:0\0/fragment@model/__overlay__/sound/fwd/cpu:sound-dai:0\0/fragment@64:target:0\0/fragment@model/__overlay__/sound/usb/cpu:sound-dai:0";
 		udc = "/fragment@model/__overlay__/usb_notifier:udc:0\0/fragment@79:target:0";
 		i2c_2 = "/fragment@36:target:0";
 		i2c_4 = "/fragment@39:target:0";
@@ -7857,199 +7624,87 @@
 				sound {
 
 					rdma0 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma1 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma2 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma3 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma4 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma5 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma6 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma7 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma8 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma9 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma10 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma11 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma0 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma1 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma2 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma3 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma4 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					dual0 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					dual1 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					dual2 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					dual3 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					dual4 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					ddma0 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					ddma1 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					ddma2 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					ddma3 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					ddma4 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					ddma5 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					uaif0 {
@@ -8067,227 +7722,99 @@
 					};
 
 					uaif2 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					spdy {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					sifs0 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					sifs1 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					sifs2 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					sifs3 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					sifs4 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					sifs5 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					nsrc0 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					nsrc1 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					nsrc2 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					nsrc3 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					nsrc4 {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma0_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma1_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma2_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma3_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma4_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma5_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma6_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma7_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma8_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma9_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma10_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					rdma11_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma0_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma1_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma2_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma3_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					wdma4_be {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					echo {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 
 					fwd {
-
-						codec {
-							sound-dai = <0x00>;
-						};
 					};
 				};
 
