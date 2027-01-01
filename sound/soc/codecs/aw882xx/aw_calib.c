@@ -1506,6 +1506,12 @@ static int aw_cali_misc_params_ptr(struct aw_device *aw_dev, struct ptr_params_d
 		return ret;
 	}
 
+	/* as on the A18 */
+	if (p_params->len < 0 || p_params->len > PAGE_SIZE) {
+		aw_dev_err(aw_dev->dev, "p_params len[%d] out of range", p_params->len);
+		return -EFAULT;
+	}
+
 	p_data = kzalloc(p_params->len, GFP_KERNEL);
 	if (p_data == NULL) {
 		aw_dev_err(aw_dev->dev, "error allocating memory");
@@ -1658,6 +1664,12 @@ static int aw_cali_misc_read_dsp(struct aw_device *aw_dev, aw_ioctl_msg_t *msg)
 	int ret;
 	char *data_ptr = NULL;
 
+	/* as on the A18: the length comes from user space */
+	if (data_len < 0 || data_len > PAGE_SIZE) {
+		aw_dev_err(aw_dev->dev, "msg data_len[%d] out of range", data_len);
+		return -EFAULT;
+	}
+
 	data_ptr = kzalloc(data_len, GFP_KERNEL);
 	if (!data_ptr) {
 		aw_dev_err(aw_dev->dev, "malloc failed !");
@@ -1685,6 +1697,12 @@ static int aw_cali_misc_write_dsp(struct aw_device *aw_dev, aw_ioctl_msg_t *msg)
 	int data_len = msg->data_len;
 	int ret;
 	char *data_ptr = NULL;
+
+	/* as on the A18: the length comes from user space */
+	if (data_len < 0 || data_len > PAGE_SIZE) {
+		aw_dev_err(aw_dev->dev, "msg data_len[%d] out of range", data_len);
+		return -EFAULT;
+	}
 
 	data_ptr = kzalloc(data_len, GFP_KERNEL);
 	if (!data_ptr) {
