@@ -1931,7 +1931,11 @@ void kbase_mem_kref_free(struct kref *kref)
 		/* raw pages, external cleanup */
 		break;
 	case KBASE_MEM_TYPE_IMPORTED_UMM:
-		if (!IS_ENABLED(CONFIG_MALI_DMA_BUF_MAP_ON_DEMAND)) {
+		/*
+		 * From r54p1: a failed import reaches here with no mapping, or
+		 * with no dma-buf yet; only undo what was done.
+		 */
+		if (!IS_ENABLED(CONFIG_MALI_DMA_BUF_MAP_ON_DEMAND) && alloc->imported.umm.sgt) {
 			WARN_ONCE(alloc->imported.umm.current_mapping_usage_count != 1,
 				  "WARNING: expected exactly 1 mapping, got %d",
 				  alloc->imported.umm.current_mapping_usage_count);
@@ -1945,8 +1949,11 @@ void kbase_mem_kref_free(struct kref *kref)
 #endif
 			kbase_remove_dma_buf_usage(alloc->imported.umm.kctx, alloc);
 		}
-		dma_buf_detach(alloc->imported.umm.dma_buf, alloc->imported.umm.dma_attachment);
-		dma_buf_put(alloc->imported.umm.dma_buf);
+		if (alloc->imported.umm.dma_buf && alloc->imported.umm.dma_attachment) {
+			dma_buf_detach(alloc->imported.umm.dma_buf,
+				       alloc->imported.umm.dma_attachment);
+			dma_buf_put(alloc->imported.umm.dma_buf);
+		}
 		break;
 	case KBASE_MEM_TYPE_IMPORTED_USER_BUF:
 		switch (alloc->imported.user_buf.state) {
@@ -3419,10 +3426,24 @@ void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 
 	trace_jit_stats(kctx, reg->jit_bin_id, UINT_MAX);
 
+	/*
+	 * From r54p1: a JIT region that still has a kernel mapping must not
+	 * go back to the pool, where the shrinker could free its pages under
+	 * that mapping. Free the region instead. The reclaim marking now
+	 * happens under the VM lock, after this check.
+	 */
+	kbase_gpu_vm_lock_with_pmode_sync(kctx);
+	if (unlikely(atomic_read(&reg->cpu_alloc->kernel_mappings))) {
+		WARN_ON(atomic64_read(&reg->no_user_free_count) > 1);
+		kbase_va_region_no_user_free_dec(reg);
+		mutex_lock(&kctx->jit_evict_lock);
+		list_del(&reg->jit_node);
+		mutex_unlock(&kctx->jit_evict_lock);
+		kbase_mem_free_region(kctx, reg);
+		kbase_gpu_vm_unlock_with_pmode_sync(kctx);
+		return;
+	}
 	kbase_mem_evictable_mark_reclaim(reg->gpu_alloc);
-
-	kbase_gpu_vm_lock(kctx);
-
 	reg->flags |= KBASE_REG_DONT_NEED;
 	reg->flags &= ~KBASE_REG_ACTIVE_JIT_ALLOC;
 	kbase_mem_shrink_cpu_mapping(kctx, reg, 0, reg->gpu_alloc->nents);
@@ -3434,7 +3455,7 @@ void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 	if (kbase_is_page_migration_enabled())
 		kbase_set_phy_alloc_page_status(kctx, reg->gpu_alloc, NOT_MOVABLE);
 
-	kbase_gpu_vm_unlock(kctx);
+	kbase_gpu_vm_unlock_with_pmode_sync(kctx);
 
 	/*
 	 * Add the allocation to the eviction list and the jit pool, after this

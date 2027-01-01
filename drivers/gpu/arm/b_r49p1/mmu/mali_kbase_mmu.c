@@ -943,6 +943,18 @@ static void kbase_gpu_mmu_handle_write_fault(struct kbase_context *kctx,
 		return;
 	}
 
+	/*
+	 * From r54p1: an alias region has no page array of its own to index
+	 * below, so a write fault on it is not handled here.
+	 */
+	if (unlikely(region->gpu_alloc->type == KBASE_MEM_TYPE_ALIAS)) {
+		kbase_gpu_vm_unlock(kctx);
+		kbase_mmu_report_fault_and_kill(
+			kctx, faulting_as, "Unexpected write permission fault on an alias region",
+			&faulting_as->pf_data);
+		return;
+	}
+
 	pfn_offset = fault_pfn - region->start_pfn;
 	fault_phys_addr = &kbase_get_gpu_phy_pages(region)[pfn_offset];
 
@@ -1447,6 +1459,15 @@ page_fault_retry:
 		kbase_gpu_vm_unlock(kctx);
 		kbase_mmu_report_fault_and_kill(kctx, faulting_as,
 						"DMA-BUF is not mapped on the GPU", fault);
+		goto fault_done;
+	}
+
+	/* From r54p1 */
+	if (unlikely(region->gpu_alloc->type == KBASE_MEM_TYPE_ALIAS)) {
+		kbase_gpu_vm_unlock(kctx);
+		kbase_mmu_report_fault_and_kill(kctx, faulting_as,
+						"Unexpected page fault on an alias region",
+						&faulting_as->pf_data);
 		goto fault_done;
 	}
 
