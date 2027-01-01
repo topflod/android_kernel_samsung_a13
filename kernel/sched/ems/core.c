@@ -289,9 +289,15 @@ static int tex_boosted_fit_cpus(struct tp_env *env)
 				if (exit_latency > min_exit_latency)
 					continue;
 
+				/*
+				 * Same depth: keep prev_cpu, else take the one with more
+				 * room. Samsung's test (also in the A18) kept the one
+				 * with less, against the name of idle_max_spare_cap and
+				 * against the TEX path below.
+				 */
 				if (exit_latency == min_exit_latency) {
 					if ((shallowest_idle_cpu == prev_cpu) ||
-							(spare_cap > idle_max_spare_cap))
+							(spare_cap <= idle_max_spare_cap))
 						continue;
 				}
 
@@ -551,7 +557,7 @@ static int cpu_weight_get(struct task_struct *p, int cpu, int idle)
 {
 	int group_idx = cpuctl_task_group_idx(p);
 
-	if (NON_IDLE)
+	if (idle == NON_IDLE)
 		return active_weight[group_idx][cpu];
 	else
 		return idle_weight[group_idx][cpu];
