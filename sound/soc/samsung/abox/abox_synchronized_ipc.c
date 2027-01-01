@@ -204,7 +204,7 @@ int aw882xx_abox_recover_algo_packet(void)
 	ret = wait_event_interruptible_timeout(wq_write,
 		abox_ipc_write_avail, msecs_to_jiffies(TIMEOUT_MS));
 
-	if (!ret) {
+	if (ret <= 0) {
 		ipc_err("wait_event timeout");
 		return -1;
 	}
@@ -233,6 +233,11 @@ int aw882xx_abox_read(char *buf, int length)
 		return -1;
 	}
 
+	if (length < 0) {
+		ipc_err("invalid length= %d", length);
+		return -1;
+	}
+
 	ipc_dbg("length = %d", length);
 
 	aw_drv_read_buf = (char *)buf;
@@ -253,7 +258,8 @@ int aw882xx_abox_read(char *buf, int length)
 
 	ret = wait_event_interruptible_timeout(wq_read,
 			abox_ipc_read_avail, msecs_to_jiffies(TIMEOUT_MS));
-	if (!ret) {
+	/* < 0 is a signal: the reply is not there, do not use stale data */
+	if (ret <= 0) {
 		ipc_err("wait_event timeout");
 		return -1;
 	}
@@ -281,7 +287,7 @@ int aw882xx_abox_write(const char *buf, int length)
 		return -1;
 	}
 
-	if (length > AW_MAX_SIZE) {
+	if (length < 0 || length > AW_MAX_SIZE) {
 		ipc_err("length overflow= %d", length);
 		return -1;
 	}
@@ -310,7 +316,7 @@ int aw882xx_abox_write(const char *buf, int length)
 	ret = wait_event_interruptible_timeout(wq_write,
 		abox_ipc_write_avail, msecs_to_jiffies(TIMEOUT_MS));
 
-	if (!ret) {
+	if (ret <= 0) {
 		ipc_err("wait_event timeout");
 		return -1;
 	}
@@ -344,6 +350,12 @@ static irqreturn_t abox_synchronized_ipc_handler(int irq,
 	switch(res_id) {
 		case AW_DSP_RES_READ_SUCCESS:
 			size -=AW_IPC_HEADER_SIZE;
+			/*
+			 * size comes from the DSP: a value below the header
+			 * size made min() negative and memcpy() huge.
+			 */
+			if (size < 0)
+				size = 0;
 			memcpy((void *)&rd_tem_buf.params[0], (void *)&erap_msg->param.raw.params[3],
 				min(size, AW_MAX_SIZE));
 			abox_ipc_read_avail = true;
@@ -395,6 +407,8 @@ static irqreturn_t abox_synchronized_ipc_handler(int irq,
 			ipc_err("AW_DSP_RES_RECOVERY_FAILED");
 			if (waitqueue_active(&wq_write))
 				wake_up_interruptible(&wq_write);
+		/* was missing: a handled reply fell into default and gave IRQ_NONE */
+		break;
 		default:
 			ipc_err("unknown response type, RES_ID = 0x%x, size=%d", res_id, size);
 			ret = IRQ_NONE;

@@ -1170,7 +1170,7 @@ static int abox_dbg_create_file(struct abox_dbg_file_info *info,
 	info->base = base;
 	info->size = size;
 	mutex_init(&info->lock);
-	info->file = abox_proc_create_file(info->name, 0444, parent, info->fops,
+	info->file = abox_proc_create_file(info->name, 0440, parent, info->fops, /* as the A18: DSP memory dumps, root only */
 			info, info->size);
 
 	return PTR_ERR_OR_ZERO(info->file);

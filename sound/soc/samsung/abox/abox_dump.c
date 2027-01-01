@@ -397,7 +397,12 @@ static struct snd_pcm_hardware abox_dump_hardware = {
 void abox_dump_period_elapsed(int id, size_t pointer)
 {
 	struct abox_dump_info *info = abox_dump_get_info(id);
-	struct device *dev = info->dev;
+	struct device *dev;
+
+	/* id comes from the firmware: it may name no registered dump */
+	if (!info)
+		return;
+	dev = info->dev;
 
 	abox_dbg(dev, "%s[%d](%zx)\n", __func__, id, pointer);
 
@@ -528,8 +533,19 @@ static int abox_dump_trigger(struct snd_soc_component *component,
 void abox_dump_transfer(int id, const char *buf, size_t bytes)
 {
 	struct abox_dump_info *info = abox_dump_get_info(id);
-	struct device *dev = info->dev;
+	struct device *dev;
 	size_t size, pointer;
+
+	/*
+	 * id, buf and bytes come from the firmware (the A18 no longer
+	 * copies here at all): skip an unknown id, a buffer that is not
+	 * there and a size the ring can not hold.
+	 */
+	if (!info || !buf || !info->buffer.area || !info->buffer.bytes ||
+			bytes > info->buffer.bytes ||
+			info->pointer >= info->buffer.bytes)
+		return;
+	dev = info->dev;
 
 	abox_dbg(dev, "%s[%d](%pK, %zx): %zx\n", __func__, id, buf, bytes,
 			info->pointer);
@@ -669,6 +685,11 @@ static int abox_dump_register_work_single(void)
 		return -EINVAL;
 
 	info = devm_kmemdup(_info->dev, _info, sizeof(*_info), GFP_KERNEL);
+	/* as the A18 */
+	if (!info) {
+		abox_err(_info->dev, "%s: no memory\n", __func__);
+		return -ENOMEM;
+	}
 	abox_info(info->dev, "%s(%d, %s, %#zx)\n", __func__, info->id,
 			info->name, info->buffer.bytes);
 	info->file = abox_dump_register_file(info->name, info, &abox_dump_fops);

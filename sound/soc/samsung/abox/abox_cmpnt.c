@@ -6144,7 +6144,7 @@ int abox_cmpnt_register_if(struct device *dev_abox,
 	dapm = snd_soc_component_get_dapm(data->cmpnt);
 
 	data->dev_if[id] = dev;
-	if (id > data->if_count)
+	if (id >= data->if_count) /* as the A18: > left the count one short */
 		data->if_count = id + 1;
 
 	if (playback) {
@@ -6212,7 +6212,7 @@ int abox_cmpnt_register_rdma(struct device *dev_abox,
 	}
 
 	data->dev_rdma[id] = dev;
-	if (id > data->rdma_count)
+	if (id >= data->rdma_count) /* as the A18 */
 		data->rdma_count = id + 1;
 
 	return register_rdma_routes(dev, route_base_rdma, 1, dapm, name, id);
@@ -6266,7 +6266,7 @@ int abox_cmpnt_register_wdma(struct device *dev_abox,
 	}
 
 	data->dev_wdma[id] = dev;
-	if (id > data->wdma_count)
+	if (id >= data->wdma_count) /* as the A18 */
 		data->wdma_count = id + 1;
 
 	return register_wdma_routes(dev, route_base_wdma, 1, dapm, name, id);
