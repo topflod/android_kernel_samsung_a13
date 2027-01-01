@@ -681,12 +681,15 @@ int muic_sysfs_init(struct muic_platform_data *pdata)
 	if (pdata->switch_device == NULL)
 		pdata->switch_device = switch_device;
 
+	/* as on the A18: the files read it as soon as they exist */
+	dev_set_drvdata(pdata->switch_device, pdata);
 	ret = sysfs_create_group(&pdata->switch_device->kobj, &muic_sysfs_group);
 	if (ret) {
 		pr_err("failed to create sysfs\n");
 		return ret;
 	}
-	dev_set_drvdata(pdata->switch_device, pdata);
+	/* lets ueventd set the owners of the new files, as the A18 does */
+	kobject_uevent(&pdata->switch_device->kobj, KOBJ_CHANGE);
 
 	return ret;
 }
