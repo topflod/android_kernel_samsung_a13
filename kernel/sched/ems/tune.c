@@ -1757,7 +1757,7 @@ static ssize_t task_boost_store(struct device *dev,
 
 	/* clear prev task_boost */
 	if (task_boost != 0) {
-		task = get_pid_task(find_vpid(task_boost), PIDTYPE_PID);
+		task = find_get_task_by_vpid(task_boost);
 		if (task) {
 			ems_boosted_tex(task) = 0;
 			put_task_struct(task);
@@ -1765,7 +1765,7 @@ static ssize_t task_boost_store(struct device *dev,
 	}
 
 	/* set task_boost */
-	task = get_pid_task(find_vpid(tid), PIDTYPE_PID);
+	task = find_get_task_by_vpid(tid);
 	if (task) {
 		ems_boosted_tex(task) = 1;
 		put_task_struct(task);
@@ -1799,7 +1799,7 @@ static ssize_t task_boost_del_store(struct device *dev,
 		return -EINVAL;
 	}
 
-	task = get_pid_task(find_vpid(tid), PIDTYPE_PID);
+	task = find_get_task_by_vpid(tid);
 	if (task) {
 		ems_boosted_tex(task) = 0;
 		put_task_struct(task);
