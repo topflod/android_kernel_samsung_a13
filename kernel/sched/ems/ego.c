@@ -1511,17 +1511,29 @@ static void ego_limits(struct cpufreq_policy *policy)
 	target_freq = max(egp->org_freq, egp->eng_freq);
 	target_freq = clamp_val(target_freq, policy->min, policy->max);
 
-	raw_spin_lock_irqsave(&egp->update_lock, flags);
-	ego_update_min_cap(policy);
-	ego_update_next_freq(egp, egp->last_freq_update_time, target_freq);
-	raw_spin_unlock_irqrestore(&egp->update_lock, flags);
-
+	/*
+	 * As the A18: next_freq is set inside work_lock (or, with fast switch,
+	 * inside update_lock together with the switch). Set before it, ego_work
+	 * could apply a newer frequency in between, which this call then
+	 * overwrote with the older one while next_freq still held the newer.
+	 */
 	if (!policy->fast_switch_enabled) {
 		mutex_lock(&egp->work_lock);
+
+		raw_spin_lock_irqsave(&egp->update_lock, flags);
+		ego_update_min_cap(policy);
+		ego_update_next_freq(egp, egp->last_freq_update_time, target_freq);
+		raw_spin_unlock_irqrestore(&egp->update_lock, flags);
+
 		__cpufreq_driver_target(policy, target_freq, CPUFREQ_RELATION_H);
 		mutex_unlock(&egp->work_lock);
-	} else
+	} else {
+		raw_spin_lock_irqsave(&egp->update_lock, flags);
+		ego_update_min_cap(policy);
+		ego_update_next_freq(egp, egp->last_freq_update_time, target_freq);
 		cpufreq_driver_fast_switch(policy, target_freq);
+		raw_spin_unlock_irqrestore(&egp->update_lock, flags);
+	}
 }
 
 #define EGO_GOVERNOR(_name) {						\
