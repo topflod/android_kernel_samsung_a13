@@ -518,6 +518,10 @@ static size_t abox_dma_read_pointer(struct abox_dma_data *data)
 	buffer_bytes = buf_end - buf_str;
 	period_bytes = buf_offset;
 
+	/* the period comes from a register: 0 would divide by zero below */
+	if (!period_bytes)
+		return 0;
+
 	if (hweight_long(ABOX_DMA_RBUF_OFFSET_MASK) > 8)
 		offset = ((status & ABOX_DMA_RBUF_OFFSET_MASK) >>
 				ABOX_DMA_RBUF_OFFSET_L) << 4;
