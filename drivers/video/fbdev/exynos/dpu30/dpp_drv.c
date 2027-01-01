@@ -507,7 +507,7 @@ static int dpp_afbc_enabled(struct dpp_device *dpp, int *afbc_enabled)
 	return ret;
 }
 
-static int dpp_set_config(struct dpp_device *dpp)
+static noinline_for_stack int dpp_set_config(struct dpp_device *dpp)
 {
 	struct dpp_params_info params;
 	int ret = 0;

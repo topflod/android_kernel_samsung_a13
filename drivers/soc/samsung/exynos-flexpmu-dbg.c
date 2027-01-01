@@ -125,7 +125,8 @@ enum data_id {
 };
 
 struct flexpmu_dbg_print_arg {
-	char prefix[BUF_LINE_SIZE];
+	/* a pointer: ten 255-byte copies put 2.6 KiB on the stack per read */
+	const char *prefix;
 	int print_type;
 };
 
@@ -205,7 +206,7 @@ static ssize_t print_dataline_2(int did, struct flexpmu_dbg_print_arg *print_arg
 			data[i] = __raw_readl(flexpmu_dbg_base +
 					(DATA_LINE * did) + DATA_IDX + i * 4);
 
-			line_len = snprintf(buf + len, BUF_SIZE - len, "%s : %d\n",
+			line_len = scnprintf(buf + len, BUF_SIZE - len, "%s : %d\n",
 					print_arg[*data_count].prefix, data[i]);
 			if (line_len > 0)
 				len += line_len;
@@ -213,7 +214,7 @@ static ssize_t print_dataline_2(int did, struct flexpmu_dbg_print_arg *print_arg
 			data[i] = __raw_readl(flexpmu_dbg_base +
 					(DATA_LINE * did) + DATA_IDX + i * 4);
 
-			line_len = snprintf(buf + len, BUF_SIZE - len, "%s : 0x%x\n",
+			line_len = scnprintf(buf + len, BUF_SIZE - len, "%s : 0x%x\n",
 					print_arg[*data_count].prefix, data[i]);
 			if (line_len > 0)
 				len += line_len;
@@ -236,7 +237,7 @@ static ssize_t print_dataline_8(int did, struct flexpmu_dbg_print_arg *print_arg
 			data[i] = __raw_readb(flexpmu_dbg_base +
 					(DATA_LINE * did) + DATA_IDX + i);
 
-			line_len = snprintf(buf + len, BUF_SIZE - len, "%s : %d\n",
+			line_len = scnprintf(buf + len, BUF_SIZE - len, "%s : %d\n",
 					print_arg[*data_count].prefix, data[i]);
 			if (line_len > 0)
 				len += line_len;
@@ -244,7 +245,7 @@ static ssize_t print_dataline_8(int did, struct flexpmu_dbg_print_arg *print_arg
 			data[i] = __raw_readb(flexpmu_dbg_base +
 					(DATA_LINE * did) + DATA_IDX + i);
 
-			line_len = snprintf(buf + len, BUF_SIZE - len, "%s : 0x%x\n",
+			line_len = scnprintf(buf + len, BUF_SIZE - len, "%s : 0x%x\n",
 					print_arg[*data_count].prefix, data[i]);
 			if (line_len > 0)
 				len += line_len;
@@ -417,15 +418,15 @@ static ssize_t exynos_flexpmu_dbg_apm_req_info_read(int fid, char *buf)
 	int i = 0;
 
 	if (!rtc_base) {
-		ret = snprintf(buf + ret, BUF_SIZE - ret,
+		ret = scnprintf(buf + ret, BUF_SIZE - ret,
 				"%s\n", "This node is not supported.\n");
 		return ret;
 	}
 
 	curr_tick = __raw_readl(rtc_base + CURTICCNT_0);
-	ret += snprintf(buf + ret, BUF_SIZE - ret,
+	ret += scnprintf(buf + ret, BUF_SIZE - ret,
 			"%s: %lld\n", "curr_time", curr_tick * RTC_TICK_TO_US);
-	ret += snprintf(buf + ret, BUF_SIZE - ret,
+	ret += scnprintf(buf + ret, BUF_SIZE - ret,
 			"%8s   %32s %32s %32s %32s\n", "Master", "active_since(us ago)",
 			"last_rel_time(us ago)", "total_req_time(us)", "req_count");
 
@@ -457,7 +458,7 @@ static ssize_t exynos_flexpmu_dbg_apm_req_info_read(int fid, char *buf)
 			apm_req[i].total_time_us += apm_req[i].active_since_us;
 		}
 
-		ret += snprintf(buf + ret, BUF_SIZE - ret,
+		ret += scnprintf(buf + ret, BUF_SIZE - ret,
 				"%8s : %32lld %32lld %32lld %32d\n",
 				flexpmu_master_name[i],
 				apm_req[i].active_since_us,
@@ -485,11 +486,18 @@ static ssize_t exynos_flexpmu_dbg_read(struct file *file, char __user *user_buf,
 {
 	struct dbgfs_info *d2f = file->private_data;
 	ssize_t ret;
-	char buf[BUF_SIZE] = {0,};
+	char *buf;
+
+	buf = kzalloc(BUF_SIZE, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
 
 	ret = flexpmu_debugfs_read_fptr[d2f->fid](d2f->fid, buf);
+	if (ret >= 0)
+		ret = simple_read_from_buffer(user_buf, count, ppos, buf, ret);
 
-	return simple_read_from_buffer(user_buf, count, ppos, buf, ret);
+	kfree(buf);
+	return ret;
 }
 
 static ssize_t exynos_flexpmu_dbg_write(struct file *file, const char __user *user_buf,

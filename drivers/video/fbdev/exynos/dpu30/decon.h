@@ -1161,6 +1161,8 @@ struct decon_device {
 	struct decon_update_regs up;
 	struct decon_vsync vsync;
 	struct exynos_panel_info *lcd_info;
+	/* partial update timing, built by win_update (too big for the stack) */
+	struct exynos_panel_info partial_lcd_info;
 	struct decon_win_update win_up;
 	struct decon_hiber hiber;
 	struct decon_bts bts;

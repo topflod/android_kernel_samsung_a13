@@ -2054,7 +2054,8 @@ void dsim_reg_preinit(u32 id)
 	u32 lanes;
 	struct dsim_device *dsim = get_dsim_drvdata(id);
 	struct dsim_clks clks;
-	struct exynos_panel_info lcd_info;
+	/* about 2 KiB: kept off the stack, only the probe calls this and memsets it */
+	static struct exynos_panel_info lcd_info;
 
 	/* default configuration just for reading panel id */
 #if 0 // for univarsal 3830 device
