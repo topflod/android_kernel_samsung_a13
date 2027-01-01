@@ -133,7 +133,7 @@
 #define SLSI_HE_ENABLED         BIT(9)
 #define SLSI_WPA3_ENABLED       BIT(10)
 #define SLSI_GET_ROAMING_MAJOR_NUMBER(appendix_versions)                ((appendix_versions) & 0x000000FF)
-#define SLSI_GET_ROAMING_MINOR_NUMBER(appendix_versions)                ((appendix_versions) & 0x0000FF00)
+#define SLSI_GET_ROAMING_MINOR_NUMBER(appendix_versions)                (((appendix_versions) & 0x0000FF00) >> 8)
 #define SLSI_GET_HIGH_CHAN_UTILIZATON_TRIGGER(misc_features_activated)  (misc_features_activated[7] & BIT(0))
 #define SLSI_GET_EMERGENCY_ROAMING_TRIGGER(misc_features_activated)     ((misc_features_activated[7] & BIT(1)) >> 1)
 #define SLSI_GET_BTM_ROAMING_TRIGGER(misc_features_activated)           ((misc_features_activated[7] & BIT(2)) >> 2)

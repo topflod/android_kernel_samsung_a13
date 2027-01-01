@@ -616,11 +616,11 @@ int is_sensor_mode_change(struct is_cis *cis, u32 mode);
 void is_sensor_peri_init_work(struct is_device_sensor_peri *sensor_peri);
 
 #define CALL_CISOPS(s, op, args...) (((s)->cis_ops->op) ? ((s)->cis_ops->op(args)) : 0)
-#define CALL_OISOPS(s, op, args...) (((s)->ois_ops->op) ? ((s)->ois_ops->op(args)) : 0)
+#define CALL_OISOPS(s, op, args...) (((s) && (s)->ois_ops && (s)->ois_ops->op) ? ((s)->ois_ops->op(args)) : 0)
 #define CALL_ACTUATOROPS(s, op, args...) (((s)->actuator_ops->op) ? ((s)->actuator_ops->op(args)) : 0)
 #define CALL_APERTUREOPS(s, op, args...) (((s)->aperture_ops->op) ? ((s)->aperture_ops->op(args)) : 0)
 #define CALL_PDPOPS(s, op, args...) (((s)->pdp_ops->op) ? ((s)->pdp_ops->op(args)) : 0)
 #define CALL_PAFSTATOPS(s, op, args...) (((s)->pafstat_ops->op) ? ((s)->pafstat_ops->op(args)) : 0)
-#define CALL_EEPROMOPS(s, op, args...) (((s)->eeprom_ops->op) ? ((s)->eeprom_ops->op(args)) : 0)
+#define CALL_EEPROMOPS(s, op, args...) (((s) && (s)->eeprom_ops && (s)->eeprom_ops->op) ? ((s)->eeprom_ops->op(args)) : 0)
 #define CALL_LASEROPS(s, op, args...) (((s)->laser_af_ops->op) ? ((s)->laser_af_ops->op(args)) : 0)
 #endif

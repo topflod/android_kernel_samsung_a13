@@ -138,6 +138,9 @@ static inline unsigned int sipc5_get_total_len(u8 *frm)
 
 	len = sipc5_get_frame_len(frm);
 	pad = sipc5_padding_exist(frm) ? sipc5_calc_padding_size(len) : 0;
+	/* a length from the modem near UINT_MAX must not wrap (as the A18 copy) */
+	if (len > UINT_MAX - pad)
+		return 0;
 	return len + pad;
 }
 

@@ -571,6 +571,6 @@ int is_sensor_dma_cancel(struct is_device_sensor *device);
 extern const struct is_queue_ops is_sensor_ops;
 extern const struct is_queue_ops is_sensor_subdev_ops;
 
-#define CALL_MOPS(s, op, args...) (((s)->ops->op) ? ((s)->ops->op(args)) : 0)
+#define CALL_MOPS(s, op, args...) (((s)->ops) ? (((s)->ops->op) ? ((s)->ops->op(args)) : 0) : 0)
 
 #endif

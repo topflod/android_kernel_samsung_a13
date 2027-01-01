@@ -89,6 +89,8 @@ static inline struct sk_buff *fapi_alloc_f(size_t sig_size, size_t data_size, u1
 	slsi_skb_cb_get(skb)->data_length = sig_size;
 
 	header = (struct fapi_vif_signal_header *)skb_put(skb, sig_size);
+	/* fields a caller does not set must not carry old heap data to the firmware */
+	memset(header, 0, sig_size);
 	header->id = cpu_to_le16(id);
 	header->receiver_pid = 0;
 	header->sender_pid = 0;
@@ -350,6 +352,9 @@ static inline void slsi_skb_work_deinit(struct slsi_skb_work *work)
 	rcu_read_unlock();
 
 	synchronize_rcu();
+	/* slsi_skb_work_init() can fail after setting sync_ptr */
+	if (!work->workqueue)
+		return;
 	flush_workqueue(work->workqueue);
 	destroy_workqueue(work->workqueue);
 	work->workqueue = NULL;
