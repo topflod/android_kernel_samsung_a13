@@ -1806,10 +1806,10 @@ static int is_ischain_loadcalb(struct is_core *core,
 	is_sec_get_loaded_fw(&loaded_fw_ver);
 
 	info("CAL DATA : MAP ver : %c%c%c%c\n",
-		cal_buf[finfo->rom_header_cal_map_ver_start_addr],
-		cal_buf[finfo->rom_header_cal_map_ver_start_addr + 1],
-		cal_buf[finfo->rom_header_cal_map_ver_start_addr + 2],
-		cal_buf[finfo->rom_header_cal_map_ver_start_addr + 3]);
+		is_sec_pchar(cal_buf[finfo->rom_header_cal_map_ver_start_addr]),
+		is_sec_pchar(cal_buf[finfo->rom_header_cal_map_ver_start_addr + 1]),
+		is_sec_pchar(cal_buf[finfo->rom_header_cal_map_ver_start_addr + 2]),
+		is_sec_pchar(cal_buf[finfo->rom_header_cal_map_ver_start_addr + 3]));
 
 	info("Camera : Sensor Version : 0x%x\n", cal_buf[finfo->rom_header_sensor_id_addr]);
 

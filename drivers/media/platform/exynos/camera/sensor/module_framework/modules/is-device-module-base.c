@@ -997,7 +997,7 @@ int sensor_module_s_ext_ctrls(struct v4l2_subdev *subdev, struct v4l2_ext_contro
 					goto p_err;
 				}
 			} else {
-				err("module version is %c.", finfo->header_ver[FW_VERSION_INFO]);
+				err("module version is %c.", is_sec_pchar(finfo->header_ver[FW_VERSION_INFO]));
 				ret = -EINVAL;
 				goto p_err;
 			}

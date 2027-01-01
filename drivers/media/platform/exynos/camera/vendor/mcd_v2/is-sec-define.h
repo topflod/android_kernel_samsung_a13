@@ -28,6 +28,7 @@
 #include <linux/videodev2.h>
 #include <videodev2_exynos_camera.h>
 #include <linux/v4l2-mediabus.h>
+#include <linux/ctype.h>
 #include <linux/bug.h>
 #include <linux/syscalls.h>
 #include <linux/vmalloc.h>
@@ -1218,5 +1219,14 @@ int is_get_remosaic_cal_buf(int sensor_position, char **buf, int *size);
 int is_modify_remosaic_cal_buf(int sensor_position, char *cal_buf, char **buf, int *size);
 #endif
 int is_sec_get_sysfs_finfo_by_position(int position, struct is_rom_info **finfo);
+
+/*
+ * A camera ROM byte for a %c in a kernel message. An unwritten field reads 0x00,
+ * and a NUL inside a kernel message ends the dmesg output of a bug report there.
+ */
+static inline char is_sec_pchar(u8 c)
+{
+	return isprint(c) ? c : '.';
+}
 
 #endif /* IS_SEC_DEFINE_H */

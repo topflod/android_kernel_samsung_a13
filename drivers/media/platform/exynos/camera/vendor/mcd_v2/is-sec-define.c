@@ -670,8 +670,8 @@ int is_sec_compare_ver(int rom_id)
 			   (finfo->cal_map_ver[3] - '0');
 	} else {
 		err("ROM core version is invalid. version is %c%c%c%c",
-			finfo->cal_map_ver[0], finfo->cal_map_ver[1],
-			finfo->cal_map_ver[2], finfo->cal_map_ver[3]);
+			is_sec_pchar(finfo->cal_map_ver[0]), is_sec_pchar(finfo->cal_map_ver[1]),
+			is_sec_pchar(finfo->cal_map_ver[2]), is_sec_pchar(finfo->cal_map_ver[3]));
 		return -1;
 	}
 }
@@ -704,7 +704,7 @@ bool is_sec_check_rom_ver(struct is_core *core, int rom_id)
 		 finfo->rom_header_cal_map_ver_start_addr > 0) ||
 		(finfo->header_ver[10] < compare_version)) {
 		err("[%d]invalid rom version. rom_ver %c, header_ver[10] %c\n",
-			rom_id, rom_ver, finfo->header_ver[10]);
+			rom_id, is_sec_pchar(rom_ver), is_sec_pchar(finfo->header_ver[10]));
 		return false;
 	} else {
 		return true;
@@ -1669,23 +1669,23 @@ int is_sec_parse_rom_info(struct is_rom_info *finfo, char *buf, int rom_id)
 	info("++++ ROM data info - rom_id:%d\n", rom_id);
 	info("1. Header info\n");
 	info("Module info : %s\n", finfo->header_ver);
-	info(" ID : %c\n", finfo->header_ver[FW_CORE_VER]);
-	info(" Pixel num : %c%c\n", finfo->header_ver[FW_PIXEL_SIZE],
-		 finfo->header_ver[FW_PIXEL_SIZE + 1]);
-	info(" ISP ID : %c\n", finfo->header_ver[FW_ISP_COMPANY]);
-	info(" Sensor Maker : %c\n", finfo->header_ver[FW_SENSOR_MAKER]);
-	info(" Year : %c\n", finfo->header_ver[FW_PUB_YEAR]);
-	info(" Month : %c\n", finfo->header_ver[FW_PUB_MON]);
-	info(" Release num : %c%c\n", finfo->header_ver[FW_PUB_NUM],
-		 finfo->header_ver[FW_PUB_NUM + 1]);
-	info(" Manufacturer ID : %c\n", finfo->header_ver[FW_MODULE_COMPANY]);
-	info(" Module ver : %c\n", finfo->header_ver[FW_VERSION_INFO]);
+	info(" ID : %c\n", is_sec_pchar(finfo->header_ver[FW_CORE_VER]));
+	info(" Pixel num : %c%c\n", is_sec_pchar(finfo->header_ver[FW_PIXEL_SIZE]),
+		 is_sec_pchar(finfo->header_ver[FW_PIXEL_SIZE + 1]));
+	info(" ISP ID : %c\n", is_sec_pchar(finfo->header_ver[FW_ISP_COMPANY]));
+	info(" Sensor Maker : %c\n", is_sec_pchar(finfo->header_ver[FW_SENSOR_MAKER]));
+	info(" Year : %c\n", is_sec_pchar(finfo->header_ver[FW_PUB_YEAR]));
+	info(" Month : %c\n", is_sec_pchar(finfo->header_ver[FW_PUB_MON]));
+	info(" Release num : %c%c\n", is_sec_pchar(finfo->header_ver[FW_PUB_NUM]),
+		 is_sec_pchar(finfo->header_ver[FW_PUB_NUM + 1]));
+	info(" Manufacturer ID : %c\n", is_sec_pchar(finfo->header_ver[FW_MODULE_COMPANY]));
+	info(" Module ver : %c\n", is_sec_pchar(finfo->header_ver[FW_VERSION_INFO]));
 	info(" Project name : %s\n", finfo->project_name);
 	info(" Cal data map ver : %s\n", finfo->cal_map_ver);
 	info(" MODULE ID : %c%c%c%c%c%02X%02X%02X%02X%02X\n",
-		 finfo->rom_module_id[0], finfo->rom_module_id[1],
-		 finfo->rom_module_id[2], finfo->rom_module_id[3],
-		 finfo->rom_module_id[4], finfo->rom_module_id[5],
+		 is_sec_pchar(finfo->rom_module_id[0]), is_sec_pchar(finfo->rom_module_id[1]),
+		 is_sec_pchar(finfo->rom_module_id[2]), is_sec_pchar(finfo->rom_module_id[3]),
+		 is_sec_pchar(finfo->rom_module_id[4]), finfo->rom_module_id[5],
 		 finfo->rom_module_id[6], finfo->rom_module_id[7],
 		 finfo->rom_module_id[8], finfo->rom_module_id[9]);
 	info("---- ROM data info\n");
