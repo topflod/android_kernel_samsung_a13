@@ -134,7 +134,17 @@ void scsc_bt_qos_service_stop(void)
 
 void scsc_bt_qos_service_start(void)
 {
-	INIT_DELAYED_WORK(&qos_service.work_queue, scsc_bt_qos_work);
+	/*
+	 * A reader still in scsc_bt_qos_update() when the service stopped can
+	 * queue the work after stop cancelled it (the work then sees enabled
+	 * false and does nothing). Setting up a still queued work again would
+	 * break the timer list, so set it up once; the A18 allocates a new
+	 * one each start under a lock instead.
+	 */
+	if (!qos_service.work_queue.work.func)
+		INIT_DELAYED_WORK(&qos_service.work_queue, scsc_bt_qos_work);
+	else
+		cancel_delayed_work_sync(&qos_service.work_queue);
 
 	qos_service.enabled = !scsc_service_pm_qos_add_request(bt_service.service, SCSC_QOS_DISABLED);
 }
