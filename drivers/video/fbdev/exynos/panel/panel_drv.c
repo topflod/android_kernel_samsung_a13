@@ -1281,18 +1281,24 @@ static void panel_condition_handler(struct work_struct *work)
 	switch (condition->check_state) {
 	case PRINT_NORMAL_PANEL_INFO:
 		// print rddpm
-		ret = panel_do_seqtbl_by_index(panel, PANEL_CHECK_CONDITION_SEQ);
-		if (unlikely(ret < 0))
-			panel_err("%s failed to write panel check\n", __func__);
+		/* The A13's LCD panels have no check table: skip it as __panel_seq_display_on() does */
+		if (check_seqtbl_exist(&panel->panel_data, PANEL_CHECK_CONDITION_SEQ) > 0) {
+			ret = panel_do_seqtbl_by_index(panel, PANEL_CHECK_CONDITION_SEQ);
+			if (unlikely(ret < 0))
+				panel_err("%s failed to write panel check\n", __func__);
+		}
 		if (show_copr_value(panel, condition->frame_cnt))
 			clear_check_wq_var(condition);
 		else
 			condition->check_state = CHECK_NORMAL_PANEL_INFO;
 		break;
 	case PRINT_DOZE_PANEL_INFO:
-		ret = panel_do_seqtbl_by_index(panel, PANEL_CHECK_CONDITION_SEQ);
-		if (unlikely(ret < 0))
-			panel_err("%s failed to write panel check\n", __func__);
+		/* The A13's LCD panels have no check table: skip it as __panel_seq_display_on() does */
+		if (check_seqtbl_exist(&panel->panel_data, PANEL_CHECK_CONDITION_SEQ) > 0) {
+			ret = panel_do_seqtbl_by_index(panel, PANEL_CHECK_CONDITION_SEQ);
+			if (unlikely(ret < 0))
+				panel_err("%s failed to write panel check\n", __func__);
+		}
 		clear_check_wq_var(condition);
 		break;
 	case CHECK_NORMAL_PANEL_INFO:
