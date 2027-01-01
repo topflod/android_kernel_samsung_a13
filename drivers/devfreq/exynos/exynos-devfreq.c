@@ -695,31 +695,31 @@ static ssize_t show_exynos_devfreq_info(struct device *dev,
 	ssize_t count = 0;
 	int i;
 
-	count = snprintf(buf, PAGE_SIZE, "[Exynos DEVFREQ Data]\n"
+	count = scnprintf(buf, PAGE_SIZE, "[Exynos DEVFREQ Data]\n"
 			 "devfreq dev name : %20s\n"
 			 "devfreq type     : %20d\n"
 			 "Exynos SS flag   : %20u\n",
 			 dev_name(data->dev), data->devfreq_type, data->ess_flag);
 
-	count += snprintf(buf + count, PAGE_SIZE, "\n<Frequency data>\n"
+	count += scnprintf(buf + count, PAGE_SIZE - count, "\n<Frequency data>\n"
 			  "OPP list length  : %20u\n", data->max_state);
-	count += snprintf(buf + count, PAGE_SIZE, "freq opp table\n");
-	count += snprintf(buf + count, PAGE_SIZE, "\t  idx      freq       volt\n");
+	count += scnprintf(buf + count, PAGE_SIZE - count, "freq opp table\n");
+	count += scnprintf(buf + count, PAGE_SIZE - count, "\t  idx      freq       volt\n");
 
 	for (i = 0; i < data->max_state; i++)
-		count += snprintf(buf + count, PAGE_SIZE, "\t%5u %10u %10u\n",
+		count += scnprintf(buf + count, PAGE_SIZE - count, "\t%5u %10u %10u\n",
 				  data->opp_list[i].idx, data->opp_list[i].freq,
 				  data->opp_list[i].volt);
 
-	count += snprintf(buf + count, PAGE_SIZE,
+	count += scnprintf(buf + count, PAGE_SIZE - count,
 			  "default_qos     : %20u\n" "initial_freq    : %20lu\n"
 			  "min_freq        : %20u\n" "max_freq        : %20u\n"
 			  "boot_timeout(s) : %20u\n" "max_state       : %20u\n",
 			  data->default_qos, data->devfreq_profile.initial_freq,
 			  data->min_freq, data->max_freq, data->boot_qos_timeout, data->max_state);
 
-	count += snprintf(buf + count, PAGE_SIZE, "\n<Governor data>\n");
-	count += snprintf(buf + count, PAGE_SIZE,
+	count += scnprintf(buf + count, PAGE_SIZE - count, "\n<Governor data>\n");
+	count += scnprintf(buf + count, PAGE_SIZE - count,
 			  "governor_name   : %20s\n",
 			  data->governor_name);
 	return count;
@@ -737,7 +737,7 @@ static ssize_t show_exynos_devfreq_get_freq(struct device *dev,
 	if (exynos_devfreq_get_freq(data->dev, &get_freq, data->clk, data))
 		dev_err(data->dev, "failed get freq\n");
 
-	count = snprintf(buf, PAGE_SIZE, "%10u Khz\n", get_freq);
+	count = scnprintf(buf, PAGE_SIZE, "%10u Khz\n", get_freq);
 
 	return count;
 }
@@ -764,7 +764,7 @@ static ssize_t show_exynos_devfreq_cmu_dump(struct device *dev,
 		dev_err(data->dev, "failed CMU Dump\n");
 	mutex_unlock(&data->lock);
 
-	count = snprintf(buf, PAGE_SIZE, "Done\n");
+	count = scnprintf(buf, PAGE_SIZE, "Done\n");
 
 	return count;
 }
@@ -784,7 +784,7 @@ static ssize_t show_debug_scaling_devfreq_max(struct device *dev,
 			dev_err(dev, "failed to read requested value\n");
 			return count;
 		}
-		count += snprintf(buf, PAGE_SIZE, "%d\n", val);
+		count += scnprintf(buf, PAGE_SIZE, "%d\n", val);
 	}
 
 	return count;
@@ -827,7 +827,7 @@ static ssize_t show_debug_scaling_devfreq_min(struct device *dev,
 		return count;
 	}
 
-	count += snprintf(buf, PAGE_SIZE, "%d\n", val);
+	count += scnprintf(buf, PAGE_SIZE, "%d\n", val);
 
 	return count;
 }
@@ -888,7 +888,7 @@ static ssize_t show_scaling_devfreq_min(struct device *dev, struct device_attrib
 		return count;
 	}
 
-	count += snprintf(buf, PAGE_SIZE, "%d\n", val);
+	count += scnprintf(buf, PAGE_SIZE, "%d\n", val);
 
 	return count;
 }
@@ -929,7 +929,7 @@ static ssize_t show_scaling_devfreq_max(struct device *dev, struct device_attrib
 		return count;
 	}
 
-	count += snprintf(buf, PAGE_SIZE, "%d\n", val);
+	count += scnprintf(buf, PAGE_SIZE, "%d\n", val);
 
 	return count;
 }
@@ -1010,7 +1010,7 @@ static ssize_t show_use_delay_time(struct device *dev, struct device_attribute *
 	ssize_t count = 0;
 
 	mutex_lock(&data->devfreq->lock);
-	count += snprintf(buf, PAGE_SIZE, "%s\n",
+	count += scnprintf(buf, PAGE_SIZE, "%s\n",
 			  (data->simple_interactive_data.use_delay_time) ? "true" : "false");
 	mutex_unlock(&data->devfreq->lock);
 	return count;
@@ -1050,12 +1050,12 @@ static ssize_t show_delay_time(struct device *dev, struct device_attribute *attr
 
 	mutex_lock(&data->devfreq->lock);
 	for (i = 0; i < data->simple_interactive_data.ndelay_time; i++) {
-		count += snprintf(buf + count, PAGE_SIZE, "%d%s",
+		count += scnprintf(buf + count, PAGE_SIZE - count, "%d%s",
 				data->simple_interactive_data.delay_time[i],
 				(i == data->simple_interactive_data.ndelay_time - 1) ?
 				"" : (i % 2) ? ":" : " ");
 	}
-	count += snprintf(buf + count, PAGE_SIZE, "\n");
+	count += scnprintf(buf + count, PAGE_SIZE - count, "\n");
 	mutex_unlock(&data->devfreq->lock);
 	return count;
 }
@@ -1156,12 +1156,12 @@ static ssize_t show_current_target_load(struct device *dev,
 
 	mutex_lock(&data->devfreq->lock);
 	for (i = 0; i < alt_param->num_target_load; i++) {
-		count += snprintf(buf + count, PAGE_SIZE, "%d%s",
+		count += scnprintf(buf + count, PAGE_SIZE - count, "%d%s",
 				  alt_param->target_load[i],
 				  (i == alt_param->num_target_load - 1) ?
 				  "" : (i % 2) ? ":" : " ");
 	}
-	count += snprintf(buf + count, PAGE_SIZE, "\n");
+	count += scnprintf(buf + count, PAGE_SIZE - count, "\n");
 	mutex_unlock(&data->devfreq->lock);
 	return count;
 }
@@ -1178,7 +1178,7 @@ static ssize_t show_current_hold_sample_time(struct device *dev, struct device_a
 	ssize_t count = 0;
 
 	mutex_lock(&data->devfreq->lock);
-	count += snprintf(buf, PAGE_SIZE, "%u\n",
+	count += scnprintf(buf, PAGE_SIZE, "%u\n",
 			  alt_param->hold_sample_time);
 	mutex_unlock(&data->devfreq->lock);
 	return count;
@@ -1200,12 +1200,12 @@ static ssize_t show_user_target_load(struct device *dev,
 
 	mutex_lock(&data->devfreq->lock);
 	for (i = 0; i < alt_user_mode->num_target_load; i++) {
-		count += snprintf(buf + count, PAGE_SIZE, "%d%s",
+		count += scnprintf(buf + count, PAGE_SIZE - count, "%d%s",
 				  alt_user_mode->target_load[i],
 				  (i == alt_user_mode->num_target_load - 1) ?
 				  "" : (i % 2) ? ":" : " ");
 	}
-	count += snprintf(buf + count, PAGE_SIZE, "\n");
+	count += scnprintf(buf + count, PAGE_SIZE - count, "\n");
 	mutex_unlock(&data->devfreq->lock);
 	return count;
 }
@@ -1237,7 +1237,7 @@ static ssize_t show_user_hold_sample_time(struct device *dev, struct device_attr
 	ssize_t count = 0;
 
 	mutex_lock(&data->devfreq->lock);
-	count += snprintf(buf, PAGE_SIZE, "%u\n",
+	count += scnprintf(buf, PAGE_SIZE, "%u\n",
 			  alt_user_mode->hold_sample_time);
 	mutex_unlock(&data->devfreq->lock);
 	return count;
@@ -1276,7 +1276,7 @@ static ssize_t show_user_hispeed_load(struct device *dev, struct device_attribut
 	ssize_t count = 0;
 
 	mutex_lock(&data->devfreq->lock);
-	count += snprintf(buf, PAGE_SIZE, "%u\n",
+	count += scnprintf(buf, PAGE_SIZE, "%u\n",
 			  alt_user_mode->hispeed_load);
 	mutex_unlock(&data->devfreq->lock);
 	return count;
@@ -1315,7 +1315,7 @@ static ssize_t show_user_hispeed_freq(struct device *dev, struct device_attribut
 	ssize_t count = 0;
 
 	mutex_lock(&data->devfreq->lock);
-	count += snprintf(buf, PAGE_SIZE, "%u\n",
+	count += scnprintf(buf, PAGE_SIZE, "%u\n",
 			  alt_user_mode->hispeed_freq);
 	mutex_unlock(&data->devfreq->lock);
 	return count;
@@ -1355,7 +1355,7 @@ static ssize_t show_current_mode(struct device *dev, struct device_attribute *at
 	ssize_t count = 0;
 
 	mutex_lock(&data->devfreq->lock);
-	count += snprintf(buf, PAGE_SIZE, "%d\n", alt_data->current_mode);
+	count += scnprintf(buf, PAGE_SIZE, "%d\n", alt_data->current_mode);
 	mutex_unlock(&data->devfreq->lock);
 	return count;
 }
@@ -1396,7 +1396,7 @@ static ssize_t show_default_mode(struct device *dev, struct device_attribute *at
 	ssize_t count = 0;
 
 	mutex_lock(&data->devfreq->lock);
-	count += snprintf(buf, PAGE_SIZE, "%d\n", alt_data->default_mode);
+	count += scnprintf(buf, PAGE_SIZE, "%d\n", alt_data->default_mode);
 	mutex_unlock(&data->devfreq->lock);
 	return count;
 }
@@ -1440,14 +1440,14 @@ static ssize_t show_alt_dvfs_info(struct device *dev,
 
 	mutex_lock(&data->devfreq->lock);
 
-	count += snprintf(buf + count, PAGE_SIZE, "Current Mode >> %d, # Modes >> %d\n", alt_data->current_mode, alt_data->num_modes);
+	count += scnprintf(buf + count, PAGE_SIZE - count, "Current Mode >> %d, # Modes >> %d\n", alt_data->current_mode, alt_data->num_modes);
 
 	for (i = 0; i < alt_data->num_modes; i++) {
-		count += snprintf(buf + count, PAGE_SIZE, "\n<< MODE %d >>\n", i);
+		count += scnprintf(buf + count, PAGE_SIZE - count, "\n<< MODE %d >>\n", i);
 		print_alt_dvfs_info(&alt_param_set[i], buf, &count);
 	}
 
-	count += snprintf(buf + count, PAGE_SIZE, "\n<< MODE USER >>\n");
+	count += scnprintf(buf + count, PAGE_SIZE - count, "\n<< MODE USER >>\n");
 	print_alt_dvfs_info(alt_data->alt_user_mode, buf, &count);
 
 	mutex_unlock(&data->devfreq->lock);

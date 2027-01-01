@@ -69,13 +69,13 @@ exynos_usbdrd_eom_show(struct device *dev,
 	static int current_cnt = 0;
 
 	if (eom_result == NULL) {
-		len += snprintf(buf + len, PAGE_SIZE,
+		len += scnprintf(buf + len, PAGE_SIZE - len,
 				"eom_result structure is NULL!!!\n");
 		goto exit;
 	}
 
 	while (current_cnt != EOM_PH_SEL_MAX * EOM_DEF_VREF_MAX) {
-		len += snprintf(buf + len, PAGE_SIZE,
+		len += scnprintf(buf + len, PAGE_SIZE - len,
 					"phase %d vref %d err %lu\n",
 					eom_result[current_cnt].phase,
 					eom_result[current_cnt].vref,
@@ -156,16 +156,16 @@ exynos_usbdrd_hs_phy_tune_show(struct device *dev,
 
 	ret = of_property_read_u32_array(tune_node, "hs_tune_cnt", &tune_num, 1);
 	if (ret) {
-		len += snprintf(buf + len, PAGE_SIZE,
+		len += scnprintf(buf + len, PAGE_SIZE - len,
 				"Can't get tune value!!!\n");
 		goto exit;
 	}
 
-	len += snprintf(buf + len, PAGE_SIZE, "\t==== Print USB Tune Value ====\n");
-	len += snprintf(buf + len, PAGE_SIZE, "Tune value count : %d\n", tune_num);
+	len += scnprintf(buf + len, PAGE_SIZE - len, "\t==== Print USB Tune Value ====\n");
+	len += scnprintf(buf + len, PAGE_SIZE - len, "Tune value count : %d\n", tune_num);
 
 	for (i = 0; i < tune_num; i++) {
-		len += snprintf(buf + len, PAGE_SIZE, "%s\t\t\t: 0x%x, 0x%x\n",
+		len += scnprintf(buf + len, PAGE_SIZE - len, "%s\t\t\t: 0x%x, 0x%x\n",
 				phy_drd->usbphy_info.tune_param[i].name,
 				phy_drd->hs_tune_param_value[i][0],
 				phy_drd->hs_tune_param_value[i][1]);
@@ -225,16 +225,16 @@ exynos_usbdrd_phy_tune_show(struct device *dev,
 
 	ret = of_property_read_u32_array(tune_node, "ss_tune_cnt", &tune_num, 1);
 	if (ret) {
-		len += snprintf(buf + len, PAGE_SIZE,
+		len += scnprintf(buf + len, PAGE_SIZE - len,
 				"Can't get tune value!!!\n");
 		goto exit;
 	}
 
-	len += snprintf(buf + len, PAGE_SIZE, "\t==== Print USB Tune Value ====\n");
-	len += snprintf(buf + len, PAGE_SIZE, "Tune value count : %d\n", tune_num);
+	len += scnprintf(buf + len, PAGE_SIZE - len, "\t==== Print USB Tune Value ====\n");
+	len += scnprintf(buf + len, PAGE_SIZE - len, "Tune value count : %d\n", tune_num);
 
 	for (i = 0; i < tune_num; i++) {
-		len += snprintf(buf + len, PAGE_SIZE, "%s\t\t\t: 0x%x, 0x%x\n",
+		len += scnprintf(buf + len, PAGE_SIZE - len, "%s\t\t\t: 0x%x, 0x%x\n",
 				phy_drd->usbphy_sub_info.tune_param[i].name,
 				phy_drd->ss_tune_param_value[i][0],
 				phy_drd->ss_tune_param_value[i][1]);

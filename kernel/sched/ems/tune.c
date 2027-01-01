@@ -844,7 +844,7 @@ static ssize_t req_level_debug_show(struct device *dev,
 							dev_req);
 
 		count++;
-		ret += snprintf(buf + ret, PAGE_SIZE, "%d: %d (%s:%d)\n",
+		ret += scnprintf(buf + ret, PAGE_SIZE - ret, "%d: %d (%s:%d)\n",
 					count, f_req->pnode.prio,
 					req->func, req->line);
 	}

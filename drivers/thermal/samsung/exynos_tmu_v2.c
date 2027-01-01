@@ -1740,13 +1740,13 @@ static ssize_t thermal_status_show(struct kobject *kobj, struct kobj_attribute *
 	ssize_t count = 0;
 	struct exynos_tmu_data *devnode;
 
-	count += snprintf(buf + count, PAGE_SIZE, "DOMAIN %10d %10d %10d\n",
+	count += scnprintf(buf + count, PAGE_SIZE - count, "DOMAIN %10d %10d %10d\n",
 			thermal_status_level[0], thermal_status_level[1],
 			thermal_status_level[2]);
 	list_for_each_entry(devnode, &dtm_dev_list, node) {
 		exynos_report_trigger(devnode);
 		mutex_lock(&devnode->lock);
-		count += snprintf(buf + count, PAGE_SIZE, "%6s %10llu %10llu %10llu\n",
+		count += scnprintf(buf + count, PAGE_SIZE - count, "%6s %10llu %10llu %10llu\n",
 				devnode->tmu_name, devnode->thermal_status[0],
 				devnode->thermal_status[1], devnode->thermal_status[2]);
 		devnode->thermal_status[0] = 0;
@@ -1779,7 +1779,7 @@ static ssize_t time_in_state_json_show(struct kobject *kobj,
 	list_for_each_entry(devnode, &dtm_dev_list, node) {
 		mutex_lock(&devnode->lock);
 		for (i = 0; i < 3; i++) {
-			count += snprintf(buf + count, PAGE_SIZE,
+			count += scnprintf(buf + count, PAGE_SIZE - count,
 					"\"%s%d\":\"%llu\",",
 					devnode->tmu_name, i,
 					devnode->thermal_status[i] / MSEC_PER_SEC);
