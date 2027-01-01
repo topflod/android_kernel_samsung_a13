@@ -270,6 +270,13 @@ static void manager_event_work(int src, int dest, int id, int sub1, int sub2, in
 
 	pr_info("%s src:%s dest:%s\n", __func__,
 		pdic_event_src_string(src), pdic_event_dest_string(dest));
+
+	/* as on the A18: an event can come before the manager is set up */
+	if (!typec_manager.manager_noti_wq || !typec_manager.manager_muic_noti_wq) {
+		pr_err("%s: manager is not ready\n", __func__);
+		return;
+	}
+
 	event_work = kmalloc(sizeof(struct typec_manager_event_work), GFP_ATOMIC);
 	if (!event_work) {
 		pr_err("%s: failed to alloc for event_work\n", __func__);
@@ -437,7 +444,12 @@ static void manager_usb_enum_state_check_work(struct work_struct *work)
 #endif
 
 	if ((typec_manager.usb.dr != USB_STATUS_NOTIFY_ATTACH_UFP)
-			|| (dwc3_link_check == 1)) {
+			|| (dwc3_link_check != 0)) {
+		/*
+		 * As on the A18: -ENODEV means the gadget is not pulled up
+		 * (Android is changing the USB functions). Sending a detach
+		 * then dropped a cable that was fine.
+		 */
 		pr_info("%s: skip case : dwc3_link = %d\n", __func__, dwc3_link_check);
 		return;
 	}
@@ -515,6 +527,17 @@ void set_usb_enumeration_state(int state)
 #if defined(CONFIG_USB_HW_PARAM)
 		usb_enum_hw_param_data_update(typec_manager.usb.enum_state);
 #endif
+		/* as on the A18: no need to wait for the check once enumerated */
+		if (state && typec_manager.usb_enum_check.pending) {
+			cancel_delayed_work(&typec_manager.usb_enum_check.dwork);
+			typec_manager.usb_enum_check.pending = false;
+#ifndef CONFIG_USB_CONFIGFS_F_MBIM
+			/* PD-USB cable Type */
+			if (typec_manager.pd_con_state)
+				manager_event_work(PDIC_NOTIFY_DEV_MANAGER, PDIC_NOTIFY_DEV_BATT,
+					PDIC_NOTIFY_ID_USB, 0, 0, PD_USB_TYPE);
+#endif
+		}
 	}
 }
 EXPORT_SYMBOL(set_usb_enumeration_state);
