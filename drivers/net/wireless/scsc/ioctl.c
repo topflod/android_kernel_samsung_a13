@@ -1181,6 +1181,12 @@ static int slsi_roam_add_scan_channels_legacy(struct net_device *dev, char *comm
 			}
 		}
 		if (!found) {
+			/*
+			 * A full list (n already at the limit) took one channel
+			 * past its end. The A18 has the same loop.
+			 */
+			if (curr_channel_count >= SLSI_MAX_CHANNEL_LIST)
+				break;
 			sdev->device_config.legacy_roam_scan_list.channels[curr_channel_count] = new_channels[i];
 			curr_channel_count++;
 		}
@@ -2637,6 +2643,12 @@ static int slsi_roam_add_scan_channels(struct net_device *dev, char *command, in
 			}
 		}
 		if (!found) {
+			/*
+			 * A full list (n already at the limit) took one channel
+			 * past its end. The A18 has the same loop.
+			 */
+			if (curr_channel_count >= SLSI_NCHO_MAX_CHANNEL_LIST)
+				break;
 			sdev->device_config.wes_roam_scan_list.channels[curr_channel_count] = new_channels[i];
 			curr_channel_count++;
 		}

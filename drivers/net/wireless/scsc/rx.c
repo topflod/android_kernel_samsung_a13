@@ -298,6 +298,7 @@ static int slsi_extract_mbssids(struct slsi_dev *sdev, struct netdev_vif *ndev_v
 	u16 current_freq;
 	size_t mgmt_len;
 	const struct element *elem, *sub_elem;
+	u8 *profile;
 
 	mgmt_len = fapi_get_mgmtlen(skb);
 	current_rssi = fapi_get_s16(skb, u.mlme_scan_ind.rssi);
@@ -313,6 +314,11 @@ static int slsi_extract_mbssids(struct slsi_dev *sdev, struct netdev_vif *ndev_v
 	}
 	ie = probe_beacon;
 
+	/* as on the A18: a profile can be split over two MBSSID elements */
+	profile = kmalloc(ie_len, GFP_KERNEL);
+	if (!profile)
+		return 0;
+
 	for_each_element_id(elem, WLAN_EID_MULTIPLE_BSSID, ie, ie_len) {
 		if ((elem->data - ie) + elem->datalen > ie_len) {
 			SLSI_WARN(sdev, "Invalid ie length found\n");
@@ -320,6 +326,9 @@ static int slsi_extract_mbssids(struct slsi_dev *sdev, struct netdev_vif *ndev_v
 		}
 
 		if (elem->datalen < 4)
+			continue;
+		/* MaxBSSID Indicator: the mask in slsi_gen_new_bssid() needs 1 to 8 */
+		if (elem->data[0] < 1 || elem->data[0] > 8)
 			continue;
 
 		SLSI_DBG1_NODEV(SLSI_MLME, "MBSSID IE Found\n");
@@ -329,6 +338,7 @@ static int slsi_extract_mbssids(struct slsi_dev *sdev, struct netdev_vif *ndev_v
 			const u8 *index;
 			const u8 *ssid_ie;
 			int ssid_len = 0;
+			size_t profile_len;
 
 			if (sub_elem->id != 0 || sub_elem->datalen < 4) {
 				/* not a valid BSS profile */
@@ -345,14 +355,17 @@ static int slsi_extract_mbssids(struct slsi_dev *sdev, struct netdev_vif *ndev_v
 				continue;
 			}
 
+			profile_len = cfg80211_merge_profile(ie, ie_len, elem, sub_elem,
+							     profile, ie_len);
+
 			/* found a Nontransmitted BSSID Profile */
 			index = cfg80211_find_ie(WLAN_EID_MULTI_BSSID_IDX,
-						 sub_elem->data, sub_elem->datalen);
+						 profile, profile_len);
 			if (!index || index[1] < 1 || index[2] == 0) {
 				/* Invalid MBSSID Index element */
 				continue;
 			}
-			ssid_ie = cfg80211_find_ie(WLAN_EID_SSID, sub_elem->data, sub_elem->datalen);
+			ssid_ie = cfg80211_find_ie(WLAN_EID_SSID, profile, profile_len);
 			if (!ssid_ie || ssid_ie[1] > IEEE80211_MAX_SSID_LEN)
 				continue;
 			ssid_len = ssid_ie[1];
@@ -364,6 +377,7 @@ static int slsi_extract_mbssids(struct slsi_dev *sdev, struct netdev_vif *ndev_v
 		}
 	}
 
+	kfree(profile);
 	return 0;
 }
 #else
@@ -907,6 +921,10 @@ void slsi_handle_wips_beacon(struct slsi_dev *sdev, struct net_device *dev, stru
 	scan_bssid = fapi_get_mgmt(skb)->bssid;
 
 	ssid_ie = cfg80211_find_ie(WLAN_EID_SSID, mgmt->u.beacon.variable, ie_len);
+	if (!ssid_ie) {
+		SLSI_INFO(sdev, "IE for ssid is not in mgmt\n");
+		return;
+	}
 	ssid_len = ssid_ie[1];
 	scan_ssid = &ssid_ie[2];
 	beacon_int = mgmt->u.beacon.beacon_int;
@@ -930,7 +948,7 @@ void slsi_rx_rcl_channel_list_ind(struct slsi_dev *sdev, struct net_device *dev,
 	u32                   channel_count = 0;
 	u16                   channel_list[MAX_CHANNEL_COUNT] = {0};
 	int                   i = 7; /* 1byte (id) + 1byte(length) + 3byte (oui) + 2byte */
-	int                   ie_len = 0, sig_data_len = 0;
+	int                   ie_len = 0, sig_data_len = 0, ie_end;
 	u8                    *ptr;
 	u16                   channel_val = 0;
 	int                   ret = 0;
@@ -947,7 +965,13 @@ void slsi_rx_rcl_channel_list_ind(struct slsi_dev *sdev, struct net_device *dev,
 		goto exit;
 	}
 
-	while (i < ie_len) {
+	/*
+	 * ie_len is a byte from the firmware: stop at the end of the data as
+	 * well. The A18 also reads the channels of a second element that
+	 * follows the first; it is read here from where that element starts.
+	 */
+	ie_end = min(ie_len + 2, sig_data_len);
+	while (i + 2 <= ie_end) {
 		le16_ptr = (__le16 *)&ptr[i];
 		channel_val = le16_to_cpu(*le16_ptr);
 		channel_list[channel_count] = ieee80211_frequency_to_channel(channel_val / 2);
@@ -960,6 +984,11 @@ void slsi_rx_rcl_channel_list_ind(struct slsi_dev *sdev, struct net_device *dev,
 		if (channel_count >= MAX_CHANNEL_COUNT) {
 			SLSI_ERR(sdev, "ERR: Channel list received >= %d\n", MAX_CHANNEL_COUNT);
 			break;
+		}
+		if (i + 2 > ie_end && ie_end + 9 <= sig_data_len) {
+			i = ie_end;
+			ie_end = min(i + 2 + ptr[i + 1], sig_data_len);
+			i += 7;
 		}
 	}
 	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
