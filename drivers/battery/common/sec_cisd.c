@@ -787,9 +787,20 @@ EXPORT_SYMBOL(init_cisd_pd_data);
 void count_cisd_pd_data(unsigned short vid, unsigned short pid)
 {
 	struct power_supply *psy = power_supply_get_by_name("battery");
-	struct sec_battery_info *battery = power_supply_get_drvdata(psy);
-	struct cisd *cisd = &battery->cisd;
+	struct sec_battery_info *battery = NULL;
+	struct cisd *cisd = NULL;
 	struct pd_data *pd_data;
+
+	/* as the A18: no battery supply, no update */
+	if (psy == NULL) {
+		pr_info("%s: can't update, psy null\n", __func__);
+		return;
+	}
+
+	battery = power_supply_get_drvdata(psy);
+	/* the get above took a reference; the battery driver stays loaded */
+	power_supply_put(psy);
+	cisd = &battery->cisd;
 
 	pr_info("%s: vid : 0x%04x, pid : 0x%04x\n", __func__, vid, pid);
 	if (cisd->pd_array == NULL) {

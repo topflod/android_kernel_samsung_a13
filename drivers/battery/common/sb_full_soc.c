@@ -348,7 +348,10 @@ static ssize_t sb_full_soc_store_attrs(struct device *dev,
 		if (n > 0) {
 			char cap_event[MAX_CAP_EVENT_STR] = { 0, };
 
-			if (sscanf(buf + n, "%s\n", cap_event) > 0)
+			/* as the A18: a long word overran cap_event on the stack */
+			if ((count - n) > MAX_CAP_EVENT_STR)
+				pr_info("%s: out of range\n", __func__);
+			else if (sscanf(buf + n, "%15s\n", cap_event) > 0)
 				full_cap_event = conv_full_cap_event_value(cap_event);
 		}
 
