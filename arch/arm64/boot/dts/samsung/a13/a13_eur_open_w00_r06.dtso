@@ -4329,7 +4329,8 @@
 			data-timeout = <0xc8>;
 			hto-timeout = <0x50>;
 			desc-size = <0x04>;
-			ssc-rate = <0x03>;
+			ssc-rate-mfr = <0x0c>;
+			ssc-rate-mrr = <0x03>;
 			card-detect-delay = <0xc8>;
 			samsung,dw-mshc-ciu-div = <0x03>;
 			clock-frequency = <0x2faf0800>;
