@@ -1824,6 +1824,16 @@
 				status = "okay";
 			};
 
+			sec-reboot {
+				compatible = "samsung,sec-reboot";
+				samsung,syscon-phandle = <0xffffffff>;
+				reboot-offset = <0x3c00>;
+				shutdown-offset = <0x30c>;
+				shutdown-trigger = <0x100>;
+				magic-inform = <0x808>;
+				panic-inform = <0x80c>;
+			};
+
 			gpio_keys {
 				status = "okay";
 				compatible = "gpio-keys";
@@ -7657,6 +7667,7 @@
 		panel_0 = "/fragment@77:target:0";
 		usbdrd_dwc3 = "/fragment@80:target:0";
 		usbdrd_phy0 = "/fragment@81:target:0";
+		pmu_system_controller = "/fragment@model/__overlay__/sec-reboot:samsung,syscon-phandle:0";
 	};
 
 	__local_fixups__ {
