@@ -1817,6 +1817,16 @@
 			shub {
 				pinctrl-names = "default";
 				sensor-vdd-regulator = "VDD_SENSOR_1P8";
+				compatible = "shub";
+				os-type = "sensorhub/shub_nacho_a13.bin";
+				fw-version = <0x14fde6c>;
+				acc-motor-coef = <0x14>;
+				acc-lis2dlc12-position = <0x08>;
+				mag-ak09918c-position = <0x01>;
+				mag-ak09918c-array = [ab 51 58 65 0b ac 00 fd d5 37 9f a4 1c 90 01 f9 00 5d f4 58 c0 ff 3b 69 0a 78 5d];
+				mag-check-nfc = <0xffffffff 0x04 0x00>;
+				mag-ak09918c-nfc-array = [01 5d 66 85 6c 15 00 ff ce 37 70 7c 52 8c fc 36 03 de c9 df c1 09 d0 c7 0a ce b3];
+				pressure-sw-offset = <0xffffffec>;
 			};
 
 			secgpio_dvs {
@@ -3055,32 +3065,7 @@
 		target = <0xffffffff>;
 
 		__overlay__ {
-			sensor-vdd-regulator = "VDD_SENSOR_1P8";
-		};
-	};
-
-	fragment@41 {
-		target = <0xffffffff>;
-
-		__overlay__ {
-			os-type = "sensorhub/shub_nacho_a13.bin";
-			fw-version = <0x14fde6c>;
-			acc-motor-coef = <0x14>;
-			acc-lis2dlc12-position = <0x08>;
-			mag-check-nfc = <0xffffffff 0x04 0x00>;
-			mag-ak09918c-position = <0x01>;
-			mag-ak09918c-array = [51 51 f5 0d 72 d0 ff 82 d7 36 ef 11 88 1c 00 e8 ff b6 bd 63 bf fe f6 e7 09 4d 47];
-			mag-ak09918c-nfc-array = [3f 5d 31 0d 8d 74 ff 82 d0 35 ef 17 d3 1c fc e8 03 8a d8 1b c1 05 ac e8 08 4d 12];
-			pressure-sw-offset = <0xffffffec>;
-		};
-	};
-
-	fragment@42 {
-		target = <0xffffffff>;
-
-		__overlay__ {
-			mag-ak09918c-array = [ab 51 58 65 0b ac 00 fd d5 37 9f a4 1c 90 01 f9 00 5d f4 58 c0 ff 3b 69 0a 78 5d];
-			mag-ak09918c-nfc-array = [01 5d 66 85 6c 15 00 ff ce 37 70 7c 52 8c fc 36 03 de c9 df c1 09 d0 c7 0a ce b3];
+			multi-os = "disabled";
 		};
 	};
 
@@ -7389,7 +7374,7 @@
 		gpa2 = "/fragment@smd/__overlay__/samsung_mobile_device/gpio_afc:gpio_afc_hvdcp:0\0/fragment@5/__overlay__/max1726x-fuelgauge@36:interrupt-parent:0\0/fragment@21/__overlay__/sy6970@6a:interrupt-parent:0\0/fragment@camera/__overlay__/is_sensor_jn1@5A/power_seq/scenario_normal_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_jn1@5A/power_seq/scenario_normal_on/90:gpio:0\0/fragment@camera/__overlay__/is_sensor_jn1@5A/power_seq/scenario_normal_off/20:gpio:0\0/fragment@camera/__overlay__/is_sensor_jn1@5A/power_seq/scenario_read_rom_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_jn1@5A/power_seq/scenario_read_rom_on/90:gpio:0\0/fragment@camera/__overlay__/is_sensor_jn1@5A/power_seq/scenario_read_rom_off/20:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq/scenario_normal_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq/scenario_normal_on/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq/scenario_normal_off/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq/scenario_read_rom_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq/scenario_read_rom_on/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq/scenario_read_rom_off/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_normal_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_normal_on/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_normal_off/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_read_rom_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_read_rom_on/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_read_rom_off/60:gpio:0";
 		gpa0 = "/fragment@smd/__overlay__/samsung_mobile_device/vt_muic:vt_muic,usb_id:0\0/fragment@smd/__overlay__/samsung_mobile_device/etspi-spi@0:etspi-drdyPin:0\0/fragment@8/__overlay__/novatek@0:novatek,irq-gpio:0\0/fragment@8/__overlay__/novatek@0:novatek,lcdid3-gpio:0\0/fragment@14/__overlay__/et7303@4e:et7303,irq_pin:0\0/fragment@18/__overlay__/ovt_tcm@2:ovt,irq-gpio:0\0/fragment@18/__overlay__/ovt_tcm@2:ovt,lcdid3-gpio:0\0/fragment@model/__overlay__/gpio_keys/button@1:gpios:0\0/fragment@53/__overlay__/himax_ts@1:himax,irq-gpio:0\0/fragment@53/__overlay__/himax_ts@1:himax,lcdid3-gpio:0\0/fragment@60/__overlay__:card-detect:0\0/fragment@62/__overlay__/aw88230_smartpa@34:irq-gpio:0\0/fragment@83/__overlay__/melfas_mip4_ts@48:melfas,irq-gpio:0";
 		exynos_adc = "/fragment@smd/__overlay__/samsung_mobile_device/battery:io-channels:0\0/fragment@smd/__overlay__/samsung_mobile_device/battery:io-channels:8\0/fragment@model/__overlay__/sec_thermistor@0:io-channels:0\0/fragment@model/__overlay__/sec_thermistor@2:io-channels:0\0/fragment@model/__overlay__/acpm_mfd_bus@11A50000/aud3004x@07:io-channels:0\0/fragment@model/__overlay__/acpm_mfd_bus@11A50000/aud3004x@07:io-channels:8";
-		gpg1 = "/fragment@smd/__overlay__/samsung_mobile_device/fixed_regulator@0:gpio:0\0/fragment@smd/__overlay__/samsung_mobile_device/etspi-spi@0:etspi-sleepPin:0\0/fragment@8/__overlay__/novatek@0:novatek,lcdid1-gpio:0\0/fragment@18/__overlay__/ovt_tcm@2:ovt,lcdid1-gpio:0\0/fragment@36/__overlay__/pn547@2B:pn547,ven-gpio:0\0/fragment@36/__overlay__/pn547@2B:pn547,firm-gpio:0\0/fragment@36/__overlay__/pn547@2B:pn547,nfc-det-gpio:0\0/fragment@41/__overlay__:mag-check-nfc:0\0/fragment@53/__overlay__/himax_ts@1:himax,lcdid1-gpio:0";
+		gpg1 = "/fragment@smd/__overlay__/samsung_mobile_device/fixed_regulator@0:gpio:0\0/fragment@smd/__overlay__/samsung_mobile_device/etspi-spi@0:etspi-sleepPin:0\0/fragment@8/__overlay__/novatek@0:novatek,lcdid1-gpio:0\0/fragment@18/__overlay__/ovt_tcm@2:ovt,lcdid1-gpio:0\0/fragment@36/__overlay__/pn547@2B:pn547,ven-gpio:0\0/fragment@36/__overlay__/pn547@2B:pn547,firm-gpio:0\0/fragment@36/__overlay__/pn547@2B:pn547,nfc-det-gpio:0\0/fragment@53/__overlay__/himax_ts@1:himax,lcdid1-gpio:0\0/fragment@model/__overlay__/shub:mag-check-nfc:0";
 		clock = "/fragment@smd/__overlay__/samsung_mobile_device/etspi-spi@0:clocks:0\0/fragment@smd/__overlay__/samsung_mobile_device/etspi-spi@0:clocks:8\0/fragment@36/__overlay__/pn547@2B:clocks:0";
 		gpp2 = "/fragment@smd/__overlay__/samsung_mobile_device/etspi-spi@0/controller-data:cs-gpio:0";
 		gpa3 = "/fragment@smd/__overlay__/samsung_mobile_device/tsp_rst_regulator:gpio:0\0/fragment@36/__overlay__/pn547@2B:pn547,clk_req-gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_normal_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_normal_on/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_normal_off/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_read_rom_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_read_rom_on/50:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_read_rom_off/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_normal_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_normal_on/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_normal_off/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_read_rom_on/10:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_read_rom_on/60:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_read_rom_off/60:gpio:0";
@@ -7445,7 +7430,7 @@
 		i2c_2 = "/fragment@36:target:0";
 		i2c_4 = "/fragment@39:target:0";
 		gpp1 = "/fragment@39/__overlay__:gpios:0\0/fragment@39/__overlay__:gpios:12\0/fragment@83/__overlay__/melfas_mip4_ts@48:melfas,scl-gpio:0\0/fragment@83/__overlay__/melfas_mip4_ts@48:melfas,sda-gpio:0";
-		contexthub_0 = "/fragment@40:target:0\0/fragment@41:target:0\0/fragment@42:target:0";
+		contexthub_0 = "/fragment@40:target:0";
 		pinctrl_4 = "/fragment@43:target:0";
 		gpm6 = "/fragment@lcd/__overlay__/lcd_fixed_regulator/__gpio_lcd_vsp:gpio:0";
 		gpg3 = "/fragment@lcd/__overlay__/lcd_fixed_regulator/__gpio_lcd_vsn:gpio:0";
