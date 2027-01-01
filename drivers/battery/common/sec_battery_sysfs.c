@@ -2146,7 +2146,7 @@ ssize_t sec_bat_show_attrs(struct device *dev,
 			value.strval = sb_get_ct_str(battery->cable_type);
 			strncpy(temp_buf, value.strval, sizeof(temp_buf) - 1);
 			if (is_pd_apdo_wire_type(battery->cable_type))
-				snprintf(temp_buf+strlen(temp_buf), sizeof(temp_buf), "_%d", battery->pd_rated_power);
+				snprintf(temp_buf + strlen(temp_buf), sizeof(temp_buf) - strlen(temp_buf), "_%d", battery->pd_rated_power);
 			pr_info("%s: CHG_TYPE = %s\n", __func__, temp_buf);
 			i += scnprintf(buf + i, PAGE_SIZE - i, "%s\n", temp_buf);
 		}
