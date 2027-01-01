@@ -784,8 +784,9 @@ static unsigned hip4_sampler_poll(struct file *filp, poll_table *wait)
 		/* Offline buffer skip poll */
 		return 0;
 
+	/* as the A18: a poll mask is returned, -EINTR would set every bit */
 	if (mutex_lock_interruptible(&hip4_dev->mutex))
-		return -EINTR;
+		return 0;
 
 	if (hip4_dev->error != NO_ERROR) {
 		ret = POLLERR;

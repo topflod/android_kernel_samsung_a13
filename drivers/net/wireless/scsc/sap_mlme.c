@@ -409,6 +409,8 @@ static int slsi_rx_action_enqueue_netdev_mlme(struct slsi_dev *sdev, struct sk_b
 	ndev_vif = netdev_priv(dev);
 
 	if (unlikely(ndev_vif->is_fw_test)) {
+		/* as the A18: 0 means the skb was taken, so free it */
+		kfree_skb(skb);
 		rcu_read_unlock();
 		return 0;
 	}

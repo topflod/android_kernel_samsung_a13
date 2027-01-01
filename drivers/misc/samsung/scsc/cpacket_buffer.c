@@ -92,10 +92,32 @@ static bool cpacketbuffer_write_block(struct cpacketbuffer *buffer, const void *
 		/* Writes wrap around the buffer, split the write in two */
 		uint32_t initial_write_size = (buffer->num_packets - start_write_index) * buffer->packet_size;
 
+		/* as the A18: the indexes are in memory the chip shares, check before copying */
+		if ((cpacketbuffer_index_to_address(buffer, buffer->write_index) + initial_write_size) >
+		    (uint8_t *)(buffer->buffer + buffer->packet_size * buffer->num_packets)) {
+			SCSC_TAG_ERR(CPKTBUFF, "Write size is larger than buffer size (readix: 0x%x writeix: 0x%x "
+				     "num_bytes: 0x%x)\n", cpacketbuffer_read_index(buffer),
+				     cpacketbuffer_write_index(buffer), num_bytes);
+			return false;
+		}
+		if (initial_write_size > num_bytes) {
+			SCSC_TAG_ERR(CPKTBUFF, "Write size is larger than read limit (readix: 0x%x writeix: 0x%x "
+				     "num_bytes: 0x%x)\n", cpacketbuffer_read_index(buffer),
+				     cpacketbuffer_write_index(buffer), num_bytes);
+			return false;
+		}
 		memcpy(cpacketbuffer_index_to_address(buffer, buffer->write_index), source_data, initial_write_size);
 		memcpy(buffer->buffer, source_data + initial_write_size, num_bytes - initial_write_size);
-	} else
+	} else {
+		if ((cpacketbuffer_index_to_address(buffer, buffer->write_index) + num_bytes) >
+		    (uint8_t *)(buffer->buffer + buffer->packet_size * buffer->num_packets)) {
+			SCSC_TAG_ERR(CPKTBUFF, "Num bytes is larger than buffer size (readix: 0x%x writeix: 0x%x "
+				     "num_bytes: 0x%x)\n", cpacketbuffer_read_index(buffer),
+				     cpacketbuffer_write_index(buffer), num_bytes);
+			return false;
+		}
 		memcpy(cpacketbuffer_index_to_address(buffer, buffer->write_index), source_data, num_bytes);
+	}
 
 	/* The other side is the chip, not a CPU */
 	dma_wmb();
@@ -278,6 +300,12 @@ uint32_t cpacketbuffer_read(struct cpacketbuffer *buffer, void *buf, uint32_t nu
 	if (num_bytes % buffer->packet_size != 0)
 		/* Partial data packet read requested, this means we remove the whole thing */
 		++num_packets;
+
+	/* as the A18: a bad index from the chip would make the count below wrap */
+	if (buffer->num_packets < cpacketbuffer_free_space(buffer) + 1) {
+		SCSC_TAG_ERR(CPKTBUFF, "Free space MUST NOT be bigger than total number of packets. \n");
+		return 0;
+	}
 
 	/* Ensure we have enough actual data to satisfy the read request, otherwise
 	 * truncate the read request to the amount of data available. */

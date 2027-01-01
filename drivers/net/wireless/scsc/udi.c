@@ -367,6 +367,12 @@ static ssize_t slsi_cdev_write(struct file *filp, const char *p, size_t len, lof
 	cb = slsi_skb_cb_init(skb);
 	cb->sig_length = fapi_get_expected_size(skb);
 	cb->data_length = skb->len;
+	/* as the A18: a write shorter than its signal header is refused */
+	if (cb->sig_length > cb->data_length) {
+		SLSI_ERR(sdev, "sigLEN too big\n");
+		kfree_skb(skb);
+		return -EINVAL;
+	}
 
 	/* F/w will panic if fw_reference is not zero. */
 	fapi_set_u32(skb, fw_reference, 0);
