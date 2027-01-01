@@ -239,7 +239,7 @@ static int fv_dt_parse(struct kobject *ems_kobj)
 		struct fv_policy *pol;
 		struct resi_state *states;
 		const char *buf;
-		u32 tmp_size, size;
+		s32 tmp_size, size;	/* signed, as the A18: the count can be an error */
 		u32 tmp_idx, idx;
 		u32 *tmp_states;
 
@@ -270,7 +270,7 @@ static int fv_dt_parse(struct kobject *ems_kobj)
 		/* copy freq, resi to init table from raw table and alloc table */
 		size = tmp_size / 2;
 		states = kzalloc(size * sizeof(struct resi_state), GFP_KERNEL);
-		if (!tmp_states)
+		if (!states)	/* as the A18: this tested tmp_states */
 			return -1;
 		for (idx = 0, tmp_idx = 0; idx < size; idx++) {
 			states[idx].freq = tmp_states[tmp_idx++];

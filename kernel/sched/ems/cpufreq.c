@@ -243,9 +243,10 @@ fclamp_apply(struct cpufreq_policy *policy, unsigned int orig_freq)
 		if (orig_freq == policy->cpuinfo.max_freq)
 			return orig_freq;
 		fcd = &boost_fcd;
-	} else if (orig_freq > fc->fclamp_max.freq)
+	} else if (fc->fclamp_max.freq && orig_freq > fc->fclamp_max.freq)
+		/* as the A18: 0 is "not set"; with only a period set, 0 clamped to the lowest clock */
 		fcd = &fc->fclamp_max;
-	else if (orig_freq < fc->fclamp_min.freq)
+	else if (fc->fclamp_min.freq && orig_freq < fc->fclamp_min.freq)
 		fcd = &fc->fclamp_min;
 	else
 		return orig_freq;
