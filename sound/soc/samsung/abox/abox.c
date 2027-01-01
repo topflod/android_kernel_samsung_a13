@@ -2744,7 +2744,8 @@ static void abox_download_extra_firmware(struct abox_data *data)
 
 	list_for_each_entry(efw, &data->firmware_extra, list) {
 		abox_ext_bin_download(data, efw);
-		if (efw->kcontrol)
+		/* a file that failed to load has no data */
+		if (efw->kcontrol && efw->firmware)
 			abox_register_void_component(data, efw->firmware->data);
 	}
 }
@@ -3467,13 +3468,6 @@ static int samsung_abox_probe(struct platform_device *pdev)
 	INIT_LIST_HEAD(&data->ipc_actions);
 	INIT_LIST_HEAD(&data->iommu_maps);
 
-	data->ipc_workqueue = alloc_workqueue("%s", WQ_HIGHPRI | WQ_UNBOUND | __WQ_ORDERED |
-			WQ_MEM_RECLAIM, 1, "abox_ipc");
-	if (!data->ipc_workqueue) {
-		abox_err(dev, "Couldn't create workqueue %s\n", "abox_ipc");
-		return -ENOMEM;
-	}
-
 	data->pinctrl = devm_pinctrl_get(dev);
 	if (IS_ERR(data->pinctrl)) {
 		abox_dbg(dev, "Couldn't get pins (%li)\n",
@@ -3639,6 +3633,17 @@ static int samsung_abox_probe(struct platform_device *pdev)
 		return -EPROBE_DEFER;
 	}
 	data->dev_gic = &pdev_tmp->dev;
+
+	/*
+	 * After the returns above, as the A18: a deferred probe would leave
+	 * a work queue behind each time. Before the IRQ handlers that queue.
+	 */
+	data->ipc_workqueue = alloc_workqueue("%s", WQ_HIGHPRI | WQ_UNBOUND | __WQ_ORDERED |
+			WQ_MEM_RECLAIM, 1, "abox_ipc");
+	if (!data->ipc_workqueue) {
+		abox_err(dev, "Couldn't create workqueue %s\n", "abox_ipc");
+		return -ENOMEM;
+	}
 
 	abox_gic_register_irq_handler(data->dev_gic, IRQ_WDT, abox_wdt_handler,
 			data);

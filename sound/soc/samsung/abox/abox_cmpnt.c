@@ -2495,20 +2495,28 @@ static int asrc_set_in_loop(struct abox_data *data, int spum_idx, int sifs_idx,
 
 	stream = SNDRV_PCM_STREAM_CAPTURE;
 	dev_dma = data->dev_wdma[spum_idx];
+	/*
+	 * A failed fixup leaves params as stack garbage: skip the ASRC then,
+	 * and on a zero rate or channel count, as asrc_event does.
+	 */
 	res = abox_dma_hw_params_fixup(dev_dma, &params);
-	if (res < 0)
-		abox_err(dev_dma, "hw params get failed: %d\n", res);
-
-	rate = params_rate(&params);
-	channels = params_channels(&params);
-
-	abox_info(data->dev, "%s(%d, %d, %u, %u, %u, %u)\n", __func__, spum_idx,
-			sifs_idx, channels, rate, tgt_rate, tgt_width);
-
-	res = asrc_set(data, stream, spum_idx, channels, rate,
-			tgt_rate,tgt_width);
-	if (res < 0)
+	if (res < 0) {
+		abox_err(data->dev, "wdma%d hw params get failed: %d\n", spum_idx, res);
 		ret = res;
+	} else {
+		rate = params_rate(&params);
+		channels = params_channels(&params);
+
+		abox_info(data->dev, "%s(%d, %d, %u, %u, %u, %u)\n", __func__, spum_idx,
+				sifs_idx, channels, rate, tgt_rate, tgt_width);
+
+		if (rate && channels) {
+			res = asrc_set(data, stream, spum_idx, channels, rate,
+					tgt_rate, tgt_width);
+			if (res < 0)
+				ret = res;
+		}
+	}
 
 	stream = SNDRV_PCM_STREAM_PLAYBACK;
 	for (spus_idx = 0; spus_idx < data->rdma_count; spus_idx++) {
@@ -2517,16 +2525,25 @@ static int asrc_set_in_loop(struct abox_data *data, int spum_idx, int sifs_idx,
 			continue;
 
 		dev_dma = data->dev_rdma[spus_idx];
+		/* the count is the highest id + 1: an id may have no device */
+		if (!dev_dma)
+			continue;
 		dma_data = dev_get_drvdata(dev_dma);
-		if (snd_BUG_ON(!dma_data->substream || !dma_data->substream->runtime))
+		if (snd_BUG_ON(!dma_data || !dma_data->substream ||
+				!dma_data->substream->runtime))
 			continue;
 
 		res = abox_dma_hw_params_fixup(dev_dma, &params);
-		if (res < 0)
+		if (res < 0) {
 			abox_err(dev_dma, "hw params get failed: %d\n", res);
+			ret = res;
+			continue;
+		}
 
 		rate = params_rate(&params);
 		channels = params_channels(&params);
+		if (!rate || !channels)
+			continue;
 		res = asrc_set(data, stream, spus_idx, channels, rate,
 			tgt_rate, tgt_width);
 		if (res < 0)
