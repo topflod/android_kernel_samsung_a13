@@ -669,7 +669,7 @@ static int s3c2410wdt_set_heartbeat(struct watchdog_device *wdd,
 	unsigned long freq = wdt->freq;
 	unsigned int count;
 	unsigned int divisor = 1;
-	unsigned long wtcon, wtmincnt;
+	unsigned long wtcon, wtmincnt, wtcnt;
 
 	if (timeout < 1)
 		return -EINVAL;
@@ -702,6 +702,15 @@ static int s3c2410wdt_set_heartbeat(struct watchdog_device *wdd,
 
 	if (wdt->drv_data->quirks & QUIRK_HAS_WTMINCNT_REG) {
 		wtmincnt = count * WINDOW_MULTIPLIER;
+		/*
+		 * As the A18: the user manual says to write WTCNT before WTMINCNT
+		 * when the running count is above the new WTMINCNT, else the
+		 * watchdog resets. This happens when the timeout is cut to less
+		 * than half while the watchdog runs.
+		 */
+		wtcnt = readl(wdt->reg_base + S3C2410_WTCNT);
+		if (wtcnt > wtmincnt)
+			writel(count, wdt->reg_base + S3C2410_WTCNT);
 		writel(wtmincnt, wdt->reg_base + EXYNOS_WTMINCNT);
 		dev_dbg(wdt->dev, "Heartbeat: wtmincnt=%lx\n", wtmincnt);
 	}
