@@ -792,6 +792,9 @@ int slsi_tx_control(struct slsi_dev *sdev, struct net_device *dev, struct sk_buf
 #endif
 
 	slsi_debug_frame(sdev, dev, skb, "TX");
+	/* as the A18: no signal to a HIP that is stopping or stopped; callers free skb */
+	if (atomic_read(&sdev->hip.hip_state) != SLSI_HIP_STATE_STARTED)
+		return -EINVAL;
 	res = scsc_wifi_transmit_frame(&sdev->hip4_inst, skb, true, 0, 0, 0);
 	if (res != NETDEV_TX_OK && res != -EINVAL) {
 		char reason[80];

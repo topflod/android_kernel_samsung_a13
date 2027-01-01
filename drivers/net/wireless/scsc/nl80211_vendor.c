@@ -3440,7 +3440,13 @@ void slsi_rx_range_ind(struct slsi_dev *sdev, struct net_device *dev, struct sk_
 		SLSI_WARN(sdev, "Invalid rtt_id : %d\n", rtt_id);
 		goto exit;
 	}
-	request_id = sdev->rtt_id_params[rtt_id - 1]->hal_request_id;
+	/* as the A18: NULL once the request was cancelled or completed */
+	if (sdev->rtt_id_params[rtt_id - 1]) {
+		request_id = sdev->rtt_id_params[rtt_id - 1]->hal_request_id;
+	} else {
+		SLSI_WARN(sdev, "Invalid rtt_id - rtt_id_params is uninitialized : %d\n", rtt_id);
+		goto exit;
+	}
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0))
 	nl_skb = cfg80211_vendor_event_alloc(sdev->wiphy, NULL, NLMSG_DEFAULT_SIZE,
@@ -3599,7 +3605,14 @@ void slsi_rx_range_done_ind(struct slsi_dev *sdev, struct net_device *dev, struc
 		kfree_skb(skb);
 		return;
 	}
-	request_id = sdev->rtt_id_params[rtt_id - 1]->hal_request_id;
+	/* as the A18: NULL once the request was cancelled or completed */
+	if (sdev->rtt_id_params[rtt_id - 1]) {
+		request_id = sdev->rtt_id_params[rtt_id - 1]->hal_request_id;
+	} else {
+		SLSI_WARN(sdev, "Invalid rtt_id - rtt_id_params is uninitialized : %d\n", rtt_id);
+		kfree_skb(skb);
+		return;
+	}
 
 	SLSI_MUTEX_LOCK(ndev_vif->vif_mutex);
 #ifdef CONFIG_SCSC_WLAN_DEBUG

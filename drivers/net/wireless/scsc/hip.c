@@ -312,7 +312,14 @@ int slsi_hip_stop(struct slsi_dev *sdev)
 {
 	mutex_lock(&sdev->hip.hip_mutex);
 
-	if (atomic_read(&sdev->hip.hip_state) != SLSI_HIP_STATE_STARTED) {
+	/*
+	 * As the A18: after a firmware failure the state is BLOCKED, and the
+	 * HIP set up at start must still be torn down here. Skipping it left
+	 * the old hip_priv, its interrupt bits and wakelocks behind, and the
+	 * next start set up a second one on top.
+	 */
+	if (atomic_read(&sdev->hip.hip_state) != SLSI_HIP_STATE_STARTED &&
+	    atomic_read(&sdev->hip.hip_state) != SLSI_HIP_STATE_BLOCKED) {
 		mutex_unlock(&sdev->hip.hip_mutex);
 		return 0;
 	}

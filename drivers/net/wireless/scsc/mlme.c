@@ -3707,6 +3707,8 @@ int slsi_mlme_wifisharing_permitted_channels(struct slsi_dev *sdev, struct net_d
 				 fapi_get_u16(cfm, u.mlme_wifisharing_permitted_channels_cfm.result_code));
 		r = -EINVAL;
 	}
+	/* as the A18: the cfm skb is ours to free */
+	kfree_skb(cfm);
 
 exit:
 	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
@@ -4029,7 +4031,8 @@ int slsi_mlme_set_traffic_parameters(struct slsi_dev *sdev, struct net_device *d
 			     fapi_get_u16(rx, u.mlme_set_traffic_parameters_cfm.result_code));
 		r = -EINVAL;
 	}
-
+	/* as the A18: the cfm skb is ours to free */
+	kfree_skb(rx);
 	return r;
 }
 
@@ -4064,7 +4067,8 @@ int slsi_mlme_del_traffic_parameters(struct slsi_dev *sdev, struct net_device *d
 			     fapi_get_u16(rx, u.mlme_del_traffic_parameters_cfm.result_code));
 		r = -EINVAL;
 	}
-
+	/* as the A18: the cfm skb is ours to free */
+	kfree_skb(rx);
 	return r;
 }
 
@@ -4762,6 +4766,8 @@ int slsi_mlme_install_apf_request(struct slsi_dev *sdev, struct net_device *dev,
 			     fapi_get_u16(rx, u.mlme_install_apf_cfm.result_code));
 		r = -EINVAL;
 	}
+	/* as the A18: the cfm skb is ours to free */
+	kfree_skb(rx);
 
 exit:
 	SLSI_MUTEX_UNLOCK(ndev_vif->vif_mutex);
@@ -4823,6 +4829,8 @@ int slsi_mlme_arp_detect_request(struct slsi_dev *sdev, struct net_device *dev, 
 			     fapi_get_u16(rx, u.mlme_arp_detect_cfm.result_code));
 		r = -EINVAL;
 	}
+	/* as the A18: the cfm skb is ours to free */
+	kfree_skb(rx);
 
 exit:
 	return r;
