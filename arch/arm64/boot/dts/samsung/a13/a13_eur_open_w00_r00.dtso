@@ -6550,9 +6550,18 @@
 				need_i2c_config;
 				max_supported_camera = <0x06>;
 				supported_cameraId = <0x00 0x01 0x17 0x32 0x34 0x36>;
-				max_camera_num = <0x05>;
+				max_camera_num = <0x07>;
+
+				sensor_id {
+					0 = <0x48>;
+					1 = <0xdb>;
+					2 = <0xd6>;
+					4 = <0xd2>;
+					6 = <0xd6>;
+				};
 
 				camera_info0 {
+					internal_id = <0x00>;
 					isp = <0x00>;
 					cal_memory = <0x02>;
 					read_version = <0x00>;
@@ -6568,6 +6577,7 @@
 				};
 
 				camera_info1 {
+					internal_id = <0x01>;
 					isp = <0x00>;
 					cal_memory = <0x03>;
 					read_version = <0x00>;
@@ -6583,6 +6593,7 @@
 				};
 
 				camera_info2 {
+					internal_id = <0x02>;
 					isp = <0x00>;
 					cal_memory = <0x03>;
 					read_version = <0x00>;
@@ -6597,7 +6608,8 @@
 					position = <0x02>;
 				};
 
-				camera_info3 {
+				camera_info4 {
+					internal_id = <0x04>;
 					isp = <0x00>;
 					cal_memory = <0x03>;
 					read_version = <0x00>;
@@ -6612,7 +6624,8 @@
 					position = <0x04>;
 				};
 
-				camera_info4 {
+				camera_info6 {
+					internal_id = <0x06>;
 					isp = <0x00>;
 					cal_memory = <0x02>;
 					read_version = <0x00>;
