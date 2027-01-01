@@ -191,6 +191,8 @@
 				 <0x5c0a8 0x00 0x46 0x01 0xa50a0 0x9eb10 0x00>;
 		gpu_max_clock = <1196000>;
 		gpu_max_clock_limit = <1196000>;
+		/* A13 tree: the GPU's clock id in the crash dump log */
+		gpu_ess_id_type = <0x0d>;
 	};
 
 	/*
@@ -408,6 +410,12 @@
 	 */
 	smfc@12C90000 {
 		smfc,mif_qos_minlock = <676000>;
+		/*
+		 * A13 tree: the driver switches GATE_JPEG_QCH (500) on for each
+		 * job. The A14 tree has no clock here.
+		 */
+		clocks = <0x03 500>;
+		clock-names = "gate";
 	};
 };
 
