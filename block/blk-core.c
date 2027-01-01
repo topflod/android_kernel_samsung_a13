@@ -1284,6 +1284,11 @@ void blk_finish_plug(struct blk_plug *plug)
 {
 	if (plug == current->plug) {
 		__blk_flush_plug(plug, false);
+		/*
+		 * Clear PF_BLOCK_TS before the plug pointer, the compiler may
+		 * otherwise store them the other way round.
+		 */
+		barrier();
 		current->plug = NULL;
 	}
 }
