@@ -2599,7 +2599,9 @@ static int exynos_ect_probe(struct platform_device *pdev)
 	struct device_node *rmem_np;
 
 	rmem_np = of_parse_phandle(pdev->dev.of_node, "memory-region", 0);
-	rmem = of_reserved_mem_lookup(rmem_np);
+	/* as the A18: of_reserved_mem_lookup() does not take NULL */
+	rmem = rmem_np ? of_reserved_mem_lookup(rmem_np) : NULL;
+	of_node_put(rmem_np);
 	if (!rmem) {
 		dev_err(&pdev->dev, "failed to acquire memory region\n");
 		smp_store_release(&ect_probed, true);

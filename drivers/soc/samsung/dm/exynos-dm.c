@@ -531,7 +531,13 @@ int exynos_dm_change_freq_table(struct exynos_dm_constraint *constraint, int idx
 
 	mutex_lock(&exynos_dm->lock);
 
-	if (!constraint->support_variable_freq_table || idx > 2)
+	/*
+	 * Bound by the table that was allocated (the A18 compares with
+	 * num_table_index but with >, one past the end). Not reached on the
+	 * A13: exynos-acme does not turn on variable tables.
+	 */
+	if (!constraint->support_variable_freq_table || idx < 0 ||
+	    idx >= constraint->num_table_index)
 		goto out;
 
 	constraint->freq_table = constraint->variable_freq_table[idx];

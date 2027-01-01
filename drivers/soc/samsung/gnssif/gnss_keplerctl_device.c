@@ -547,6 +547,16 @@ static int kepler_req_bcmd(struct gnss_ctl *gc, u16 cmd_id, u16 flags,
 		mutex_unlock(&reset_lock);
 		return -EIO;
 	}
+	/*
+	 * A signal (ret < 0) came before the answer: CTRL3 still holds the
+	 * 0xff marker, which was returned as the result (the A18 does the
+	 * same).
+	 */
+	if (ret < 0) {
+		gif_err("%s: bcmd interrupted (%d)\n", gc->name, ret);
+		mutex_unlock(&reset_lock);
+		return ret;
+	}
 
 	ret_val = gnss_mbox_get_sr(mbx->id, mbx->reg_bcmd_ctrl[CTRL3]);
 

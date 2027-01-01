@@ -133,7 +133,11 @@ static int carveout_heap_probe(struct platform_device *pdev)
 	int ret;
 
 	rmem_np = of_parse_phandle(pdev->dev.of_node, "memory-region", 0);
+	/* as the A18: of_reserved_mem_lookup() does not take NULL */
+	if (!rmem_np)
+		return -ENODEV;
 	rmem = of_reserved_mem_lookup(rmem_np);
+	of_node_put(rmem_np);
 	if (!rmem) {
 		perrdev(&pdev->dev, "memory-region handle not found");
 		return -ENODEV;

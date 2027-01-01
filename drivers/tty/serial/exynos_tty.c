@@ -378,6 +378,14 @@ static void uart_copy_to_local_buf(int dir, struct uart_local_buf* local_buf,
 	int i;
 	int cpu = raw_smp_processor_id();
 
+	/*
+	 * As the A18: the Bluetooth line logs here without checking that
+	 * samsung,uart-logging gave it a buffer. With size 0 the first
+	 * snprintf moved index past 0 and the next one wrote through NULL.
+	 */
+	if (!local_buf->buffer || !local_buf->size)
+		return;
+
 	time = cpu_clock(cpu);
 	rem_nsec = do_div(time, NSEC_PER_SEC);
 

@@ -1845,6 +1845,9 @@ int panel_rdinfo_update(struct panel_device *panel, struct rdinfo *rdi)
 
 	kfree(rdi->data);
 	rdi->data = kcalloc(rdi->len, sizeof(u8), GFP_KERNEL);
+	/* as the A18: the read below writes into it */
+	if (!rdi->data)
+		return -ENOMEM;
 
 #ifdef CONFIG_SUPPORT_DDI_FLASH
 	if (rdi->type == DSI_PKT_TYPE_RD_POC)

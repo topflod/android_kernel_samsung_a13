@@ -204,8 +204,13 @@ static long secmem_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 			return -ENOMEM;
 		}
 
+		/*
+		 * dma_buf_attach() and dma_buf_map_attachment_unlocked() give
+		 * an ERR_PTR on failure, never NULL: the old checks (the A18
+		 * has them too) let the error pointer through to be used.
+		 */
 		attachment = dma_buf_attach(dmabuf, secmem_dev);
-		if (!attachment) {
+		if (IS_ERR_OR_NULL(attachment)) {
 			pr_err("smem ioctl error(%d)\n", __LINE__);
 			dma_buf_put(dmabuf);
 			return -ENOMEM;
@@ -213,7 +218,7 @@ static long secmem_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 
 		attachment->dma_map_attrs |= DMA_ATTR_SKIP_CPU_SYNC;
 		sgt = dma_buf_map_attachment_unlocked(attachment, DMA_TO_DEVICE);
-		if (!sgt) {
+		if (IS_ERR_OR_NULL(sgt)) {
 			pr_err("smem ioctl error(%d)\n", __LINE__);
 			dma_buf_detach(dmabuf, attachment);
 			dma_buf_put(dmabuf);
@@ -363,7 +368,13 @@ static int exynos_secmem_probe(struct platform_device *pdev)
 
 	for (idx = 0; idx < CUR_DRM_MEM_INFO_NUM; idx++) {
 		rmem_np = of_parse_phandle(pdev->dev.of_node, "memory-region", idx);
+		/* as the A18: of_reserved_mem_lookup() does not take NULL */
+		if (!rmem_np) {
+			pr_err("%s: no memory-region %d\n", pdev->name, idx);
+			break;
+		}
 		rmem = of_reserved_mem_lookup(rmem_np);
+		of_node_put(rmem_np);
 		if (!rmem) {
 			pr_err("%s: Not found memory-region handle for %d\n",
 				pdev->name, idx);

@@ -850,7 +850,8 @@ static ssize_t hybrid_haptic_engine_store(struct device *dev,
 	if (sscanf(buf, "%6d", &_data) != 1)
 		return count;
 
-	if (_data > PACKET_MAX_SIZE * VIB_PACKET_MAX)
+	/* a negative size left f_packet_en set with a negative packet_size */
+	if (_data < 0 || _data > PACKET_MAX_SIZE * VIB_PACKET_MAX)
 		pr_info("%s, [%d] packet size over\n", __func__, _data);
 	else {
 		ddata->packet_size = _data / VIB_PACKET_MAX;
