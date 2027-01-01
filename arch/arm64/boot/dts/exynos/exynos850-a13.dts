@@ -63,6 +63,15 @@
 				no-map;
 			};
 		};
+
+		/*
+		 * The A13's TEEGRIS owns this memory. The A13's own tree (4.19)
+		 * keeps it out of Linux, the A14 tree has no such node.
+		 */
+		teegris_rmem {
+			compatible = "exynos,teegris_rmem";
+			reg = <0x0 0xed310000 0x2000>;
+		};
 	};
 
 	/*
@@ -258,6 +267,55 @@
 		};
 	};
 
+	/*
+	 * Values where the A14 tree that s5e3830.dtsi comes from differs from
+	 * the A13's own tree (exynos3830.dts of A135FXXSAEXJ1). All from the A13.
+	 */
+	/* Wi-Fi: MIF, INT, CPU 0-3 and CPU 4-7 floors for 3 traffic levels */
+	scsc_wifibt@119C0000 {
+		qos_table = <419000 100000 403000 936000
+			     1014000 533000 910000 1664000
+			     2093000 667000 1742000 2314000>;
+	};
+
+	/* RAM clock before a restart: 1014 MHz, the A14 has 421 MHz */
+	exynos_devfreq {
+		devfreq_mif@17000010 {
+			freq_info = <1539000 421000 421000 421000 1539000 1014000>;
+		};
+	};
+
+	/* RAM controller: entry 10 is 0xa0040, the A14 has 0xa0020 */
+	exynos-bts {
+		bts_drex0 {
+			default {
+				drex_timeout = <0xa0180 0xa0100 0xa0100 0xa0100 0xa0100 0xa0100 0xa0100 0xa0100
+						0xa0080 0xa0060 0xa0040 0xa0020 0xa0010 0xa0008 0xa0004 0xa0001>;
+			};
+		};
+
+		bts_drex1 {
+			default {
+				drex_timeout = <0xa0180 0xa0100 0xa0100 0xa0100 0xa0100 0xa0100 0xa0100 0xa0100
+						0xa0080 0xa0060 0xa0040 0xa0020 0xa0010 0xa0008 0xa0004 0xa0001>;
+			};
+		};
+	};
+
+	/*
+	 * MCT: its own gate GATE_MCT_QCH (566, s5e3830.h), as in the A13 tree.
+	 * The A14 tree has 21 here, which in our clock table is
+	 * GATE_MAILBOX_APM_GNSS_QCH.
+	 */
+	mct@10040000 {
+		clocks = <0x03 0x01 0x03 566>;
+	};
+
+	/* the debug UART (USI UART0) has a 256 byte FIFO */
+	uart@13820000 {
+		samsung,fifo-size = <0x100>;
+	};
+
 	/* the radio sits in the audio power domain */
 	fm@14AC0000 {
 		power-domains = <0x33>;
@@ -289,6 +347,11 @@
 	/* Samsung's own names, as in the vendor tree */
 	pinctrl@11850000 {
 		compatible = "samsung,s5e3830-pinctrl";
+
+		/* A13: pull-up on the debug UART lines */
+		uart0-bus {
+			samsung,pin-pud = <3>;
+		};
 
 		wakeup-interrupt-controller {
 			compatible = "samsung,exynos7-wakeup-eint";
@@ -327,6 +390,11 @@
 
 	pinctrl@14a60000 {
 		compatible = "samsung,s5e3830-pinctrl";
+
+		/* A13: the codec keeps its clock (MCLK function) when UAIF0 is idle */
+		aud-codec-mclk-idle {
+			samsung,pin-function = <2>;
+		};
 	};
 
 	/* pick the clock of the video chip by the work a video really is */
