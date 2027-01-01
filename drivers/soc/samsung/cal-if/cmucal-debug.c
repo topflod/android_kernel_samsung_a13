@@ -201,7 +201,10 @@ vclk_write_clk_info(struct file *filp, const char __user *ubuf,
 	if (!strcmp(buf, "hwacg")) {
 		print_clk_on_blk();
 	} else if(!strcmp(strsep(&c_buf," "),"blk_hwacg")) {
-		if (kstrtol(strsep(&c_buf," "), 16, &c_addr) == 0)
+		/* "blk_hwacg" alone leaves no second token: strsep gives NULL */
+		char *tmp = strsep(&c_buf, " ");
+
+		if (tmp && kstrtoul(tmp, 16, &c_addr) == 0)
 			blk_hwacg_feature(c_addr);
 	} else {
 		id = cmucal_get_id(buf);
