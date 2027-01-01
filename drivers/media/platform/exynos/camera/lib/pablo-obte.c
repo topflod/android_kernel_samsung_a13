@@ -258,6 +258,8 @@ static pablo_ssx_status_t pablo_ssx_status[TOTALCOUNT_SSX_ID];
 static lib_tuning_config_t sharebase;
 static spinlock_t slock_json;
 static spinlock_t slock_dump;
+/* user register dumps: stripe buffer alloc/free and the copy to user */
+static DEFINE_MUTEX(obte_regdump_lock);
 static bool use_vmalloc_memory; /* use on memory lack */
 static bool init_alloc_memory;
 static u32 addr_conv_tbl_num;
@@ -388,14 +390,23 @@ void pablo_obte_stripe_value_buf_free(u32 dump_id, u32 reg_value_buf_id)
 	temp_stripe_buf = pablo_obte_get_stripe_buf(dump_id);
 
 	if (temp_stripe_buf->reg_value[reg_value_buf_id]) {
-		if (use_vmalloc_memory)
-			vfree(temp_stripe_buf->reg_value[reg_value_buf_id]);
-		else
-			kfree(temp_stripe_buf->reg_value[reg_value_buf_id]);
+		u32 *old;
 
+		/*
+		 * The register dump path fills this buffer under slock_dump:
+		 * take it out of the table under that lock, free it after.
+		 */
+		spin_lock(&slock_dump);
+		old = temp_stripe_buf->reg_value[reg_value_buf_id];
 		temp_stripe_buf->reg_value[reg_value_buf_id] = NULL;
 		if (temp_stripe_buf->reg_value_buf_num > 0)
 			temp_stripe_buf->reg_value_buf_num--;
+		spin_unlock(&slock_dump);
+
+		if (use_vmalloc_memory)
+			vfree(old);
+		else
+			kfree(old);
 	}
 }
 
@@ -820,13 +831,16 @@ void pablo_obte_read_register(dump_register_ip_kernel *register_ip_info, u32 str
 	}
 
 	temp_stripe_buf = pablo_obte_get_stripe_buf(register_ip_info->dump_id);
+
+	/* checked under the lock that the free takes */
+	spin_lock(&slock_dump);
 	if (!temp_stripe_buf->reg_value[stripe_idx]) {
+		spin_unlock(&slock_dump);
 		warn_obte("value buffer is null, dump id: %d, stripe id: %d, buffer_num: %d\n",
 			  register_ip_info->dump_id, stripe_idx, temp_stripe_buf->reg_value_buf_num);
 		return;
 	}
 
-	spin_lock(&slock_dump);
 	memset(temp_stripe_buf->reg_value[stripe_idx], 0, ALL_REGISTER_MAX * 4);
 
 	if (register_ip_info->all_register_num > ALL_REGISTER_MAX) {
@@ -1031,9 +1045,15 @@ void pablo_obte_copy_register_to_user(dump_register_ip_kernel *reg_dump_ip_info)
 	}
 
 	temp_stripe_buf = pablo_obte_get_stripe_buf(reg_dump_ip_info->dump_id);
+	if (!temp_stripe_buf)
+		return;
 
-	spin_lock(&slock_dump);
-	for (i = 0; i < reg_dump_ip_info->image_num; i++) {
+	/*
+	 * copy_to_user() can fault and sleep, so not under slock_dump. The
+	 * value buffers are only freed with obte_regdump_lock held, which
+	 * the caller holds; the dump path can still write into them.
+	 */
+	for (i = 0; i < reg_dump_ip_info->image_num && i < MAX_STRIPE_NUM; i++) {
 		if ((reg_dump_ip_info->register_value[i] != NULL) &&
 		    (temp_stripe_buf->reg_value[i] != NULL))
 			ret = copy_to_user(reg_dump_ip_info->register_value[i],
@@ -1042,7 +1062,6 @@ void pablo_obte_copy_register_to_user(dump_register_ip_kernel *reg_dump_ip_info)
 			warn_obte("register value buffer is NULL, dump id: %d i: %d\n",
 				  reg_dump_ip_info->dump_id, i);
 	}
-	spin_unlock(&slock_dump);
 }
 
 ssize_t __nocfi pablo_user_read_json(struct file *file, char *buf, size_t count, loff_t *ppos)
@@ -1099,12 +1118,29 @@ ssize_t __nocfi pablo_user_read_json(struct file *file, char *buf, size_t count,
 			return ret;
 		}
 
+		/*
+		 * Both come from the user. As the A18: a larger image_num made
+		 * stripe_buf_alloc() allocate buffers it cannot keep (leaked).
+		 */
+		if (reg_dump_temp_info->dump_id >= HW_REG_DUMP_ID_MAX) {
+			err_obte("dump_id(%d) is out-of-range (MAX:%d)\n",
+				 reg_dump_temp_info->dump_id, HW_REG_DUMP_ID_MAX);
+			return -EFAULT;
+		}
+		if (reg_dump_temp_info->image_num >= MAX_STRIPE_NUM) {
+			err_obte("image_num(%d) is out-of-range (MAX:%d)\n",
+				 reg_dump_temp_info->image_num, MAX_STRIPE_NUM);
+			return -EFAULT;
+		}
+
+		mutex_lock(&obte_regdump_lock);
 		pablo_obte_stripe_buf_alloc(reg_dump_temp_info->dump_id,
 					    reg_dump_temp_info->image_num, ALL_REGISTER_MAX * 4);
 
 		reg_dump_ip_info =
 			pablo_obte_get_register_dump_buffer(reg_dump_temp_info->dump_id);
 		if (!reg_dump_ip_info) {
+			mutex_unlock(&obte_regdump_lock);
 			err_obte("reg_dump_ip_info is NULL, dump id: %d\n",
 				 reg_dump_temp_info->dump_id);
 			return -EFAULT;
@@ -1120,6 +1156,7 @@ ssize_t __nocfi pablo_user_read_json(struct file *file, char *buf, size_t count,
 
 		pablo_obte_read_register(reg_dump_ip_info, strip_id);
 		pablo_obte_copy_register_to_user(reg_dump_ip_info);
+		mutex_unlock(&obte_regdump_lock);
 		ret = copy_to_user(buf, reg_dump_ip_info, sizeof(dump_register_ip_kernel));
 	} else if (lib_obte_interface) {
 		/* Indirect access using ISP DDK. So if we use IRTA, this code can be meaningless. */
