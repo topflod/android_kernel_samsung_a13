@@ -389,6 +389,14 @@ bcmd_exit:
 	return err;
 }
 
+/* offset and size must stay inside the code area; u32 sums can wrap, so no adding */
+static bool gnss_in_code_area(struct gnss_pdata *pdata, u32 offset, u32 size)
+{
+	return offset >= pdata->code_offset &&
+	       offset - pdata->code_offset <= pdata->code_allowed_size &&
+	       size <= pdata->code_allowed_size - (offset - pdata->code_offset);
+}
+
 static int gnss_load_firmware(struct io_device *iod,
 		struct kepler_firmware_args firmware_arg)
 {
@@ -447,13 +455,8 @@ static int parsing_load_firmware(struct io_device *iod, unsigned long arg)
 		err = -EFAULT;
 		return err;
 	}
-	if (firmware_arg.offset < pdata->code_offset) {
-		gif_err("wrong offset to download firmware\n");
-		err = -EFAULT;
-		return err;
-	}
-	if ((firmware_arg.firmware_size+firmware_arg.offset) > (pdata->code_offset + pdata->code_allowed_size)) {
-		gif_err("size too big to download\n");
+	if (!gnss_in_code_area(pdata, firmware_arg.offset, firmware_arg.firmware_size)) {
+		gif_err("firmware outside the code area\n");
 		err = -EFAULT;
 		return err;
 	}
@@ -504,14 +507,8 @@ static int parsing_load_data(struct io_device *iod, unsigned long arg)
 		err = -EFAULT;
 		return err;
 	}
-	if (data_arg.offset < pdata->code_offset) {
-		gif_err("wrong offset to download configuration data\n");
-		err = -EFAULT;
-		return err;
-	}
-	if ((data_arg.size+data_arg.offset) >
-			(pdata->code_offset + pdata->code_allowed_size)) {
-		gif_err("size too big to download\n");
+	if (!gnss_in_code_area(pdata, data_arg.offset, data_arg.size)) {
+		gif_err("configuration data outside the code area\n");
 		err = -EFAULT;
 		return err;
 	}
@@ -790,6 +787,12 @@ static int parsing_load_firmware32(struct io_device *iod, unsigned long arg)
 	firmware_arg.firmware_size = arg32.firmware_size;
 	firmware_arg.offset = arg32.offset;
 	firmware_arg.firmware_bin = compat_ptr(arg32.firmware_bin);
+
+	/* the 32-bit path had no code area check at all */
+	if (!gnss_in_code_area(iod->gc->pdata, firmware_arg.offset, firmware_arg.firmware_size)) {
+		gif_err("firmware outside the code area\n");
+		return -EFAULT;
+	}
 
 	return gnss_load_firmware(iod, firmware_arg);
 }
