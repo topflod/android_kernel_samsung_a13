@@ -5909,6 +5909,24 @@ static ssize_t enabled_show(struct device *dev, struct device_attribute *attr,
 	return snprintf(buf, SEC_CMD_BUF_SIZE, "%d", ts->power_status);
 }
 
+/*
+ * One step of a screen change, as Samsung's input service sends them to the
+ * "enabled" node: early comes before the panel changes, late after it. The
+ * framebuffer fallback in nt36xxx.c sends the same steps.
+ */
+void nvt_ts_display_event(struct nvt_ts_data *ts, int state, int event)
+{
+	if (state == DISPLAY_STATE_ON) {
+		if (event == DISPLAY_EVENT_EARLY)
+			nvt_ts_early_resume(&ts->client->dev);
+		else if (event == DISPLAY_EVENT_LATE)
+			nvt_ts_resume(&ts->client->dev);
+	} else if (state == DISPLAY_STATE_OFF) {
+		if (event == DISPLAY_EVENT_EARLY)
+			nvt_ts_suspend(&ts->client->dev);
+	}
+}
+
 static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 					const char *buf, size_t count)
 {
@@ -5937,14 +5955,8 @@ static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 	if (buff[0] == DISPLAY_STATE_DOZE || buff[0] == DISPLAY_STATE_DOZE_SUSPEND)
 		buff[0] = DISPLAY_STATE_ON;
 
-	if (buff[0] == DISPLAY_STATE_ON) {
-		if (buff[1] == DISPLAY_EVENT_EARLY)
-			nvt_ts_early_resume(&ts->client->dev);
-		else if (buff[1] == DISPLAY_EVENT_LATE)
-			nvt_ts_resume(&ts->client->dev);
-	} else if (buff[0] == DISPLAY_STATE_OFF) {
-		if (buff[1] == DISPLAY_EVENT_EARLY)
-			nvt_ts_suspend(&ts->client->dev);
+	if (buff[0] == DISPLAY_STATE_ON || buff[0] == DISPLAY_STATE_OFF) {
+		nvt_ts_display_event(ts, buff[0], buff[1]);
 	} else if (buff[0] == DISPLAY_STATE_LPM_OFF) {
 		input_info(true, &ts->client->dev, "%s: DISPLAY_STATE_LPM_OFF ++\n", __func__);
 		ts->power_status = POWER_OFF_STATUS;

@@ -1227,6 +1227,42 @@ static ssize_t enabled_show(struct device *dev, struct device_attribute *attr,
 	return snprintf(buf, SEC_CMD_BUF_SIZE, "%d", tcm_hcd->lp_state);
 }
 
+/*
+ * One step of a screen change, as Samsung's input service sends them to the
+ * "enabled" node: early comes before the panel changes, late after it. The
+ * framebuffer fallback in ovt_tcm_core.c sends the same steps.
+ */
+int ovt_tcm_display_event(struct ovt_tcm_hcd *tcm_hcd, int state, int event)
+{
+	int retval;
+
+	if (state == DISPLAY_STATE_ON) {
+		if (event == DISPLAY_EVENT_EARLY)
+			ovt_tcm_early_resume(&tcm_hcd->pdev->dev);
+		else if (event == DISPLAY_EVENT_LATE)
+			ovt_tcm_resume(&tcm_hcd->pdev->dev);
+	} else if (state == DISPLAY_STATE_OFF) {
+		if (atomic_read(&tcm_hcd->firmware_flashing)) {
+			retval = wait_event_interruptible_timeout(tcm_hcd->reflash_wq,
+						!atomic_read(&tcm_hcd->firmware_flashing),
+						msecs_to_jiffies(RESPONSE_TIMEOUT_MS));
+			if (retval == 0) {
+				input_err(true, tcm_hcd->pdev->dev.parent,
+					"Timed out waiting for completion of flashing firmware\n");
+				atomic_set(&tcm_hcd->firmware_flashing, 0);
+				return -EIO;
+			}
+		}
+
+		if (event == DISPLAY_EVENT_EARLY)
+			ovt_tcm_early_suspend(&tcm_hcd->pdev->dev);
+		else if (event == DISPLAY_EVENT_LATE)
+			ovt_tcm_suspend(&tcm_hcd->pdev->dev);
+	}
+
+	return 0;
+}
+
 static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 					const char *buf, size_t count)
 {
@@ -1262,30 +1298,10 @@ static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 	if (buff[0] == DISPLAY_STATE_DOZE || buff[0] == DISPLAY_STATE_DOZE_SUSPEND)
 		buff[0] = DISPLAY_STATE_ON;
 
-	if (buff[0] == DISPLAY_STATE_ON) {
-		if (buff[1] == DISPLAY_EVENT_EARLY)
-			ovt_tcm_early_resume(&tcm_hcd->pdev->dev);
-		else if (buff[1] == DISPLAY_EVENT_LATE)
-			ovt_tcm_resume(&tcm_hcd->pdev->dev);
-	} else if (buff[0] == DISPLAY_STATE_OFF) {
-		if (atomic_read(&tcm_hcd->firmware_flashing)) {
-			retval = wait_event_interruptible_timeout(tcm_hcd->reflash_wq,
-						!atomic_read(&tcm_hcd->firmware_flashing),
-						msecs_to_jiffies(RESPONSE_TIMEOUT_MS));
-			if (retval == 0) {
-				input_err(true, tcm_hcd->pdev->dev.parent,
-					"Timed out waiting for completion of flashing firmware\n");
-				atomic_set(&tcm_hcd->firmware_flashing, 0);
-				return -EIO;
-			} else {
-				retval = 0;
-			}
-		}
-
-		if (buff[1] == DISPLAY_EVENT_EARLY)
-			ovt_tcm_early_suspend(&tcm_hcd->pdev->dev);
-		else if (buff[1] == DISPLAY_EVENT_LATE)
-			ovt_tcm_suspend(&tcm_hcd->pdev->dev);
+	if (buff[0] == DISPLAY_STATE_ON || buff[0] == DISPLAY_STATE_OFF) {
+		retval = ovt_tcm_display_event(tcm_hcd, buff[0], buff[1]);
+		if (retval)
+			return retval;
 	} else if (buff[0] == DISPLAY_STATE_LPM_OFF || buff[0] == DISPLAY_STATE_SERVICE_SHUTDOWN) {
 		if (buff[0] == DISPLAY_STATE_LPM_OFF) {
 			input_info(true, tcm_hcd->pdev->dev.parent, "%s: DISPLAY_STATE_LPM_OFF \n", __func__);

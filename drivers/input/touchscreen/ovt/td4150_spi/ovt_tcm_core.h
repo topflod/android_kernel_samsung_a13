@@ -734,6 +734,7 @@ int ovt_tcm_suspend(struct device *dev);
 int ovt_tcm_early_suspend(struct device *dev);
 int ovt_tcm_resume(struct device *dev);
 int ovt_tcm_early_resume(struct device *dev);
+int ovt_tcm_display_event(struct ovt_tcm_hcd *tcm_hcd, int state, int event);
 int ovt_pinctrl_configure(struct ovt_tcm_hcd *tcm_hcd, bool enable);
 int ovt_set_config_mode(struct ovt_tcm_hcd *tcm_hcd, enum dynamic_config_id id,
 									char *config_name, unsigned short value);

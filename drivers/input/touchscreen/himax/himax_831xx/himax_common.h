@@ -630,6 +630,9 @@ enum {
 	LCD_LATE_EVENT
 };
 
+struct himax_ts_data;
+void himax_display_event(struct himax_ts_data *ts, int state, int event);
+
 enum AP_MODE {
 	GAME_MODE,
 	NOTE_MODE,

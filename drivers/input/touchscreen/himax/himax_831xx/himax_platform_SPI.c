@@ -1223,8 +1223,11 @@ static int tsp_panel_notification(struct notifier_block *n, unsigned long data, 
  * Samsung's ROM turns the touch off and on through the "enabled" node, from
  * its input service. ROMs without that service never write it, so the chip
  * stayed in the state it was in when the screen went off. Until the node is
- * used once, follow the framebuffer of the main display instead, on a work
- * item because a resume can load firmware.
+ * used once, the blank events of the framebuffer send the same steps in the
+ * same order: early suspend or early resume before the panel changes, right
+ * in the notifier because the controller is part of the display chip, and
+ * late suspend or late resume after it, on a work item because a resume can
+ * load firmware.
  */
 static void fb_follow_work(struct work_struct *work)
 {
@@ -1232,42 +1235,50 @@ static void fb_follow_work(struct work_struct *work)
 
 	if (READ_ONCE(ts->sysinput_seen) || ts->shutdown)
 		return;
-	if (!ts->pdata->early_suspend || !ts->pdata->late_suspend ||
-	    !ts->pdata->early_resume || !ts->pdata->late_resume)
-		return;
 
-	if (READ_ONCE(ts->fb_screen_on)) {
-		if (ts->suspended) {
-			ts->pdata->early_resume(ts->dev);
-			ts->pdata->late_resume(ts->dev);
-		}
-	} else if (!ts->suspended) {
-		ts->pdata->early_suspend(ts->dev);
-		ts->pdata->late_suspend(ts->dev);
-	}
+	himax_display_event(ts, READ_ONCE(ts->fb_screen_on) ? LCD_ON : LCD_OFF,
+			    LCD_LATE_EVENT);
 }
 
 static int fb_follow_notifier_call(struct notifier_block *nb, unsigned long event, void *v)
 {
 	struct himax_ts_data *data = container_of(nb, struct himax_ts_data, fb_nb);
 	struct fb_event *evdata = v;
+	bool on;
 	int blank;
 
-	if (event != FB_EVENT_BLANK || !evdata || !evdata->data || !evdata->info)
+	if (event != FB_EARLY_EVENT_BLANK && event != FB_EVENT_BLANK &&
+	    event != FB_R_EARLY_EVENT_BLANK)
 		return NOTIFY_DONE;
-	if (evdata->info->node || READ_ONCE(data->sysinput_seen))
+	if (!evdata || !evdata->data || !evdata->info)
+		return NOTIFY_DONE;
+	if (evdata->info->node || READ_ONCE(data->sysinput_seen) || data->shutdown)
 		return NOTIFY_DONE;
 
 	blank = *(int *)evdata->data;
-	if (blank == FB_BLANK_UNBLANK)
-		WRITE_ONCE(data->fb_screen_on, true);
-	else if (blank == FB_BLANK_POWERDOWN)
-		WRITE_ONCE(data->fb_screen_on, false);
-	else
+	if (blank != FB_BLANK_UNBLANK && blank != FB_BLANK_POWERDOWN)
 		return NOTIFY_DONE;
+	on = blank == FB_BLANK_UNBLANK;
 
-	queue_work(system_highpri_wq, &data->fb_work);
-	return NOTIFY_OK;
+	if (event == FB_EVENT_BLANK) {
+		WRITE_ONCE(data->fb_screen_on, on);
+		queue_work(system_highpri_wq, &data->fb_work);
+		return NOTIFY_DONE;
+	}
+
+	/* the panel did not change after all: go back to where it is */
+	if (event == FB_R_EARLY_EVENT_BLANK)
+		on = !on;
+
+	/* a late step still queued belongs to the change before this one */
+	cancel_work_sync(&data->fb_work);
+	himax_display_event(data, on ? LCD_ON : LCD_OFF, LCD_EARLY_EVENT);
+
+	if (event == FB_R_EARLY_EVENT_BLANK) {
+		WRITE_ONCE(data->fb_screen_on, on);
+		queue_work(system_highpri_wq, &data->fb_work);
+	}
+	return NOTIFY_DONE;
 }
 
 int himax_chip_common_probe(struct spi_device *spi)

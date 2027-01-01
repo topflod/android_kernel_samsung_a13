@@ -6025,6 +6025,30 @@ static ssize_t enabled_show(struct device *dev, struct device_attribute *attr,
 	return snprintf(buf, SEC_CMD_BUF_SIZE, "%d", !ts->suspended);
 }
 
+/*
+ * One step of a screen change, as Samsung's input service sends them to the
+ * "enabled" node: early comes before the panel changes, late after it. The
+ * framebuffer fallback in himax_platform_SPI.c sends the same steps.
+ */
+void himax_display_event(struct himax_ts_data *ts, int state, int event)
+{
+	if (!ts->pdata->early_suspend || !ts->pdata->late_suspend ||
+	    !ts->pdata->early_resume || !ts->pdata->late_resume)
+		return;
+
+	if (state == LCD_ON) {
+		if (event == LCD_EARLY_EVENT)
+			ts->pdata->early_resume(ts->dev);
+		else if (event == LCD_LATE_EVENT)
+			ts->pdata->late_resume(ts->dev);
+	} else if (state == LCD_OFF) {
+		if (event == LCD_EARLY_EVENT)
+			ts->pdata->early_suspend(ts->dev);
+		else if (event == LCD_LATE_EVENT)
+			ts->pdata->late_suspend(ts->dev);
+	}
+}
+
 static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 					const char *buf, size_t count)
 {
@@ -6063,17 +6087,9 @@ static ssize_t enabled_store(struct device *dev, struct device_attribute *attr,
 	}
 
 	if (buff[0] == LCD_ON || buff[0] == LCD_DOZE || buff[0] == LCD_DOZE_SUSPEND) {
-		if (buff[1] == LCD_EARLY_EVENT) {
-			ts->pdata->early_resume(ts->dev);
-		} else if (buff[1] == LCD_LATE_EVENT) {
-			ts->pdata->late_resume(ts->dev);
-		}
+		himax_display_event(ts, LCD_ON, buff[1]);
 	} else if (buff[0] == LCD_OFF) {
-		if (buff[1] == LCD_EARLY_EVENT) {
-			ts->pdata->early_suspend(ts->dev);
-		} else if (buff[1] == LCD_LATE_EVENT) {
-			ts->pdata->late_suspend(ts->dev);
-		}
+		himax_display_event(ts, LCD_OFF, buff[1]);
 	} else if (buff[0] == SERVICE_SHUTDOWN) {
 		ts->late_suspended = true;
 		ts->suspended  = true;

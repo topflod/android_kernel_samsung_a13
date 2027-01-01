@@ -658,6 +658,7 @@ void nvt_ts_release_all_finger(struct nvt_ts_data *ts);
 void nvt_ts_early_resume(struct device *dev);
 int32_t nvt_ts_resume(struct device *dev);
 int32_t nvt_ts_suspend(struct device *dev);
+void nvt_ts_display_event(struct nvt_ts_data *ts, int state, int event);
 void read_tsp_info_onboot(void *);
 int nvt_sec_mp_parse_dt(struct nvt_ts_data *ts, const char *node_compatible);
 #if SEC_LPWG_DUMP

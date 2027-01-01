@@ -2825,36 +2825,41 @@ static int nvt_notifier_call(struct notifier_block *n, unsigned long data, void 
 /*
  * Samsung's ROM turns the touch off and on through the "enabled" node, from
  * its input service. ROMs without that service never write it, so the chip
- * stayed in the state it was in when the screen went off: sometimes scanning,
- * sometimes off, and never in the double tap mode. Until the node is used
- * once, follow the framebuffer instead. Resuming loads the firmware (about
- * 300 ms), so both directions run on a work item and not in the notifier.
+ * stayed in the state it was in when the screen went off. Until the node is
+ * used once, the blank events of the framebuffer send the same steps in the
+ * same order:
+ *
+ *   before the panel goes off	suspend		(off, early)
+ *   before the panel comes on	early resume	(on, early)
+ *   after the panel is on	resume		(on, late)
+ *
+ * The touch controller is part of the display chip: the early steps talk to
+ * it and drive the panel's reset line, so they must run while the panel is
+ * still in its old state, right in the notifier. The resume loads the
+ * firmware (about 300 ms) and runs on a work item.
  */
 static void nvt_fb_work(struct work_struct *work)
 {
 	struct nvt_ts_data *data = container_of(work, struct nvt_ts_data, fb_work);
-	struct device *dev = &data->client->dev;
 
 	if (READ_ONCE(data->sysinput_seen))
 		return;
 
-	if (READ_ONCE(data->fb_screen_on)) {
-		if (data->power_status != POWER_ON_STATUS) {
-			nvt_ts_early_resume(dev);
-			nvt_ts_resume(dev);
-		}
-	} else if (data->power_status == POWER_ON_STATUS) {
-		nvt_ts_suspend(dev);
-	}
+	nvt_ts_display_event(data, READ_ONCE(data->fb_screen_on) ?
+			     DISPLAY_STATE_ON : DISPLAY_STATE_OFF, DISPLAY_EVENT_LATE);
 }
 
 static int nvt_fb_notifier_call(struct notifier_block *nb, unsigned long event, void *v)
 {
 	struct nvt_ts_data *data = container_of(nb, struct nvt_ts_data, fb_nb);
 	struct fb_event *evdata = v;
+	bool on;
 	int blank;
 
-	if (event != FB_EVENT_BLANK || !evdata || !evdata->data || !evdata->info)
+	if (event != FB_EARLY_EVENT_BLANK && event != FB_EVENT_BLANK &&
+	    event != FB_R_EARLY_EVENT_BLANK)
+		return NOTIFY_DONE;
+	if (!evdata || !evdata->data || !evdata->info)
 		return NOTIFY_DONE;
 	/* only the main display */
 	if (evdata->info->node)
@@ -2863,15 +2868,30 @@ static int nvt_fb_notifier_call(struct notifier_block *nb, unsigned long event, 
 		return NOTIFY_DONE;
 
 	blank = *(int *)evdata->data;
-	if (blank == FB_BLANK_UNBLANK)
-		WRITE_ONCE(data->fb_screen_on, true);
-	else if (blank == FB_BLANK_POWERDOWN)
-		WRITE_ONCE(data->fb_screen_on, false);
-	else
+	if (blank != FB_BLANK_UNBLANK && blank != FB_BLANK_POWERDOWN)
 		return NOTIFY_DONE;
+	on = blank == FB_BLANK_UNBLANK;
 
-	queue_work(system_highpri_wq, &data->fb_work);
-	return NOTIFY_OK;
+	if (event == FB_EVENT_BLANK) {
+		WRITE_ONCE(data->fb_screen_on, on);
+		queue_work(system_highpri_wq, &data->fb_work);
+		return NOTIFY_DONE;
+	}
+
+	/* the panel did not change after all: go back to where it is */
+	if (event == FB_R_EARLY_EVENT_BLANK)
+		on = !on;
+
+	/* a late step still queued belongs to the change before this one */
+	cancel_work_sync(&data->fb_work);
+	nvt_ts_display_event(data, on ? DISPLAY_STATE_ON : DISPLAY_STATE_OFF,
+			     DISPLAY_EVENT_EARLY);
+
+	if (event == FB_R_EARLY_EVENT_BLANK) {
+		WRITE_ONCE(data->fb_screen_on, on);
+		queue_work(system_highpri_wq, &data->fb_work);
+	}
+	return NOTIFY_DONE;
 }
 
 #if IS_ENABLED(CONFIG_VBUS_NOTIFIER)

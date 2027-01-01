@@ -3714,49 +3714,64 @@ static int ovt_stui_tsp_type(void)
  * Samsung's ROM turns the touch off and on through the "enabled" node, from
  * its input service. ROMs without that service never write it, so the chip
  * stayed in the state it was in when the screen went off. Until the node is
- * used once, follow the framebuffer of the main display instead, on a work
- * item because a resume can load firmware.
+ * used once, the blank events of the framebuffer send the same steps in the
+ * same order: early suspend or early resume before the panel changes, right
+ * in the notifier because the controller is part of the display chip, and
+ * suspend or resume after it, on a work item because a resume can load
+ * firmware.
  */
 static void fb_follow_work(struct work_struct *work)
 {
 	struct ovt_tcm_hcd *tcm_hcd = container_of(work, struct ovt_tcm_hcd, fb_work);
-	struct device *dev = &tcm_hcd->pdev->dev;
 
 	if (READ_ONCE(tcm_hcd->sysinput_seen) || atomic_read(&tcm_hcd->shutdown))
 		return;
 
-	if (READ_ONCE(tcm_hcd->fb_screen_on)) {
-		if (tcm_hcd->lp_state != PWR_ON) {
-			ovt_tcm_early_resume(dev);
-			ovt_tcm_resume(dev);
-		}
-	} else if (tcm_hcd->lp_state == PWR_ON && !atomic_read(&tcm_hcd->firmware_flashing)) {
-		ovt_tcm_early_suspend(dev);
-		ovt_tcm_suspend(dev);
-	}
+	ovt_tcm_display_event(tcm_hcd, READ_ONCE(tcm_hcd->fb_screen_on) ?
+			      DISPLAY_STATE_ON : DISPLAY_STATE_OFF, DISPLAY_EVENT_LATE);
 }
 
 static int fb_follow_notifier_call(struct notifier_block *nb, unsigned long event, void *v)
 {
 	struct ovt_tcm_hcd *data = container_of(nb, struct ovt_tcm_hcd, fb_nb);
 	struct fb_event *evdata = v;
+	bool on;
 	int blank;
 
-	if (event != FB_EVENT_BLANK || !evdata || !evdata->data || !evdata->info)
+	if (event != FB_EARLY_EVENT_BLANK && event != FB_EVENT_BLANK &&
+	    event != FB_R_EARLY_EVENT_BLANK)
 		return NOTIFY_DONE;
-	if (evdata->info->node || READ_ONCE(data->sysinput_seen))
+	if (!evdata || !evdata->data || !evdata->info)
+		return NOTIFY_DONE;
+	if (evdata->info->node || READ_ONCE(data->sysinput_seen) ||
+	    atomic_read(&data->shutdown))
 		return NOTIFY_DONE;
 
 	blank = *(int *)evdata->data;
-	if (blank == FB_BLANK_UNBLANK)
-		WRITE_ONCE(data->fb_screen_on, true);
-	else if (blank == FB_BLANK_POWERDOWN)
-		WRITE_ONCE(data->fb_screen_on, false);
-	else
+	if (blank != FB_BLANK_UNBLANK && blank != FB_BLANK_POWERDOWN)
 		return NOTIFY_DONE;
+	on = blank == FB_BLANK_UNBLANK;
 
-	queue_work(system_highpri_wq, &data->fb_work);
-	return NOTIFY_OK;
+	if (event == FB_EVENT_BLANK) {
+		WRITE_ONCE(data->fb_screen_on, on);
+		queue_work(system_highpri_wq, &data->fb_work);
+		return NOTIFY_DONE;
+	}
+
+	/* the panel did not change after all: go back to where it is */
+	if (event == FB_R_EARLY_EVENT_BLANK)
+		on = !on;
+
+	/* a late step still queued belongs to the change before this one */
+	cancel_work_sync(&data->fb_work);
+	ovt_tcm_display_event(data, on ? DISPLAY_STATE_ON : DISPLAY_STATE_OFF,
+			      DISPLAY_EVENT_EARLY);
+
+	if (event == FB_R_EARLY_EVENT_BLANK) {
+		WRITE_ONCE(data->fb_screen_on, on);
+		queue_work(system_highpri_wq, &data->fb_work);
+	}
+	return NOTIFY_DONE;
 }
 
 static int ovt_tcm_probe(struct platform_device *pdev)
