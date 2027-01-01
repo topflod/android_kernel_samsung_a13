@@ -23,6 +23,7 @@
 #include <linux/vmalloc.h>
 #include <linux/workqueue.h>
 #include <linux/debugfs.h>
+#include <linux/sec_debug.h>
 #include <linux/of_gpio_legacy.h>
 #include <linux/of_address.h>
 #include <linux/ctype.h>
@@ -1842,7 +1843,10 @@ static int panel_sleep_out(struct panel_device *panel)
 			}
 			panel_err("PANEL:ERR:%s:failed to panel init seq\n",
 					__func__);
-			BUG();
+			/* A18 PANEL_BUG(): BUG only in upload debug mode */
+			if (secdbg_mode_enter_upload())
+				BUG();
+			panel_err("PANEL_BUG detected\n");
 		}
 		retry = 3;
 		break;
