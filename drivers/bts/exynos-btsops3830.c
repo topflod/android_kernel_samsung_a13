@@ -469,7 +469,7 @@ static int set_ipbts_blocking(void __iomem *base, struct bts_stat *stat)
 		tmp_reg_w = __raw_readl(base + WCON);
 		tmp_reg_w = tmp_reg_w & ~(0x1 << BLOCKING_EN);
 		tmp_reg_w = tmp_reg_w | (0x1 << BLOCKING_EN);
-		__raw_writel(tmp_reg_r, base + WCON);
+		__raw_writel(tmp_reg_w, base + WCON);
 	} else {
 		tmp_reg_r = __raw_readl(base + RCON);
 		tmp_reg_r = tmp_reg_r & ~(0x1 << BLOCKING_EN);
@@ -477,7 +477,7 @@ static int set_ipbts_blocking(void __iomem *base, struct bts_stat *stat)
 
 		tmp_reg_w = __raw_readl(base + WCON);
 		tmp_reg_w = tmp_reg_w & ~(0x1 << BLOCKING_EN);
-		__raw_writel(tmp_reg_r, base + WCON);
+		__raw_writel(tmp_reg_w, base + WCON);
 	}
 
 	return 0;

@@ -1362,7 +1362,7 @@ static void adjust_freq_table_with_min_max_freq(unsigned int *freq_table,
 		if (freq_table[index] == domain->min_freq)
 			break;
 
-		if (freq_table[index] > domain->min_freq) {
+		if (index && freq_table[index] > domain->min_freq) {
 			freq_table[index - 1] = domain->min_freq;
 			break;
 		}
@@ -1378,7 +1378,12 @@ static void adjust_freq_table_with_min_max_freq(unsigned int *freq_table,
 				break;
 			}
 
-			freq_table[index + 1] = domain->max_freq;
+			/*
+			 * The A18 copy checks the bound too. Past the last entry
+			 * nothing was ever read, so only the write is dropped.
+			 */
+			if (index + 1 < table_size)
+				freq_table[index + 1] = domain->max_freq;
 			break;
 		}
 	}
@@ -1444,7 +1449,8 @@ static int init_domain(struct exynos_cpufreq_domain *domain,
 
 	/* Get freq-table from device tree and cut the out of range */
 	raw_table_size = of_property_count_u32_elems(dn, "freq-table");
-	if (of_property_read_u32_array(dn, "freq-table",
+	if ((int)raw_table_size <= 0 || raw_table_size > ARRAY_SIZE(freq_table) ||
+	    of_property_read_u32_array(dn, "freq-table",
 				freq_table, raw_table_size)) {
 		pr_err("%s: freq-table does not exist\n", __func__);
 		return -ENODATA;

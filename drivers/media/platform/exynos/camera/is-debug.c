@@ -260,6 +260,10 @@ static ulong is_get_carve_addr(ulong addr, struct is_dot_info *d_info,
 	if (offset_y + num_height > img_height)
 		offset_y = img_height - num_height;
 
+	/* The number does not fit in the image: draw nothing (as the A18 copy) */
+	if (offset_x < 0 || offset_y < 0)
+		return 0;
+
 	/* byte domain */
 	carve_addr = addr + (bytesperline * offset_y);
 	carve_addr += (offset_x * d_info->byteperdot);
@@ -312,6 +316,8 @@ static void is_carve_num(u32 num, u32 dotformat, u32 bytesperline,
 	num_length = i;
 	addr = is_get_carve_addr(addr, d_info, num_length,
 			bytesperline, height);
+	if (!addr)
+		return;
 
 	for (i = num_length - 1; i >= 0; i--) {
 		is_carve_digit(num_buf[i], d_info, bytesperline, addr);
@@ -400,7 +406,8 @@ void is_dmsg_concate(const char *fmt, ...)
 	vsnprintf(term, sizeof(term), fmt, ap);
 	va_end(ap);
 
-	copy_len = (u32)min((DEBUG_SENTENCE_MAX - is_debug.dsentence_pos), strlen(term));
+	/* keep the last byte for the terminating NUL */
+	copy_len = (u32)min((DEBUG_SENTENCE_MAX - 1 - is_debug.dsentence_pos), strlen(term));
 	strncpy(is_debug.dsentence + is_debug.dsentence_pos, term, copy_len);
 	is_debug.dsentence_pos += copy_len;
 }

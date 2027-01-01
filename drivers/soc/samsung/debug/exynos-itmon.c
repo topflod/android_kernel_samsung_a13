@@ -1781,7 +1781,9 @@ static int itmon_load_keepdata(struct itmon_dev *itmon)
 	}
 
 	page_size = rmem->size / PAGE_SIZE;
-	pages = kzalloc(sizeof(struct page *) * page_size, GFP_KERNEL);
+	pages = kcalloc(page_size, sizeof(struct page *), GFP_KERNEL);
+	if (!pages)
+		return -ENOMEM;
 	page = phys_to_page(rmem->base);
 
 	for (i = 0; i < page_size; i++)

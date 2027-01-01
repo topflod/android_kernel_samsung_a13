@@ -51,7 +51,7 @@ void camerapp_hw_votf_reset(void __iomem *base_addr, int module)
 	if (module == C2SERV)
 		camerapp_sfr_set_reg(base_addr, &c2serv_regs[C2SERV_R_SW_RESET], 0x1);
 	else
-		camerapp_sfr_set_reg(base_addr, &c2serv_regs[C2AGENT_R_SW_RESET], 0x1);
+		camerapp_sfr_set_reg(base_addr, &c2agent_regs[C2AGENT_R_SW_RESET], 0x1);
 }
 
 void camerapp_hw_votf_sw_core_reset(void __iomem *base_addr, int module)
@@ -59,7 +59,7 @@ void camerapp_hw_votf_sw_core_reset(void __iomem *base_addr, int module)
 	if (module == C2SERV)
 		camerapp_sfr_set_reg(base_addr, &c2serv_regs[C2SERV_R_SW_CORE_RESET], 0x1);
 	else
-		camerapp_sfr_set_reg(base_addr, &c2serv_regs[C2AGENT_R_SW_CORE_RESET], 0x1);
+		camerapp_sfr_set_reg(base_addr, &c2agent_regs[C2AGENT_R_SW_CORE_RESET], 0x1);
 }
 
 void camerapp_hw_votf_set_flush(void __iomem *votf_addr, u32 offset)
