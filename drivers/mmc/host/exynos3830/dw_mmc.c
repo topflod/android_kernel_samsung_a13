@@ -3585,7 +3585,7 @@ static irqreturn_t dw_mci_interrupt(int irq, void *dev_id)
 				host->data_status = pending;
 			smp_wmb(); /* drain writebuffer */
 			if (host->dir_status == DW_MCI_RECV_STATUS) {
-				if (host->sg != NULL)
+				if (host->sg != NULL && host->data)
 					dw_mci_read_data_pio(host, true);
 			}
 			set_bit(EVENT_DATA_COMPLETE, &host->pending_events);
@@ -3596,13 +3596,14 @@ static irqreturn_t dw_mci_interrupt(int irq, void *dev_id)
 
 		if (pending & SDMMC_INT_RXDR) {
 			mci_writel(host, RINTSTS, SDMMC_INT_RXDR);
-			if (host->dir_status == DW_MCI_RECV_STATUS && host->sg)
+			/* the card work can clear host->data while sg is still set */
+			if (host->dir_status == DW_MCI_RECV_STATUS && host->sg && host->data)
 				dw_mci_read_data_pio(host, false);
 		}
 
 		if (pending & SDMMC_INT_TXDR) {
 			mci_writel(host, RINTSTS, SDMMC_INT_TXDR);
-			if (host->dir_status == DW_MCI_SEND_STATUS && host->sg)
+			if (host->dir_status == DW_MCI_SEND_STATUS && host->sg && host->data)
 				dw_mci_write_data_pio(host);
 		}
 
