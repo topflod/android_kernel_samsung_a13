@@ -213,7 +213,7 @@ TRACE_EVENT(stt_tracking_htsk,
 		memcpy(__entry->tag, tag, 30);
 	),
 
-	TP_printk("cpu=%d pid=%d hcnt=%d expired=%lu, tag=%s",
+	TP_printk("cpu=%d pid=%d hcnt=%d expired=%llu, tag=%s",
 		__entry->cpu, __entry->pid, __entry->hcnt,
 		__entry->expired, __entry->tag)
 );

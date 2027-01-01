@@ -117,7 +117,7 @@ static int __init samsung_secure_iova_init(void)
 		gen_pool_destroy(secure_iova_pool);
 		return ret;
 	}
-	pr_info("Add secure iova ranges %#lx-%#lx\n", base, size);
+	pr_info("Add secure iova ranges %#llx-%#llx\n", base, size);
 
 	return 0;
 }

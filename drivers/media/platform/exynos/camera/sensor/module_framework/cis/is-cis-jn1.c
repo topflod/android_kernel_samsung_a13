@@ -113,7 +113,7 @@ static void sensor_jn1_cis_data_calculation(const struct sensor_pll_info_compact
 	/* 1. get pclk value from pll info */
 	vt_pix_clk_hz = pll_info_compact->pclk;
 
-	dbg_sensor(1, "ext_clock(%d), mipi_datarate(%llu), pclk(%llu)\n",
+	dbg_sensor(1, "ext_clock(%d), mipi_datarate(%u), pclk(%u)\n",
 			pll_info_compact->ext_clk, pll_info_compact->mipi_datarate, pll_info_compact->pclk);
 
 	/* 2. the time of processing one frame calculation (us) */
@@ -876,11 +876,9 @@ int sensor_jn1_cis_set_exposure_time(struct v4l2_subdev *subdev, struct ae_param
 #endif
 
 	u32 target_exp = 0;
-	u32 target_frame_duration = 0;
 	u16 frame_length_lines = 0;
 	u64 max_fll_frame_time;
 
-	unsigned char cit_lshift_val = 0;
 	int cit_lshift_count = 0;
 
 	FIMC_BUG(!subdev);
@@ -916,7 +914,7 @@ int sensor_jn1_cis_set_exposure_time(struct v4l2_subdev *subdev, struct ae_param
 	line_length_pck = cis_data->line_length_pck;
 	min_fine_int = cis_data->min_fine_integration_time;
 
-	dbg_sensor(1, "[MOD:D:%d] %s, vt_pic_clk_freq_khz (%d), line_length_pck(%d), min_fine_int (%d)\n",
+	dbg_sensor(1, "[MOD:D:%d] %s, vt_pic_clk_freq_khz (%llu), line_length_pck(%d), min_fine_int (%d)\n",
 		cis->id, __func__, vt_pic_clk_freq_khz, line_length_pck, min_fine_int);
 
 	max_fll_frame_time = (65535 * (u64)line_length_pck) / (u64)(vt_pic_clk_freq_khz / 1000);
@@ -959,10 +957,10 @@ int sensor_jn1_cis_set_exposure_time(struct v4l2_subdev *subdev, struct ae_param
 			goto i2c_err;
 	}
 
-	dbg_sensor(1, "[MOD:D:%d] %s, vsync_cnt(%d), vt_pic_clk_freq_khz (%d),"
+	dbg_sensor(1, "[MOD:D:%d] %s, vsync_cnt(%d), vt_pic_clk_freq_khz (%llu),"
 		KERN_CONT "line_length_pck(%d), min_fine_int (%d)\n", cis->id, __func__,
 		cis_data->sen_vsync_count, vt_pic_clk_freq_khz, line_length_pck, min_fine_int);
-	dbg_sensor(1, "[MOD:D:%d] %s, pixelrate(%zu), llp(%d), fll(%d), min_fine_int(%d) cit(%d)\n", cis->id, __func__,
+	dbg_sensor(1, "[MOD:D:%d] %s, pixelrate(%llu), llp(%d), fll(%d), min_fine_int(%d) cit(%d)\n", cis->id, __func__,
 		vt_pic_clk_freq_khz, line_length_pck, cis_data->frame_length_lines, min_fine_int, short_coarse_int);
 
 #ifdef DEBUG_SENSOR_TIME
@@ -1225,7 +1223,7 @@ int sensor_jn1_cis_set_frame_duration(struct v4l2_subdev *subdev, u32 frame_dura
 
 	frame_length_lines = (u16)((vt_pic_clk_freq_khz * frame_duration) / (line_length_pck * 1000));
 
-	dbg_sensor(1, "[MOD:D:%d] %s, vt_pic_clk_freq_khz(%#x) frame_duration = %d us,"
+	dbg_sensor(1, "[MOD:D:%d] %s, vt_pic_clk_freq_khz(%#llx) frame_duration = %d us,"
 		KERN_CONT "(line_length_pck%#x), frame_length_lines(%#x)\n",
 		cis->id, __func__, vt_pic_clk_freq_khz, frame_duration, line_length_pck, frame_length_lines);
 
@@ -1846,7 +1844,6 @@ int sensor_jn1_cis_long_term_exposure(struct v4l2_subdev *subdev)
 	unsigned char cit_lshift_val = 0;
 	int cit_lshift_count = 0;
 	u32 target_exp = 0;
-	int hold = 0;
 
 	FIMC_BUG(!subdev);
 
@@ -1877,7 +1874,6 @@ int sensor_jn1_cis_long_term_exposure(struct v4l2_subdev *subdev)
 
 	I2C_MUTEX_UNLOCK(cis->i2c_lock);
 
-p_err:
 	err("[%s] sen_strm_enable(%d), cit_lshift_count (%d), target_exp(%d)", __func__,
 		lte_mode->sen_strm_off_on_enable, cit_lshift_count, lte_mode->expo[0]);
 

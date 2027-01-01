@@ -770,7 +770,7 @@ void is_dbg_print(char *fmt, ...)
 	va_start(ap, fmt);
 	vsprintf(buf, fmt, ap);
 	va_end(ap);
-	seq_printf(seq_f, buf);
+	seq_printf(seq_f, "%s", buf);
 }
 
 static int is_event_show(struct seq_file *s, void *unused)
@@ -934,7 +934,7 @@ int is_debug_info_dump(struct seq_file *s, struct is_debug_event *debug_event)
 				critical_done = 1;
 
 			tv = ktime_to_timespec64(log_print->time);
-			seq_printf(s, "[%d][%6ld.%06ld] num(%d) ", log_print->cpu,
+			seq_printf(s, "[%d][%6lld.%06ld] num(%d) ", log_print->cpu,
 				tv.tv_sec, tv.tv_nsec / 1000, log_print->log_num);
 			seq_printf(s, "%s\n", log_print->dbg_msg);
 

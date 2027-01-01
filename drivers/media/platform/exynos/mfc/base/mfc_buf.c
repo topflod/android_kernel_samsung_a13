@@ -751,7 +751,7 @@ int mfc_alloc_firmware(struct mfc_core *core)
 	if (mfc_iommu_map_firmware(core, fw_buf))
 		goto err_reserve_iova;
 
-	mfc_core_info("[MEMINFO][F/W] MFC-%d FW normal: 0x%08llx (vaddr: 0x%08llx, paddr:%#llx), size: %08zu\n",
+	mfc_core_info("[MEMINFO][F/W] MFC-%d FW normal: 0x%08llx (vaddr: %pK, paddr:%#llx), size: %08zu\n",
 			core->id, core->fw_buf.daddr, core->fw_buf.vaddr, core->fw_buf.paddr,
 			core->fw_buf.size);
 
@@ -772,7 +772,7 @@ int mfc_alloc_firmware(struct mfc_core *core)
 
 	core->drm_fw_buf.daddr = (dma_addr_t)secure_daddr;
 
-	mfc_core_info("[MEMINFO][F/W] MFC-%d FW DRM: 0x%08llx (vaddr: 0x%08llx, paddr:%#llx), size: %08zu\n",
+	mfc_core_info("[MEMINFO][F/W] MFC-%d FW DRM: 0x%08llx (vaddr: %pK, paddr:%#llx), size: %08zu\n",
 			core->id, core->drm_fw_buf.daddr,
 			core->drm_fw_buf.vaddr, core->drm_fw_buf.paddr,
 			core->drm_fw_buf.size);

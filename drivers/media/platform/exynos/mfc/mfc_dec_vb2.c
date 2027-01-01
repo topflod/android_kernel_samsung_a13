@@ -271,7 +271,7 @@ static void mfc_dec_buf_finish(struct vb2_buffer *vb)
 		/* Copy to dst buffer flag */
 		call_cop(ctx, update_buf_val, ctx, &ctx->dst_ctrls[index],
 				V4L2_CID_MPEG_VIDEO_DST_BUF_FLAG, buf->flag);
-		mfc_debug(4, "[FLAG] dst update buf[%d] flag = %#lx\n",
+		mfc_debug(4, "[FLAG] dst update buf[%d] flag = %#x\n",
 				index, buf->flag);
 
 		call_cop(ctx, to_ctx_ctrls, ctx, &ctx->dst_ctrls[index]);
@@ -291,7 +291,7 @@ static void mfc_dec_buf_finish(struct vb2_buffer *vb)
 		/* Copy to src buffer flag */
 		call_cop(ctx, update_buf_val, ctx, &ctx->src_ctrls[index],
 				V4L2_CID_MPEG_VIDEO_SRC_BUF_FLAG, buf->flag);
-		mfc_debug(4, "[FLAG] src update buf[%d] flag = %#lx\n",
+		mfc_debug(4, "[FLAG] src update buf[%d] flag = %#x\n",
 				index, buf->flag);
 
 		call_cop(ctx, to_ctx_ctrls, ctx, &ctx->src_ctrls[index]);

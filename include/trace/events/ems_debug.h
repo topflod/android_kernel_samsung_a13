@@ -96,7 +96,7 @@ TRACE_EVENT(ems_take_util_snapshot,
 		__entry->idle			= env->cpu_stat[cpu].idle;
 	),
 
-	TP_printk("comm=%s pid=%d cpu=%u "
+	TP_printk("comm=%s pid=%d cpu=%lu "
 		  "task_util=%lu task_util_clamped=%lu task_load_avg=%lu "
 		  "util=%lu util_wo=%lu util_with=%lu runnable=%lu load_avg=%lu "
 		  "rt_util=%lu dl_util=%lu nr_running=%u idle=%d",
@@ -636,7 +636,7 @@ TRACE_EVENT(sysbusy_mv_somac_task,
 		strncpy(__entry->label, label, 63);
 	),
 
-	TP_printk("src_cpu=%d cfs_nr=%d cfs_h_nr=%d active_bal=%d somac_deq=%d reason=%s",
+	TP_printk("src_cpu=%d cfs_nr=%d cfs_h_nr=%d active_bal=%d somac_deq=%llu reason=%s",
 		__entry->src_cpu, __entry->cfs_nr, __entry->cfs_h_nr, __entry->active_bal,
 		__entry->somac_deq, __entry->label)
 );
@@ -702,7 +702,7 @@ TRACE_EVENT(stt_update_cpu,
 		__entry->state			= state;
 	),
 
-	TP_printk("cpu=%d cur_ar=%d htask_ar=%d pid=%d(hten=%d) nextup=%lu hcnt=%d lastup=%lu hboost=%d state=%d",
+	TP_printk("cpu=%d cur_ar=%d htask_ar=%d pid=%d(hten=%d) nextup=%llu hcnt=%d lastup=%llu hboost=%d state=%d",
 		__entry->cpu, __entry->cur_ar, __entry->htsk_ar,
 		__entry->pid, __entry->ht_en, __entry->next_update, __entry->hcnt,
 		__entry->last_update, __entry->htask_boost, __entry->state)
@@ -824,7 +824,7 @@ TRACE_EVENT(ego_cpu_idle_ratio,
 		__entry->last_idx		= last_idx;
 	),
 
-	TP_printk("cpu=%d f=%2d(lidx=%d, %ld->%ld) idx=%d clkoff=%ld pwroff=%ld",
+	TP_printk("cpu=%d f=%2d(lidx=%d, %llu->%llu) idx=%d clkoff=%llu pwroff=%llu",
 		__entry->cpu, __entry->flag, __entry->last_idx, __entry->s3, __entry->s4,
 		__entry->idx, __entry->s1, __entry->s2)
 );

@@ -638,7 +638,7 @@ static int mfc_enc_s_fmt_vid_out_mplane(struct file *file, void *priv,
 			ctx->bytesperline[i] = ctx->bytesperline[0] >> shift;
 
 	mfc_ctx_info("[FRAME] enc src pixelformat : %s\n", ctx->src_fmt->name);
-	mfc_ctx_info("[FRAME] resolution w: %d, h: %d, Y stride: %d, C stride: %d (mb: %lld)\n",
+	mfc_ctx_info("[FRAME] resolution w: %d, h: %d, Y stride: %d, C stride: %d (mb: %lu)\n",
 			pix_fmt_mp->width, pix_fmt_mp->height,
 			ctx->bytesperline[0], ctx->bytesperline[1], ctx->weighted_mb);
 

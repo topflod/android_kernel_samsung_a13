@@ -1089,7 +1089,7 @@ void mfc_core_set_dec_metadata_buffer(struct mfc_core *core, struct mfc_ctx *ctx
 	MFC_CORE_WRITEL(ctx->metadata_buf.daddr, MFC_REG_D_METADATA_BUFFER_ADDR);
 	MFC_CORE_WRITEL(ctx->metadata_buf.size, MFC_REG_D_METADATA_BUFFER_SIZE);
 
-	mfc_debug(2, "[MEMINFO] metadata buf 0x%llx size: %d\n",
+	mfc_debug(2, "[MEMINFO] metadata buf 0x%llx size: %zu\n",
 			ctx->metadata_buf.daddr, ctx->metadata_buf.size);
 }
 

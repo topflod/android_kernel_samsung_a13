@@ -675,7 +675,7 @@ static inline unsigned long __mfc_qos_get_mb_per_second(struct mfc_core *core,
 	/* If decoder resolution is larger than HD and smaller than FHD, apply FHD for perf */
 	if ((ctx->type == MFCINST_DECODER) && (frame_mb > MFC_HD_RES_MB) &&
 			(frame_mb < MFC_FHD_RES_MB)) {
-		mfc_debug(3, "[QoS] frame MB size is changed %ld -> %ld (%dx%d)\n",
+		mfc_debug(3, "[QoS] frame MB size is changed %ld -> %d (%dx%d)\n",
 				frame_mb, MFC_FHD_RES_MB,
 				ctx->crop_width, ctx->crop_height);
 		frame_mb = MFC_FHD_RES_MB;
@@ -908,7 +908,7 @@ void __mfc_core_qos_calculate(struct mfc_core *core, struct mfc_ctx *ctx, int de
 		mfc_bw.write += curr_mfc_bw_ctx.write;
 #endif
 	}
-	mfc_debug(3, "[QoS] core-%d total hw mb: %lld\n", core->id, core->total_mb);
+	mfc_debug(3, "[QoS] core-%d total hw mb: %lu\n", core->id, core->total_mb);
 
 	if (found)
 		list_del(&core->core_ctx[ctx->num]->qos_list);
@@ -1224,7 +1224,7 @@ void mfc_core_qos_idle_worker(struct work_struct *work)
 				((atomic_read(&core->dev->queued_bits) & (1 << ctx->num)) == 0)) {
 			mfc_ctx_change_idle_mode(ctx, MFC_IDLE_MODE_IDLE);
 			mfc_core_debug(3, "[MFCIDLE] ctx[%d] is idle (hw %#x Q %#x)\n", ctx->num,
-					core->hw_run_bits, core->dev->queued_bits);
+					atomic_read(&core->hw_run_bits), atomic_read(&core->dev->queued_bits));
 			ctx->boosting_time = 0;
 			is_idle = 1;
 		} else {

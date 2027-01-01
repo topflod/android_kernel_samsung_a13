@@ -182,7 +182,7 @@ static int pablo_rscmgr_init_log_rmem(struct is_resourcemgr *rscmgr, struct rese
 #endif
 
 	probe_info("[RSC]log rmem(V/P/S): 0x%pK/%pap/%pap\n",
-					rscmgr->minfo.kvaddr_debug,
+					(void *)rscmgr->minfo.kvaddr_debug,
 					&rmem->base, &rmem->size);
 
 	return 0;
@@ -363,7 +363,7 @@ static int pablo_alloc_n_map(struct is_mem *mem, struct vm_struct *vm, pgprot_t 
 		vfree(pages);
 		return -ENOMEM;
 	}
-	probe_info("[RSC]alloc & map(V/S): 0x%pK(0x%08lx)/0x%lx\n", vm->addr, vm->addr, vm->size);
+	probe_info("[RSC]alloc & map(V/S): 0x%pK(0x%08lx)/0x%lx\n", vm->addr, (unsigned long)vm->addr, vm->size);
 
 	vfree(pages);
 
@@ -496,7 +496,7 @@ static int is_resourcemgr_alloc_mem(struct is_resourcemgr *resourcemgr)
 	}
 	minfo->total_size += minfo->pb_vra->size;
 	
-	info("[RSC] VRA_DMA memory size: %08lx\n", VRA_DMA_SIZE);
+	info("[RSC] VRA_DMA memory size: %08x\n", VRA_DMA_SIZE);
 #endif
 #if defined (ENABLE_VRA_NETARRAY)
 	minfo->pb_vra_netarray = CALL_PTR_MEMOP(mem, alloc, mem->priv, VRA_NET_SIZE, NULL, 0);
@@ -586,11 +586,11 @@ static int is_resourcemgr_init_mem(struct is_resourcemgr *resourcemgr)
 
 		probe_info("[RSC] Dummy buffer: dva(0x%pad) kva(0x%pK) pha(0x%pad)\n",
 			&resourcemgr->minfo.dvaddr_dummy,
-			resourcemgr->minfo.kvaddr_dummy,
+			(void *)resourcemgr->minfo.kvaddr_dummy,
 			&resourcemgr->minfo.phaddr_dummy);
 	}
 
-	probe_info("[RSC] Kernel virtual for debug: 0x%pK\n", resourcemgr->minfo.kvaddr_debug);
+	probe_info("[RSC] Kernel virtual for debug: 0x%pK\n", (void *)resourcemgr->minfo.kvaddr_debug);
 	probe_info("[RSC] is_init_mem done\n");
 p_err:
 	return ret;
@@ -772,7 +772,7 @@ static int is_resourcemgr_alloc_secure_mem(struct is_resourcemgr *resourcemgr)
 		return -ENOMEM;
 	}
 
-	info("[RSC] TAAISP_DMA_S memory size (aligned) : %08lx\n", TAAISP_DMA_SIZE);
+	info("[RSC] TAAISP_DMA_S memory size (aligned) : %08x\n", TAAISP_DMA_SIZE);
 
 	/* ME/DRC buffer */
 #if (MEDRC_DMA_SIZE > 0)
@@ -789,7 +789,7 @@ static int is_resourcemgr_alloc_secure_mem(struct is_resourcemgr *resourcemgr)
 		return -ENOMEM;
 	}
 
-	info("[RSC] ME_DRC_S memory size (aligned) : %08lx\n", MEDRC_DMA_SIZE);
+	info("[RSC] ME_DRC_S memory size (aligned) : %08x\n", MEDRC_DMA_SIZE);
 #endif
 
 	return 0;
@@ -859,7 +859,7 @@ int is_heap_mem_alloc_dynamic(struct is_resourcemgr *resourcemgr,
 
 	if (type == IS_BIN_LIB_HINT_DDK) {
 		if (minfo->kvaddr_heap_ddk) {
-			info_lib("DDK heap is already allocated(addr:0x%pK), use it", minfo->kvaddr_heap_ddk);
+			info_lib("DDK heap is already allocated(addr:0x%pK), use it", (void *)minfo->kvaddr_heap_ddk);
 			return 0;
 		}
 
@@ -871,10 +871,10 @@ int is_heap_mem_alloc_dynamic(struct is_resourcemgr *resourcemgr,
 
 		minfo->kvaddr_heap_ddk = CALL_BUFOP(minfo->pb_heap_ddk, kvaddr, minfo->pb_heap_ddk);
 
-		info_lib("memory_alloc(DDK heap)(V/S): 0x%pK/0x%x", minfo->kvaddr_heap_ddk, heap_size);
+		info_lib("memory_alloc(DDK heap)(V/S): 0x%pK/0x%x", (void *)minfo->kvaddr_heap_ddk, heap_size);
 	} else if (type == IS_BIN_LIB_HINT_RTA) {
 		if (minfo->kvaddr_heap_rta) {
-			info_lib("RTA heap is already allocated(addr:0x%pK), use it", minfo->kvaddr_heap_rta);
+			info_lib("RTA heap is already allocated(addr:0x%pK), use it", (void *)minfo->kvaddr_heap_rta);
 			return 0;
 		}
 
@@ -886,7 +886,7 @@ int is_heap_mem_alloc_dynamic(struct is_resourcemgr *resourcemgr,
 
 		minfo->kvaddr_heap_rta = CALL_BUFOP(minfo->pb_heap_rta, kvaddr, minfo->pb_heap_rta);
 
-		info_lib("memory_alloc(RTA heap)(V/S): 0x%pK/0x%x", minfo->kvaddr_heap_rta, heap_size);
+		info_lib("memory_alloc(RTA heap)(V/S): 0x%pK/0x%x", (void *)minfo->kvaddr_heap_rta, heap_size);
 	}
 
 	return 0;
@@ -2364,7 +2364,7 @@ int is_resource_update_lic_sram(struct is_resourcemgr *resourcemgr, void *device
 	}
 
 p_skip_update_sram:
-	minfo("[RSC] LIC taa_sram([0]%d, [1]%d, [2]%d, [3]%d, [sum]%d)\n", ischain,
+	minfo("[RSC] LIC taa_sram([0]%zu, [1]%zu, [2]%zu, [3]%zu, [sum]%d)\n", ischain,
 		lic_sram->taa_sram[0],
 		lic_sram->taa_sram[1],
 		lic_sram->taa_sram[2],

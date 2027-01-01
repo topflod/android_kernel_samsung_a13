@@ -1873,7 +1873,7 @@ static void sc_fence_cb(struct dma_fence *f, struct dma_fence_cb *cb)
 
 	if (fence->error) {
 		dev_err(ctx->sc_dev->dev,
-			"%s: in-fence: %s #%d, error: %d\n",
+			"%s: in-fence: %s #%llu, error: %d\n",
 		       __func__, fence->ops->get_driver_name(fence),
 		       fence->seqno, fence->error);
 
@@ -1913,7 +1913,7 @@ static void sc_fence_timeout_handler(struct timer_list *t)
 	dma_fence_remove_callback(fence, &sc_buf->fence_cb);
 
 	dev_err(ctx->sc_dev->dev,
-		"%s: timeout(%d ms) in-fence: %s #%d (%s), error: %d\n",
+		"%s: timeout(%d ms) in-fence: %s #%llu (%s), error: %d\n",
 		__func__, SC_FENCE_TIMEOUT,
 		fence->ops->get_driver_name(fence), fence->seqno,
 		dma_fence_is_signaled(fence) ? "signaled" : "active",
@@ -1926,7 +1926,7 @@ static void sc_fence_timeout_handler(struct timer_list *t)
 	fence = sc_buf->out_sync_file ? sc_buf->out_sync_file->fence : NULL;
 	if (fence)
 		dev_err(ctx->sc_dev->dev,
-			"%s: out-fence: #%d\n", __func__, fence->seqno);
+			"%s: out-fence: #%llu\n", __func__, fence->seqno);
 
 	/* this is a timer, and asking for the clock can sleep */
 	schedule_work(&sc_buf->qbuf_work);

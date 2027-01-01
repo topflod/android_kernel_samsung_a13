@@ -820,11 +820,11 @@ static ssize_t static_power_table_read(struct file *file, struct kobject *kobj,
 		count += sprintf(msg + count, "      ");
 
 		for (col = 0; col < spt->temp.size; col++)
-			count += sprintf(msg + count, " %4lu℃", spt->temp.list[col]);
+			count += sprintf(msg + count, " %4u℃", spt->temp.list[col]);
 		count += sprintf(msg + count, "\n");
 
 		for (row = 0; row < spt->volt.size; row++) {
-			count += sprintf(msg + count, "%4lumV ", spt->volt.list[row]);
+			count += sprintf(msg + count, "%4umV ", spt->volt.list[row]);
 
 			for (col = 0; col < spt->temp.size; col++)
 				count += sprintf(msg + count, "%5lu ", of_power(spt, row, col));
@@ -864,11 +864,11 @@ static ssize_t sl_static_power_table_show(struct device *dev,
 		ret += sprintf(buf + ret, "      ");
 
 		for (col = 0; col < sl_spt->temp.size; col++)
-			ret += sprintf(buf + ret, " %4lu℃", sl_spt->temp.list[col]);
+			ret += sprintf(buf + ret, " %4u℃", sl_spt->temp.list[col]);
 		ret += sprintf(buf + ret, "\n");
 
 		for (row = 0; row < sl_spt->volt.size; row++) {
-			ret += sprintf(buf + ret, "%4lumV ", sl_spt->volt.list[row]);
+			ret += sprintf(buf + ret, "%4umV ", sl_spt->volt.list[row]);
 
 			for (col = 0; col < sl_spt->temp.size; col++)
 				ret += sprintf(buf + ret, "%5lu ", of_power(sl_spt, row, col));
@@ -897,11 +897,11 @@ static ssize_t dsu_static_power_table_show(struct device *dev,
 	ret += snprintf(buf + ret, PAGE_SIZE - ret, "      ");
 
 	for (col = 0; col < spt->temp.size; col++)
-		ret += snprintf(buf + ret, PAGE_SIZE - ret, " %4lu℃", spt->temp.list[col]);
+		ret += snprintf(buf + ret, PAGE_SIZE - ret, " %4u℃", spt->temp.list[col]);
 	ret += snprintf(buf + ret, PAGE_SIZE - ret, "\n");
 
 	for (row = 0; row < spt->volt.size; row++) {
-		ret += snprintf(buf + ret, PAGE_SIZE - ret, "%4lumV ", spt->volt.list[row]);
+		ret += snprintf(buf + ret, PAGE_SIZE - ret, "%4umV ", spt->volt.list[row]);
 
 		for (col = 0; col < spt->temp.size; col++)
 			ret += snprintf(buf + ret, PAGE_SIZE - ret, "%5lu ", of_power(spt, row, col));

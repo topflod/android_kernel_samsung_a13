@@ -674,7 +674,7 @@ static int is_vra_video_s_ext_ctrl(struct file *file, void *priv,
 			s_paddr = sg_phys(sgt->sgl);
 			s_size = s_dbuf->size;
 
-			mdbgv_vra("CONVERT_BUFFER secure(%s[%d]): 0x%08x, size: 0x%08x(0x%08x)",
+			mdbgv_vra("CONVERT_BUFFER secure(%s[%d]): 0x%08llx, size: 0x%08lx(0x%08x)",
 					vctx, s_dbuf->exp_name, info.secure_buffer_fd, s_paddr, s_size, info.secure_buffer_size);
 
 			dma_buf_unmap_attachment_unlocked(attachment, sgt, DMA_FROM_DEVICE);
@@ -712,7 +712,7 @@ static int is_vra_video_s_ext_ctrl(struct file *file, void *priv,
 			dma_buf_detach(n_dbuf, attachment);
 			dma_buf_put(n_dbuf);
 
-			mdbgv_vra("CONVERT_BUFFER non-secure(%s[%d]): 0x%08x, size: 0x%08x(0x%08x)",
+			mdbgv_vra("CONVERT_BUFFER non-secure(%s[%d]): 0x%08llx, size: 0x%08lx(0x%08x)",
 					vctx, n_dbuf->exp_name, info.non_secure_buffer_fd, n_paddr, n_size, info.non_secure_buffer_size);
 
 			ret = exynos_smc(SMC_SECCAM_SUPPORT_VRA, n_paddr, s_paddr, n_size);

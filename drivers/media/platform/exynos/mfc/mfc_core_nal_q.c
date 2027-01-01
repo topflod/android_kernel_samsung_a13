@@ -1229,7 +1229,7 @@ static int __mfc_core_nal_q_run_in_buf_enc(struct mfc_core *core, struct mfc_cor
 				src_mb = mfc_get_move_buf_ino(ctx, &core_ctx->src_buf_queue,
 						&ctx->src_buf_nal_queue, src_mb->i_ino, MFC_QUEUE_ADD_TOP);
 				if (src_mb)
-					mfc_debug(4, "[NALQ][vOTF] src buf(inode: %d) retry\n",
+					mfc_debug(4, "[NALQ][vOTF] src buf(inode: %lu) retry\n",
 							src_mb->i_ino);
 				return -EAGAIN;
 			}

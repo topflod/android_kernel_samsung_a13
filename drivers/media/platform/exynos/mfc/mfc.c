@@ -391,7 +391,7 @@ static int mfc_open(struct file *file)
 		if (!dev->ctx[i])
 			continue;
 		total_mb += dev->ctx[i]->weighted_mb;
-		mfc_dev_debug(3, "-ctx[%d] %s %s %s %dx%d %dfps (mb: %lld) core%d op_mode%d\n",
+		mfc_dev_debug(3, "-ctx[%d] %s %s %s %dx%d %lufps (mb: %lu) core%d op_mode%d\n",
 				dev->ctx[i]->num,
 				dev->ctx[i]->type == MFCINST_DECODER ? "DEC" : "ENC",
 				dev->ctx[i]->src_fmt->name,
@@ -403,12 +403,12 @@ static int mfc_open(struct file *file)
 				dev->ctx[i]->op_mode);
 	}
 	if (total_mb >= max_hw_mb) {
-		mfc_dev_info("[RM] now MFC work with full spec(mb: %d / %d)\n",
+		mfc_dev_info("[RM] now MFC work with full spec(mb: %lu / %lu)\n",
 				total_mb, max_hw_mb);
 		for (i = 0; i < MFC_NUM_CONTEXTS; i++) {
 			if (!dev->ctx[i])
 				continue;
-			mfc_dev_info("-ctx[%d] %s %s %s %dx%d %dfps (mb: %lld) core%d op_mode%d\n",
+			mfc_dev_info("-ctx[%d] %s %s %s %dx%d %lufps (mb: %lu) core%d op_mode%d\n",
 					dev->ctx[i]->num,
 					dev->ctx[i]->type == MFCINST_DECODER ? "DEC" : "ENC",
 					dev->ctx[i]->src_fmt->name,
@@ -1116,7 +1116,7 @@ static int __mfc_tmu_notifier(struct notifier_block *nb, unsigned long state,
 			mfc_dev_err("[TMU] THROTTLING: Wrong %d FPS\n", fps);
 		}
 	} else {
-		mfc_dev_err("[TMU] Wrong TMU state %d\n", state);
+		mfc_dev_err("[TMU] Wrong TMU state %lu\n", state);
 	}
 
 	return 0;

@@ -2813,7 +2813,7 @@ static int himax_fw_update_from_storage(bool signing, const char *file_path)
 	}
 
 	fsize = firmware->size;
-	input_err(true, private_ts->dev, "%s %s: fsize:%d\n", HIMAX_LOG_TAG, __func__, fsize);
+	input_err(true, private_ts->dev, "%s %s: fsize:%ld\n", HIMAX_LOG_TAG, __func__, fsize);
 	if (signing) {
 		spu_fw_size = fsize;
 		/* name 3, digest 32, signature 512 */

@@ -34,7 +34,7 @@ void TIME_STR(unsigned int index)
 
 void TIME_END(unsigned int index, const char *name)
 {
-	info("TIME(%s) : %ld us\n", name, PABLO_KTIME_US_DELTA_NOW(itime[index]));
+	info("TIME(%s) : %lld us\n", name, PABLO_KTIME_US_DELTA_NOW(itime[index]));
 }
 
 void is_jitter(u64 timestamp)

@@ -1278,7 +1278,7 @@ int is_dual_cal_read_firmware(struct device *dev, char *path, char *name, int of
 
 	/* Cal data save */
 	memcpy(dual_cal_data, (char *)bin.data, bin.size);
-	info("%s cal data copy size:%d bytes", __func__, bin.size);
+	info("%s cal data copy size:%zu bytes", __func__, bin.size);
 
 p_err:
 	release_binary(&bin);

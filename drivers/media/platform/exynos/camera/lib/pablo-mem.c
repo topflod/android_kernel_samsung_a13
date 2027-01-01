@@ -766,7 +766,7 @@ void is_subbuf_prepare(struct is_sub_dma_buf *buf, struct v4l2_plane *plane,
 				buf->sgt[i] = dma_buf_map_attachment_unlocked(buf->atch[i],
 					DMA_BIDIRECTIONAL);
 				if (IS_ERR(buf->sgt[i])) {
-					err("[V%d][P%d]Failed to get sgt. ret %d (retry:%ld)",
+					err("[V%d][P%d]Failed to get sgt. ret %ld (retry:%u)",
 						buf->vid, i,  PTR_ERR(buf->sgt[i]), retry);
 					retry++;
 					if (retry >= retry_max)
@@ -818,7 +818,7 @@ long is_subbuf_dvmap(struct is_sub_dma_buf *buf)
 
 	for (p = 0; p < num_planes; p++) {
 		if (!buf->sgt[p]) {
-			err("[N%d][P%d]Invalid sgt 0x%llx fd %d",
+			err("[N%d][P%d]Invalid sgt %p fd %d",
 				buf->vid, p,
 				buf->sgt[p],
 				buf->buf_fd[p]);
@@ -1017,7 +1017,7 @@ static void pablo_mem_sync(struct is_priv_buf *pbuf, off_t offset, size_t size,
 	}
 
 	for_each_sg(pbuf->sgt->sgl, sg, pbuf->sgt->orig_nents, i) {
-		dbg_mem(2, "[I:%d] size_offset: %d, sg->length:%d",
+		dbg_mem(2, "[I:%d] size_offset: %lu, sg->length:%d",
 					i, size_offset, sg->length);
 
 		if (size_offset + sg->length >= offset) {
@@ -1042,13 +1042,13 @@ static void pablo_mem_sync(struct is_priv_buf *pbuf, off_t offset, size_t size,
 			remained_size -= actual_size;
 
 			if (actual_size > sg->length) {
-				warn("%s, actual_size %d > sg->length %d", __func__,
+				warn("%s, actual_size %zu > sg->length %d", __func__,
 								actual_size, sg->length);
 				actual_offset = size_offset;
 				actual_size = sg->length;
 			}
 
-			dbg_mem(2, "[I:%d] do cache ops(actual_offset:%d, actual_size:%d)",
+			dbg_mem(2, "[I:%d] do cache ops(actual_offset:%lu, actual_size:%zu)",
 					i, actual_offset, actual_size);
 
 			if (secure){
@@ -1524,31 +1524,31 @@ void is_mem_check_stats(struct is_mem *mem)
 		dev_err(mem->dev,
 			"counters for memory OPs unbalanced!\n");
 		dev_err(mem->dev,
-			"\tplane_kmap: %ld, plane_kunmap: %ld\n",
+			"\tplane_kmap: %d, plane_kunmap: %d\n",
 			atomic_read(&mem->stats->cnt_plane_kmap),
 			atomic_read(&mem->stats->cnt_plane_kunmap));
 		dev_err(mem->dev,
-			"\tbuf_remap: %ld, buf_unremap: %ld\n",
+			"\tbuf_remap: %d, buf_unremap: %d\n",
 			atomic_read(&mem->stats->cnt_buf_remap),
 			atomic_read(&mem->stats->cnt_buf_unremap));
 		dev_err(mem->dev,
-			"\tdbuf_prepare: %ld, dbuf_finish: %ld\n",
+			"\tdbuf_prepare: %d, dbuf_finish: %d\n",
 			atomic_read(&mem->stats->cnt_dbuf_prepare),
 			atomic_read(&mem->stats->cnt_dbuf_finish));
 		dev_err(mem->dev,
-			"\tdbuf_map: %ld, dbuf_unmap: %ld\n",
+			"\tdbuf_map: %d, dbuf_unmap: %d\n",
 			atomic_read(&mem->stats->cnt_dbuf_map),
 			atomic_read(&mem->stats->cnt_dbuf_unmap));
 		dev_err(mem->dev,
-			"\tdbuf_kmap: %ld, dbuf_kunmap: %ld\n",
+			"\tdbuf_kmap: %d, dbuf_kunmap: %d\n",
 			atomic_read(&mem->stats->cnt_dbuf_kmap),
 			atomic_read(&mem->stats->cnt_dbuf_kunmap));
 		dev_err(mem->dev,
-			"\tsubbuf_prepare: %ld, subbuf_finish: %ld\n",
+			"\tsubbuf_prepare: %d, subbuf_finish: %d\n",
 			atomic_read(&mem->stats->cnt_subbuf_prepare),
 			atomic_read(&mem->stats->cnt_subbuf_finish));
 		dev_err(mem->dev,
-			"\tsubbuf_kvmap: %ld, subbuf_kunmap: %ld\n",
+			"\tsubbuf_kvmap: %d, subbuf_kunmap: %d\n",
 			atomic_read(&mem->stats->cnt_subbuf_kvmap),
 			atomic_read(&mem->stats->cnt_subbuf_kunmap));
 	}

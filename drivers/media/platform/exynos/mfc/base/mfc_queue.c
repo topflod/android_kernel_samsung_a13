@@ -322,7 +322,7 @@ struct mfc_buf *mfc_get_move_buf_ino(struct mfc_ctx *ctx, struct mfc_buf_queue *
 
 	spin_lock_irqsave(&ctx->buf_queue_lock, flags);
 
-	mfc_debug(4, "Looking for this ino: %d\n", i_ino);
+	mfc_debug(4, "Looking for this ino: %lu\n", i_ino);
 	list_for_each_entry(mfc_buf, &from_queue->head, list) {
 		if (mfc_buf->i_ino == i_ino) {
 			list_del(&mfc_buf->list);
@@ -429,7 +429,7 @@ struct mfc_buf *mfc_find_buf_ino(struct mfc_ctx *ctx, struct mfc_buf_queue *queu
 	mfc_debug(4, "Looking for this inode: %d\n", i_ino);
 	list_for_each_entry(mfc_buf, &queue->head, list) {
 		mb_ino = mfc_buf->i_ino;
-		mfc_debug(4, "inode: %ld, addr[0]: 0x%08llx\n", mb_ino, mfc_buf->addr[0][0]);
+		mfc_debug(4, "inode: %d, addr[0]: 0x%08llx\n", mb_ino, mfc_buf->addr[0][0]);
 		if (i_ino == mb_ino) {
 			spin_unlock_irqrestore(&ctx->buf_queue_lock, flags);
 			return mfc_buf;

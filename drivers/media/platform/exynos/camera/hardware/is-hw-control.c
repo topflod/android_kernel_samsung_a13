@@ -178,7 +178,7 @@ void _is_hw_frame_dbg_trace(struct is_hw_ip *hw_ip, u32 fcount, u32 dbg_pts)
 		break;
 	default:
 		merr_hw("%s: Invalid event (%d)\n",
-			hw_ip->instance, __func__, dbg_pts);
+			atomic_read(&hw_ip->instance), __func__, dbg_pts);
 		break;
 	}
 

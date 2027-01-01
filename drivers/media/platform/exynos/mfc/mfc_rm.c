@@ -648,7 +648,7 @@ void __mfc_rm_migrate_all_to_one_core(struct mfc_dev *dev)
 
 	for (i = 0; i < dev->num_core; i++) {
 		total_load[i] = dev->core[i]->total_mb * 100 / dev->core[i]->core_pdata->max_mb;
-		mfc_dev_debug(3, "[RMLB] core-%d total load: %d%% (mb: %lld)\n",
+		mfc_dev_debug(3, "[RMLB] core-%d total load: %d%% (mb: %lu)\n",
 				i, total_load[i], dev->core[i]->total_mb);
 		dev->core[i]->total_mb = 0;
 	}
@@ -661,14 +661,14 @@ void __mfc_rm_migrate_all_to_one_core(struct mfc_dev *dev)
 		if (tmp_ctx->op_core_num[MFC_CORE_MAIN] != core_num) {
 			mfc_dev_debug(3, "[RMLB] ctx[%d] move to core-%d\n",
 					tmp_ctx->num, core_num);
-			MFC_TRACE_RM("[c:%d] move to core-%d (mb: %lld)\n",
+			MFC_TRACE_RM("[c:%d] move to core-%d (mb: %lu)\n",
 					tmp_ctx->num, core_num, tmp_ctx->weighted_mb);
 			dev->core[core_num]->total_mb += tmp_ctx->weighted_mb;
 			tmp_ctx->move_core_num[MFC_CORE_MAIN] = core_num;
 			dev->move_ctx[dev->move_ctx_cnt++] = tmp_ctx;
 		} else {
 			core_num = tmp_ctx->op_core_num[MFC_CORE_MAIN];
-			mfc_dev_debug(3, "[RMLB] ctx[%d] keep core%d (mb: %lld)\n",
+			mfc_dev_debug(3, "[RMLB] ctx[%d] keep core%d (mb: %lu)\n",
 					tmp_ctx->num, core_num, tmp_ctx->weighted_mb);
 			dev->core[core_num]->total_mb += tmp_ctx->weighted_mb;
 		}
@@ -1262,7 +1262,7 @@ void mfc_rm_load_balancing(struct mfc_ctx *ctx, int load_add)
 	/* For debugging */
 	mfc_debug(3, "[RMLB] ===================ctx list===================\n");
 	list_for_each_entry(tmp_ctx, &dev->ctx_list, list)
-		mfc_debug(3, "[RMLB] MFC-%d) ctx[%d] %s %dx%d %dfps %s, load: %d%%, op_core_type: %d, op_mode: %d(stream: %d)\n",
+		mfc_debug(3, "[RMLB] MFC-%d) ctx[%d] %s %dx%d %lufps %s, load: %d%%, op_core_type: %d, op_mode: %d(stream: %d)\n",
 				tmp_ctx->op_core_num[MFC_CORE_MAIN], tmp_ctx->num,
 				tmp_ctx->type == MFCINST_DECODER ? "DEC" : "ENC",
 				tmp_ctx->crop_width, tmp_ctx->crop_height,
@@ -1272,7 +1272,7 @@ void mfc_rm_load_balancing(struct mfc_ctx *ctx, int load_add)
 				tmp_ctx->stream_op_mode);
 	mfc_debug(3, "[RMLB] >>>> core balance %d%%\n", pdata->core_balance);
 	for (i = 0; i < dev->num_core; i++)
-		mfc_debug(3, "[RMLB] >> MFC-%d total load: %d%%\n", i,
+		mfc_debug(3, "[RMLB] >> MFC-%d total load: %lu%%\n", i,
 				dev->core[i]->total_mb * 100 / dev->core[i]->core_pdata->max_mb);
 	mfc_debug(3, "[RMLB] ==============================================\n");
 
@@ -2075,7 +2075,7 @@ void mfc_rm_update_real_time(struct mfc_ctx *ctx)
 		}
 	}
 
-	mfc_debug(2, "[PRIO] update real time: %d, operating frame rate: %d, prio: %d\n",
+	mfc_debug(2, "[PRIO] update real time: %d, operating frame rate: %lu, prio: %d\n",
 			ctx->rt, ctx->operating_framerate, ctx->prio);
 
 }

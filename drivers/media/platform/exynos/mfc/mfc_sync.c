@@ -515,7 +515,7 @@ static int __mfc_ctx_ready_set_bit(struct mfc_core_ctx *core_ctx,
 		u64 ktime = ktime_get_ns();
 		if ((ctx->boosting_time <= ktime) ||
 			(ctx->boosting_time - ktime) < MFC_BOOST_OFF_TIME) {
-			mfc_debug(2, "[BOOST] seeking booster terminated %ld.%06ld\n",
+			mfc_debug(2, "[BOOST] seeking booster terminated %llu.%06llu\n",
 				(ktime / NSEC_PER_SEC),
 				(ktime - ((ktime / NSEC_PER_SEC) * NSEC_PER_SEC)) / NSEC_PER_USEC);
 

@@ -104,7 +104,7 @@ static ssize_t show_resi_table(struct kobject *k, char *buf)
 
 	ret += sprintf(buf + ret, "         Freq     Resi(us)\n");
 	for (idx = 0; idx < table->nr_state; idx++)
-		ret += sprintf(buf + ret, "lv%2d: %8d %6d us\n", idx,
+		ret += sprintf(buf + ret, "lv%2d: %8d %6ld us\n", idx,
 			table->states[idx].freq,
 			table->states[idx].resi / NSEC_PER_USEC);
 	return ret;

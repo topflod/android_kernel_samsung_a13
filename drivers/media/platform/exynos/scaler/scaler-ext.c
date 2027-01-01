@@ -150,13 +150,13 @@ static void sc_ext_show_task_dma(struct sc_ext_buf *buf, char *str)
 
 	pr_info("  - [%s] buffer\n", str);
 	for (i = 0; i < buf->count; i++)
-		pr_info("   Plane[%d] addr = (base %pad + offset %#lx)\n",
+		pr_info("   Plane[%d] addr = (base %pad + offset %#x)\n",
 				i, &buf->dma[i].dma_addr, buf->dma[i].offset);
 }
 
 static void sc_ext_show_task_buf(struct sc_ext_task_data *data, int index)
 {
-	pr_info(" = task %#d =\n", index);
+	pr_info(" = task %d =\n", index);
 	sc_ext_show_task_dma(&data->buf[MSCL_SRC], "SRC");
 	sc_ext_show_task_dma(&data->buf[MSCL_DST], "DST");
 }
@@ -172,7 +172,7 @@ static void sc_ext_show_all_task_buf(struct sc_ext_task *task)
 
 static void sc_ext_show_task_data(struct sc_ext_task_data *data, int index)
 {
-	pr_info(" = task %#d =\n", index);
+	pr_info(" = task %d =\n", index);
 
 	show_task_cmd(data->cmd);
 	sc_ext_show_task_dma(&data->buf[MSCL_SRC], "SRC");

@@ -280,7 +280,7 @@ int is_dvfs_sel_static(struct is_device_ischain *device)
 	resol = is_get_target_resol(device);
 #endif
 
-	dbg_dvfs(1, "pos(%d), res(%d), fps(%d), sc(%d, %d), map(%d), dual(%d, %d, %d, %d, %d)(%d), setfile(%d)\n",
+	dbg_dvfs(1, "pos(%d), res(%d), fps(%d), sc(%d, %d), map(%lu), dual(%d, %d, %d, %d, %d)(%d), setfile(%d)\n",
 		device,	position, resol, fps, stream_cnt, streaming_cnt, sensor_map,
 		dual_info->max_fps[SENSOR_POSITION_REAR],
 		dual_info->max_fps[SENSOR_POSITION_REAR2],

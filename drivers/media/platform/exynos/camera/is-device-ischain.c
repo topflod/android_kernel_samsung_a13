@@ -3244,7 +3244,7 @@ static int is_ischain_init_wrap(struct is_device_ischain *device,
 			set_bit(IS_ISCHAIN_REPROCESSING, &device->state);
 
 			if (!test_bit(IS_SENSOR_S_CONFIG, &sensor->state)) {
-				merr("[SS%d]invalid sensor state(%x)", device,
+				merr("[SS%d]invalid sensor state(%lx)", device,
 						sensor->device_id, sensor->state);
 				ret = -EINVAL;
 				goto p_err;

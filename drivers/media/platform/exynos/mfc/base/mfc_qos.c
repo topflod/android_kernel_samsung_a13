@@ -296,14 +296,14 @@ static unsigned long __mfc_qos_get_fps_by_timestamp(struct mfc_ctx *ctx,
 		/* Debug info */
 		mfc_ctx_info("=================[%s%s][TS]===================\n",
 				(type & 0x1) ? "SRC" : "DST", (type & 0x2) ? "_Q" : "");
-		mfc_ctx_info("[%s%s][TS] New timestamp = %ld.%06ld, count = %d\n",
+		mfc_ctx_info("[%s%s][TS] New timestamp = %lld.%06ld, count = %d\n",
 			(type & 0x1) ? "SRC" : "DST",
 			(type & 0x2) ? "_Q" : "",
 			time->tv_sec, time->tv_nsec, ts->ts_count);
 
 		index = 0;
 		list_for_each_entry(temp_ts, &ts->ts_list, list) {
-			mfc_ctx_info("[%s%s][TS] [%d] timestamp [i:%d]: %ld.%06ld\n",
+			mfc_ctx_info("[%s%s][TS] [%d] timestamp [i:%d]: %lld.%06ld\n",
 					(type & 0x1) ? "SRC" : "DST",
 					(type & 0x2) ? "_Q" : "",
 					index, temp_ts->index,
@@ -423,7 +423,7 @@ static bool __mfc_qos_update_boost_mode(struct mfc_ctx *ctx, unsigned long frame
 
 	/* 2) check started boosting period */
 	if (ctx->boosting_time && (ktime < ctx->boosting_time)) {
-		mfc_debug(4, "[BOOST] seeking booster on-going %ld.%06ld until %ld.%06ld\n",
+		mfc_debug(4, "[BOOST] seeking booster on-going %llu.%06llu until %llu.%06llu\n",
 			(ktime / NSEC_PER_SEC),
 			(ktime - ((ktime / NSEC_PER_SEC) * NSEC_PER_SEC)) / NSEC_PER_USEC,
 			(ctx->boosting_time / NSEC_PER_SEC),
@@ -441,7 +441,7 @@ static bool __mfc_qos_update_boost_mode(struct mfc_ctx *ctx, unsigned long frame
 		if (ctx->dev->debugfs.boost_time)
 			duration = ctx->dev->debugfs.boost_time * NSEC_PER_MSEC;
 		ctx->boosting_time = ktime + duration;
-		mfc_debug(2, "[BOOST] seeking booster start %ld.%06ld ~ %ld.%06ld (during %dms)\n",
+		mfc_debug(2, "[BOOST] seeking booster start %llu.%06llu ~ %llu.%06llu (during %llums)\n",
 			(ktime / NSEC_PER_SEC),
 			(ktime - ((ktime / NSEC_PER_SEC) * NSEC_PER_SEC)) / NSEC_PER_USEC,
 			(ctx->boosting_time / NSEC_PER_SEC),
@@ -452,7 +452,7 @@ static bool __mfc_qos_update_boost_mode(struct mfc_ctx *ctx, unsigned long frame
 
 	/* 4) boosting end */
 	if (ctx->boosting_time)
-		mfc_debug(2, "[BOOST] seeking booster terminated %ld.%06ld\n",
+		mfc_debug(2, "[BOOST] seeking booster terminated %llu.%06llu\n",
 			(ktime / NSEC_PER_SEC),
 			(ktime - ((ktime / NSEC_PER_SEC) * NSEC_PER_SEC)) / NSEC_PER_USEC);
 

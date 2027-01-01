@@ -98,7 +98,7 @@ static void sensor_gc02m1_cis_data_calculation(const struct sensor_pll_info_comp
 
 	/* 3. FPS calculation */
 	frame_rate = vt_pix_clk_hz / (pll_info->frame_length_lines * pll_info->line_length_pck);
-	dbg_sensor(2, "frame_rate (%d) = vt_pix_clk_hz(%lld) / "
+	dbg_sensor(2, "frame_rate (%d) = vt_pix_clk_hz(%u) / "
 		KERN_CONT "(pll_info->frame_length_lines(%d) * pll_info->line_length_pck(%d))\n",
 		frame_rate, vt_pix_clk_hz, pll_info->frame_length_lines, pll_info->line_length_pck);
 
@@ -834,7 +834,7 @@ int sensor_gc02m1_cis_get_min_exposure_time(struct v4l2_subdev *subdev, u32 *min
 
 	vt_pix_clk_freq_khz = cis_data->pclk / 1000;
 	if (vt_pix_clk_freq_khz == 0) {
-		pr_err("[MOD:D:%d] %s, Invalid vt_pix_clk_freq_khz(%d)\n", cis->id, __func__, vt_pix_clk_freq_khz);
+		pr_err("[MOD:D:%d] %s, Invalid vt_pix_clk_freq_khz(%llu)\n", cis->id, __func__, vt_pix_clk_freq_khz);
 		goto p_err;
 	}
 	line_length_pck = cis_data->line_length_pck;
@@ -886,7 +886,7 @@ int sensor_gc02m1_cis_get_max_exposure_time(struct v4l2_subdev *subdev, u32 *max
 
 	vt_pix_clk_freq_khz = cis_data->pclk / 1000;
 	if (vt_pix_clk_freq_khz == 0) {
-		pr_err("[MOD:D:%d] %s, Invalid vt_pix_clk_freq_khz(%d)\n", cis->id, __func__, vt_pix_clk_freq_khz);
+		pr_err("[MOD:D:%d] %s, Invalid vt_pix_clk_freq_khz(%llu)\n", cis->id, __func__, vt_pix_clk_freq_khz);
 		goto p_err;
 	}
 	line_length_pck = cis_data->line_length_pck;
@@ -1041,7 +1041,7 @@ int sensor_gc02m1_cis_set_frame_duration(struct v4l2_subdev *subdev, u32 frame_d
 		frame_length_lines = 0x3ffc;
 	}
 
-	dbg_sensor(2, "[MOD:D:%d] %s, vt_pix_clk_freq_khz(%#x) frame_duration = %d us,"
+	dbg_sensor(2, "[MOD:D:%d] %s, vt_pix_clk_freq_khz(%#llx) frame_duration = %d us,"
 		KERN_CONT "line_length_pck(%#x), frame_length_lines(%#x)\n",
 		cis->id, __func__, vt_pix_clk_freq_khz, frame_duration, line_length_pck, frame_length_lines);
 
@@ -1796,7 +1796,7 @@ int sensor_gc02m1_cis_set_totalgain(struct v4l2_subdev *subdev, struct ae_param 
 	line_length_pck = cis_data->line_length_pck;
 	min_fine_int = cis_data->min_fine_integration_time;
 
-	dbg_sensor(2, "[MOD:D:%d] %s, vt_pix_clk_freq_khz (%d), line_length_pck(%d), min_fine_int (%d)\n",
+	dbg_sensor(2, "[MOD:D:%d] %s, vt_pix_clk_freq_khz (%llu), line_length_pck(%d), min_fine_int (%d)\n",
 		cis->id, __func__, vt_pix_clk_freq_khz, line_length_pck, min_fine_int);
 
 	origin_exp = (u16)(((target_exposure->long_val * vt_pix_clk_freq_khz) - min_fine_int) / (line_length_pck * 1000));

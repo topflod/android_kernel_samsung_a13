@@ -133,7 +133,7 @@ static void abox_log_copy(const char *log_src, size_t copy_size)
 	size_t left_size = 0;
 
 	if (copy_size > ABOXLOG_BUFF_SIZE) {
-		pr_err("%s copy_size(%u) exceeds buffer.\n",
+		pr_err("%s copy_size(%zu) exceeds buffer.\n",
 			__func__, copy_size);
 		return;
 	}

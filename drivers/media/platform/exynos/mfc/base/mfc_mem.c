@@ -663,7 +663,7 @@ void mfc_check_iova(struct mfc_dev *dev)
 	else
 		dev->skip_lazy_unmap = 0;
 
-	mfc_dev_debug(2, "[LAZY_UNMAP] Now the IOVA for DPB is %d/%dMB, LAZY_UNMAP %s\n",
+	mfc_dev_debug(2, "[LAZY_UNMAP] Now the IOVA for DPB is %lu/%dMB, LAZY_UNMAP %s\n",
 			total_iova / 1024, pdata->iova_threshold,
 			dev->skip_lazy_unmap ? "disable" : "enable");
 }
@@ -690,14 +690,14 @@ int mfc_get_iovmm_from_fd(struct mfc_ctx *ctx, struct mfc_special_buf *special_b
 
 	special_buf->sgt = dma_buf_map_attachment_unlocked(special_buf->attachment, DMA_BIDIRECTIONAL);
 	if (IS_ERR(special_buf->sgt)) {
-		mfc_ctx_err("[IOVMM] Failed to get sgt (err %ld)\n", special_buf->sgt);
+		mfc_ctx_err("[IOVMM] Failed to get sgt (err %ld)\n", PTR_ERR(special_buf->sgt));
 		special_buf->sgt = NULL;
 		goto err_iovmm;
 	}
 
 	special_buf->daddr = sg_dma_address(special_buf->sgt->sgl);
 	if (IS_ERR_VALUE(special_buf->daddr)) {
-		mfc_ctx_err("[IOVMM] Failed to get iova (err 0x%p)\n", special_buf->daddr);
+		mfc_ctx_err("[IOVMM] Failed to get iova (err 0x%llx)\n", special_buf->daddr);
 		special_buf->daddr = 0;
 		goto err_iovmm;
 	}

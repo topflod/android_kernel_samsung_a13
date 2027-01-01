@@ -361,7 +361,7 @@ void mfc_dump_state(struct mfc_dev *dev)
 	int i;
 
 	mfc_dev_err("-----------dumping MFC device info-----------\n");
-	mfc_dev_err("options debug_level:%d, debug_mode:%d (%d), perf_boost:%d, wait_fw_status %d, multi_core_bits: %#llx\n",
+	mfc_dev_err("options debug_level:%d, debug_mode:%d (%d), perf_boost:%d, wait_fw_status %d, multi_core_bits: %#lx\n",
 			dev->debugfs.debug_level, dev->pdata->debug_mode, dev->debugfs.debug_mode_en,
 			dev->debugfs.perf_boost_mode, dev->pdata->wait_fw_status.support,
 			dev->multi_core_inst_bits);

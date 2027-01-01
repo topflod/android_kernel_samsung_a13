@@ -73,7 +73,7 @@ static void adc_start(struct aud3004x_jack *jackdet)
 	jackdet->jack_adc_iio = iio_channel_get_all(jackdet->p_aud3004x->dev);
 
 	if (IS_ERR(jackdet->jack_adc_iio))
-		dev_err(jackdet->p_aud3004x->dev, "%s call, cannot get adc pin %d\n",
+		dev_err(jackdet->p_aud3004x->dev, "%s call, cannot get adc pin %ld\n",
 				__func__, PTR_ERR(jackdet->jack_adc_iio));
 }
 

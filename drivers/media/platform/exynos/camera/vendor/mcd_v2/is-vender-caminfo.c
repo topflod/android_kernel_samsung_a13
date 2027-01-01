@@ -378,7 +378,7 @@ static int is_vender_caminfo_sec2lsi_cmd_get_module_info(void __user *user_data)
 			ret = -EINVAL;
 			goto EXIT;
 		}
-		info("%s : mdinfo size:%u, mdinfo addre:%x", __func__, SEC2LSI_MODULE_INFO_SIZE, caminfo.mdInfo);
+		info("%s : mdinfo size:%u, mdinfo addre:%pK", __func__, SEC2LSI_MODULE_INFO_SIZE, caminfo.mdInfo);
 	} else {
 		info("%s already did for ROM_[%d]", __func__, caminfo.camID);
 	}
@@ -496,7 +496,7 @@ static int is_vender_caminfo_sec2lsi_cmd_get_buff(void __user *user_data)
 			ret = -EINVAL;
 			goto EXIT;
 		}
-		info("%s : awb size:%u, lsc size:%u, secBuf addre:%x", __func__,
+		info("%s : awb size:%u, lsc size:%u, secBuf addre:%pK", __func__,
 			caminfo.awb_size, caminfo.lsc_size, caminfo.secBuf);
 	} else {
 		info("%s already did for ROM_[%d]", __func__, caminfo.camID);
@@ -637,7 +637,7 @@ static int is_vender_caminfo_sec2lsi_cmd_set_buff(void __user *user_data)
 		} else {
 			info("%s sensor %d does not have shading info", __func__, caminfo.camID);
 		}
-		info("%s : awb size:%u, lsc size:%u, secBuf addre:%x", __func__, caminfo.awb_size,
+		info("%s : awb size:%u, lsc size:%u, secBuf addre:%pK", __func__, caminfo.awb_size,
 			caminfo.lsc_size, caminfo.lsiBuf);
 
 		if (standard_cal_data->rom_factory_start_addr > 0) {
@@ -728,7 +728,7 @@ static long is_vender_caminfo_ioctl(struct file *file, unsigned int cmd, unsigne
 	mutex_lock(&p_vender_caminfo->mlock);
 
 	if (cmd != IS_CAMINFO_IOCTL_COMMAND) {
-		err("%s : not support cmd:%x, arg:%x", __func__, cmd, arg);
+		err("%s : not support cmd:%x, arg:%lx", __func__, cmd, arg);
 		ret = -EINVAL;
 		goto EXIT;
 	}
@@ -770,7 +770,7 @@ static long is_vender_caminfo_ioctl(struct file *file, unsigned int cmd, unsigne
 		break;
 #endif
 	default:
-		err("%s : not support cmd number:%u, arg:%x", __func__, ioctl_cmd.cmd, arg);
+		err("%s : not support cmd number:%u, arg:%lx", __func__, ioctl_cmd.cmd, arg);
 		ret = -EINVAL;
 		break;
 	}
