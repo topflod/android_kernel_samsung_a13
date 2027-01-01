@@ -205,6 +205,10 @@ static int init_sdg_bdev(void)
 
 	pr_debug("%s: start\n", __func__);
 
+	/* no sec_debug node on this device, so no debug partition to read */
+	if (!bdev_path)
+		return -ENODEV;
+
 	/* only read from; 6.12 has no name_to_dev_t() for a second try */
 	bdev = bdev_file_open_by_path(bdev_path, BLK_OPEN_READ, NULL, NULL);
 	if (IS_ERR(bdev)) {
