@@ -3778,6 +3778,7 @@
 
 		__overlay__ {
 			memory-region = <0x42>;
+			samsung,iommu-identity-map = <0x00 0xfa000000 0xd00000>;
 		};
 	};
 
