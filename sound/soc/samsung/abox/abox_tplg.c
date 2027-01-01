@@ -125,14 +125,19 @@ static struct abox_tplg_firmware abox_tplg_fw[] = {
 
 static struct abox_tplg_kcontrol_data *abox_tplg_find_kcontrol_data(const char *name)
 {
-	struct abox_tplg_kcontrol_data *kdata;
+	struct abox_tplg_kcontrol_data *kdata, *ret = NULL;
 
+	/* as the A18: the list is walked under the lock its adds take */
+	mutex_lock(&kcontrol_mutex);
 	list_for_each_entry(kdata, &kcontrol_list, list) {
-		if (!strcmp(kdata->hdr->name, name))
-			return kdata;
+		if (!strcmp(kdata->hdr->name, name)) {
+			ret = kdata;
+			break;
+		}
 	}
+	mutex_unlock(&kcontrol_mutex);
 
-	return NULL;
+	return ret;
 }
 
 static struct snd_kcontrol *abox_tplg_get_kcontrol(struct abox_tplg_kcontrol_data *kdata)
@@ -1747,7 +1752,9 @@ static int abox_tplg_control_load_pipeline(struct snd_soc_component *cmpnt,
 				ret);
 		return ret;
 	}
+	mutex_lock(&kcontrol_mutex);
 	list_add_tail(&kdata->list, &kcontrol_list);
+	mutex_unlock(&kcontrol_mutex);
 
 	return 0;
 }

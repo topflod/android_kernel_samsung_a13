@@ -2680,10 +2680,13 @@ int abox_add_extra_firmware(struct device *dev,
 	efw = abox_get_extra_firmware(data, idx);
 	if (efw) {
 		abox_info(dev, "update firmware: %s\n", name);
+		/* as the A18: load and download read these under efw->lock */
+		mutex_lock(&efw->lock);
 		strscpy(efw->name, name, sizeof(efw->name));
 		efw->area = area;
 		efw->offset = offset;
 		efw->changeable = changeable;
+		mutex_unlock(&efw->lock);
 		return 0;
 	}
 
