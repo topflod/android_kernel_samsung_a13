@@ -4906,6 +4906,9 @@
 				gc02m1_avdd-supply = <0x50>;
 				gc02m1_dvdd-supply = <0xffffffff 0x06 0x01>;
 				status = "okay";
+				rom_type = <0x03>;
+				rom_id = <0x02>;
+				rom_cal_index = <0x00>;
 				pinctrl-names = "pin0\0pin1\0pin2\0release";
 				pinctrl-0;
 				pinctrl-1 = <0xffffffff>;
@@ -5217,6 +5220,9 @@
 				gc02m1_macro_avdd-supply = <0x50>;
 				gc02m1_macro_dvdd-supply = <0xffffffff 0x06 0x01>;
 				status = "okay";
+				rom_type = <0x02>;
+				rom_id = <0x06>;
+				rom_cal_index = <0x00>;
 				pinctrl-names = "pin0\0pin1\0pin2\0release";
 				pinctrl-0;
 				pinctrl-1 = <0xffffffff>;
@@ -5537,6 +5543,9 @@
 				gc5035_avdd-supply = <0x51>;
 				gc5035_dvdd-supply = <0x52>;
 				status = "okay";
+				rom_type = <0x03>;
+				rom_id = <0x04>;
+				rom_cal_index = <0x00>;
 				pinctrl-names = "pin0\0pin1\0pin2\0release";
 				pinctrl-0;
 				pinctrl-1 = <0xffffffff>;
@@ -5877,6 +5886,9 @@
 				gc08a3_avdd-supply = <0x53>;
 				gc08a3_dvdd-supply = <0x54>;
 				status = "okay";
+				rom_type = <0x03>;
+				rom_id = <0x01>;
+				rom_cal_index = <0x00>;
 				pinctrl-names = "pin0\0pin1\0pin2\0release";
 				pinctrl-0;
 				pinctrl-1 = <0xffffffff>;
