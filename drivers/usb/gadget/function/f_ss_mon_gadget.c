@@ -628,6 +628,16 @@ void make_suspend_current_event(void)
 		return;
 
 	if (g_ss_monitor->ss_monitor && g_ss_monitor->ss_monitor->is_bind) {
+		struct usb_configuration *c = g_ss_monitor->ss_monitor->function.config;
+
+		/*
+		 * As on the A18: 2 mA is also asked for on a resume before the
+		 * PC has set a configuration, and by a configuration without
+		 * MaxPower. Only a gadget that is really suspended gets the
+		 * suspend charging current.
+		 */
+		if (!c || !c->cdev || !c->cdev->suspended)
+			return;
 		g_ss_monitor->ss_monitor->vbus_current = USB_CURRENT_SUSPENDED;
 		schedule_work(&g_ss_monitor->ss_monitor->set_vbus_current_work);
 	}
