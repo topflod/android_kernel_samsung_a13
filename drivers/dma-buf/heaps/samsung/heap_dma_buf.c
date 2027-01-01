@@ -111,10 +111,19 @@ static struct dma_iovm_map *dma_find_iovm_map(struct dma_buf_attachment *a)
 		 * Condition to re-use iovm_map:
 		 *
 		 * The same iommu domain.
+		 * The same dma mask.
 		 * The same attribute, which is related to dma buffer.
 		 * The same device coherency if cached buffer
 		 */
 		if (iommu_get_domain_for_dev(iovm_map->dev) != iommu_get_domain_for_dev(a->dev))
+			continue;
+
+		/*
+		 * As the A18: devices without an IOMMU all have a NULL domain, so a
+		 * device with a 32-bit mask could get an address mapped for one
+		 * with a wider mask.
+		 */
+		if (dma_get_mask(iovm_map->dev) != dma_get_mask(a->dev))
 			continue;
 
 		if (DMA_MAP_ATTRS(iovm_map->attrs) != attrs)
