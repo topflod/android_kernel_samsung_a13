@@ -750,6 +750,9 @@ static void cmd_crash_reset_handler(struct mem_link_device *mld)
 	mif_err("%s<-%s: ERR! CP_CRASH_RESET\n", ld->name, mc->name);
 
 	shmem_handle_cp_crash(mld, STATE_CRASH_RESET);
+
+	/* as on the A18: a start that waits for PHONE_START ends now */
+	complete_all(&mc->init_cmpl);
 }
 
 static void cmd_crash_exit_handler(struct mem_link_device *mld)

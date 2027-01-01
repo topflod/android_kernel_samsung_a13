@@ -667,6 +667,13 @@ static int complete_normal_boot(struct modem_ctl *mc)
 		goto exit;
 	}
 
+	/* CP_CRASH_RESET completes it too: that start failed */
+	if (mc->mdm_data->mld->state != LINK_STATE_IPC) {
+		mif_err("CP crashed while starting\n");
+		err = -EIO;
+		goto exit;
+	}
+
 	err = modem_ctrl_check_offset_data(mc);
 	if (err) {
 		mif_err("modem_ctrl_check_offset_data() error:%d\n", err);
