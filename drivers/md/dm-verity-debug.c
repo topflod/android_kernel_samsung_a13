@@ -71,7 +71,8 @@ int get_dmv_ctr_cnt(void){
     return 0;
 }
 
-static void add_dmv_ctr_entry(char* dev_name){
+/* its callers are commented out below */
+static void __maybe_unused add_dmv_ctr_entry(char* dev_name){
     int idx = get_dmv_ctr_cnt();
 
     if(!empty_b_info() && idx < MAX_DEV_LIST){

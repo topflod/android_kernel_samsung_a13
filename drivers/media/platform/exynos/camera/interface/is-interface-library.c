@@ -2575,8 +2575,8 @@ int __nocfi is_load_ddk_bin(int loadType)
 	bin_size = DDK_LIB_SIZE;
 #endif
 
-	ulong lib_vra = VRA_LIB_ADDR;
 #if !IS_ENABLED(CONFIG_DISABLE_CAMERA_MEM_ATTR)
+	ulong lib_vra = VRA_LIB_ADDR;
 	struct is_memory_attribute memory_attribute[] = {
 		{__pgprot(PTE_RDONLY), PFN_UP(LIB_VRA_CODE_SIZE), lib_vra},
 		{__pgprot(PTE_RDONLY), PFN_UP(LIB_ISP_CODE_SIZE), lib_isp}

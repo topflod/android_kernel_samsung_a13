@@ -664,8 +664,10 @@ static void simulate_TASK_HARD_LATENCY(char **argv, int argc)
 
 	if (argc) {
 		cpu = str_to_num(argv[0]);
-		if (argc >= 2)
-			kstrtoul(argv[1], 10, &sec_latency);
+		if (argc >= 2 && kstrtoul(argv[1], 10, &sec_latency)) {
+			pr_crit("%s: bad latency %s\n", __func__, argv[1]);
+			return;
+		}
 	}
 
 	if (!argc || cpu < 0 || cpu >= num_possible_cpus()) {
@@ -691,8 +693,10 @@ static void simulate_IRQ_HARD_LATENCY(char **argv, int argc)
 
 	if (argc) {
 		cpu = str_to_num(argv[0]);
-		if (argc == 2)
-			kstrtoul(argv[1], 10, &sec_latency);
+		if (argc == 2 && kstrtoul(argv[1], 10, &sec_latency)) {
+			pr_crit("%s: bad latency %s\n", __func__, argv[1]);
+			return;
+		}
 	}
 
 	if (!argc || cpu < 0 || cpu >= num_possible_cpus()) {
@@ -1515,8 +1519,10 @@ static void simulate_POWER_OFF(char **argv, int argc)
 
 	if (argc) {
 		enable = str_to_num(argv[0]);
-		if (argc == 2)
-			kstrtoul(argv[1], 16, &off_debug_config_value);
+		if (argc == 2 && kstrtoul(argv[1], 16, &off_debug_config_value)) {
+			pr_crit("%s: bad value %s\n", __func__, argv[1]);
+			return;
+		}
 	}
 
 	if (enable == 1) {
@@ -1682,7 +1688,10 @@ static void simulate_FLUSH_WQ(char **argv, int argc)
 	schedule_work(&secdbg_wq_sleep_work2);
 	schedule_work(&secdbg_wq_sleep_work3);
 
-	flush_scheduled_work();
+	/* the same wait as flush_scheduled_work(), without flushing all of system_wq */
+	flush_work(&secdbg_wq_sleep_work1);
+	flush_work(&secdbg_wq_sleep_work2);
+	flush_work(&secdbg_wq_sleep_work3);
 }
 
 /*

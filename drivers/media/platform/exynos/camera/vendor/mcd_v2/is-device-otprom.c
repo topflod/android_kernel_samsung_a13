@@ -110,7 +110,6 @@ probe_defer:
 
 static void sensor_otprom_remove(struct i2c_client *client)
 {
-	int ret = 0;
 }
 
 #ifdef CONFIG_OF

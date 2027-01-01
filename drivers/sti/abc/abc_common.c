@@ -387,9 +387,8 @@ int sec_abc_clear_pre_events(void)
 }
 EXPORT_SYMBOL_KUNIT(sec_abc_clear_pre_events);
 
-__visible_for_testing
 /* at most ABC_SKIP_EVENT_COUNT_THRESHOLD uevents per saved event, errors first */
-static void sec_abc_adjust_pre_event_count(struct abc_pre_event *pre_event)
+__visible_for_testing void sec_abc_adjust_pre_event_count(struct abc_pre_event *pre_event)
 {
 	int pre_event_max_count = ABC_SKIP_EVENT_COUNT_THRESHOLD;
 

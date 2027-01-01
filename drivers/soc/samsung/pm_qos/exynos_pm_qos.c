@@ -1160,14 +1160,16 @@ static int register_pm_qos_misc(struct exynos_pm_qos_object *qos, struct dentry 
 	qos->kobj_attr.show = exynos_pm_qos_sysfs_show;
 
 	// Create SYSFS file node to show PM QoS information
-	sysfs_create_file_ns(kobj, &qos->kobj_attr.attr, NULL);
+	if (sysfs_create_file_ns(kobj, &qos->kobj_attr.attr, NULL))
+		pr_warn("%s: no sysfs node for %s\n", __func__, qos->name);
 
 	snprintf(qos->bin_attr_name, sizeof(qos->bin_attr_name), "%s_log", qos->name);
 	qos->bin_attr.attr.name = qos->bin_attr_name;
 	qos->bin_attr.attr.mode = 0400;
 	qos->bin_attr.read = exynos_pm_qos_log_show;
 
-	sysfs_create_bin_file(kobj, &qos->bin_attr);
+	if (sysfs_create_bin_file(kobj, &qos->bin_attr))
+		pr_warn("%s: no sysfs log node for %s\n", __func__, qos->name);
 
 	return misc_register(&qos->exynos_pm_qos_power_miscdev);
 }

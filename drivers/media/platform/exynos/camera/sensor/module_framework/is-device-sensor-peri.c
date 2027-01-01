@@ -759,7 +759,7 @@ void is_sensor_flash_expire_work(struct work_struct *data)
 
 void is_sensor_actuator_active_on_work(struct work_struct *data)
 {
-	int ret = 0;
+	int __maybe_unused ret = 0;	/* used with USE_AF_SLEEP_MODE */
 	struct is_actuator *act;
 	struct is_device_sensor_peri *sensor_peri;
 
