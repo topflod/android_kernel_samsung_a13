@@ -243,6 +243,23 @@ static int exynos_seclog_probe(struct platform_device *pdev)
 		"hwirq for seclog (%ld)\n",
 		hwirq);
 
+	/*
+	 * As the A18: the buffer pointers, the work and the flag the handler
+	 * reads must be set before the irq can come; the handler and the
+	 * worker use sec_log[] without a check.
+	 */
+	for (i = 0; i < SECLOG_NR_CPUS; i++) {
+		sec_log[i] = (struct sec_log_info *)((unsigned long)ldata.virt_addr
+								+ (SECLOG_LOG_BUF_SIZE * i));
+		dev_dbg(&pdev->dev,
+			"sec_log[C%d]: %#lx\n",
+			i, (unsigned long)sec_log[i]);
+	}
+
+	/* Set workqueue for Secure log as bottom half */
+	INIT_WORK(&slog_ctx.work, exynos_seclog_worker);
+	slog_ctx.enabled = true;
+
 	err = devm_request_irq(&pdev->dev, slog_ctx.irq,
 				exynos_seclog_irq_handler,
 				IRQF_TRIGGER_RISING, pdev->name, NULL);
@@ -253,10 +270,6 @@ static int exynos_seclog_probe(struct platform_device *pdev)
 		vunmap(ldata.virt_addr);
 		return err;
 	}
-
-	/* Set workqueue for Secure log as bottom half */
-	INIT_WORK(&slog_ctx.work, exynos_seclog_worker);
-	slog_ctx.enabled = true;
 
 	/* Create debugfs for Secure log */
 	slog_ctx.debug_dir = debugfs_create_dir("seclog", NULL);
@@ -308,21 +321,17 @@ static int exynos_seclog_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "Fail to initialize Secure log\n");
 
 		devm_free_irq(&pdev->dev, slog_ctx.irq, NULL);
+		/* as the A18: no worker may still read the buffer */
+		cancel_work_sync(&slog_ctx.work);
+		debugfs_remove_recursive(slog_ctx.debug_dir);
+		for (i = 0; i < SECLOG_NR_CPUS; i++)
+			sec_log[i] = NULL;
 		vunmap(ldata.virt_addr);
 
 		return -EINVAL;
 	}
 
 detect_ldfw_err:
-	/* Setup virtual address of message buffer of each core */
-	for (i = 0; i < SECLOG_NR_CPUS; i++) {
-		sec_log[i] = (struct sec_log_info *)((unsigned long)ldata.virt_addr
-								+ (SECLOG_LOG_BUF_SIZE * i));
-		dev_dbg(&pdev->dev,
-			"sec_log[C%d]: %#lx\n",
-			i, (unsigned long)sec_log[i]);
-	}
-
 	dev_info(&pdev->dev,
 		"Message buffer address[%#lx], Message buffer size[%#lx]\n",
 		ldata.phys_addr, ldata.size);
