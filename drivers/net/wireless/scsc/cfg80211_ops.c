@@ -1236,6 +1236,12 @@ void slsi_config_rsn_ie(struct net_device *dev, struct cfg80211_connect_params *
 			 * pos is the array index not length
 			 */
 			pos = 7 + 2 + (rsn[8] * 4) + 2;
+			/* the first AKM suite is at pos + 1 .. pos + 4: keep inside the element */
+			if (pos + 5 > rsn[1] + 2) {
+				ndev_vif->sta.crypto.wpa_versions = 0;
+				ndev_vif->sta.use_set_pmksa = 0;
+				goto rsn_akm_done;
+			}
 			ndev_vif->sta.crypto.akm_suites[0] = ((rsn[pos + 4] << 24) | (rsn[pos + 3] << 16) | (rsn[pos + 2] << 8) | (rsn[pos + 1]));
 			if ((rsn[pos + 1] == 0x00 && rsn[pos + 2] == 0x0f && rsn[pos + 3] == 0xac) && (rsn[pos + 4] == 0x08 || rsn[pos + 4] == 0x09)) {
 				ndev_vif->sta.crypto.wpa_versions = 3;
@@ -1250,6 +1256,7 @@ void slsi_config_rsn_ie(struct net_device *dev, struct cfg80211_connect_params *
 				ndev_vif->sta.use_set_pmksa = 0;
 			}
 		}
+rsn_akm_done:
 		SLSI_NET_DBG1(dev, SLSI_CFG80211, "RSN IE: : %1d\n", ndev_vif->sta.crypto.akm_suites[0]);
 #endif
 		if (rsn) {
