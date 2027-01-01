@@ -313,7 +313,7 @@ static ssize_t mmc_sec_lc_info_store(struct device *dev,
 static inline void sd_sec_get_size(struct mmc_card *card, char *buf, int len)
 {
 	static const char *const unit[] = {"KB", "MB", "GB", "TB"};
-	int capacity;
+	unsigned int capacity;	/* as the A18: 2 TB in KB is past INT_MAX */
 	int digit = 1;
 
 	if (card->csd.read_blkbits == 9) /* 1 Sector = 512 Bytes */

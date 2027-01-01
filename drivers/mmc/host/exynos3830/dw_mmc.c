@@ -3483,10 +3483,12 @@ static irqreturn_t dw_mci_interrupt(int irq, void *dev_id)
 	status = mci_readl(host, RINTSTS);
 	pending = mci_readl(host, MINTSTS); /* read-only mask reg */
 
-	/* Incase of CMD Queuing */
-	if (host->slot->mmc->card &&
-			host->has_cqe &&
-			host->cqe_on) {
+	/*
+	 * Incase of CMD Queuing. cqe_on first: the interrupt is unmasked in
+	 * dw_mci_probe() before dw_mci_init_slot() sets host->slot.
+	 */
+	if (host->cqe_on && host->has_cqe &&
+			host->slot && host->slot->mmc->card) {
 		u32 reg = mci_readl(host, MINTSTS) &
 			(DW_MCI_CMD_ERROR_FLAGS | DW_MCI_DATA_ERROR_FLAGS);
 
@@ -4132,14 +4134,27 @@ static int dw_mci_init_slot(struct dw_mci *host, struct platform_device *pdev)
 		struct cqhci_host *cq_host;
 
 		cq_host = cqhci_pltfm_init(pdev);
-		cq_host->ops = &dw_mci_cmdq_ops;
-		cq_host->caps |= CQHCI_TASK_DESC_SZ_128;
-		ret = cqhci_init(cq_host, mmc, dma64);
-		if (ret)
-			pr_err("%s: CMDQ init: failed (%d)\n",
-					mmc_hostname(host->slot->mmc), ret);
-		else
-			dev_info(host->dev, "CMDQ host enabled!!!\n");
+		/*
+		 * cqhci_pltfm_init() returns an error pointer when the cqhci_mem
+		 * area is missing or can't be mapped: run without CMDQ then, as
+		 * with a dts that has no support-cmdq, instead of writing through
+		 * that pointer.
+		 */
+		if (IS_ERR(cq_host)) {
+			pr_err("%s: CMDQ init: no host (%ld)\n",
+					mmc_hostname(mmc), PTR_ERR(cq_host));
+			mmc->caps2 &= ~(MMC_CAP2_CQE | MMC_CAP2_CQE_DCMD);
+			host->has_cqe = false;
+		} else {
+			cq_host->ops = &dw_mci_cmdq_ops;
+			cq_host->caps |= CQHCI_TASK_DESC_SZ_128;
+			ret = cqhci_init(cq_host, mmc, dma64);
+			if (ret)
+				pr_err("%s: CMDQ init: failed (%d)\n",
+						mmc_hostname(host->slot->mmc), ret);
+			else
+				dev_info(host->dev, "CMDQ host enabled!!!\n");
+		}
 	}
 #endif
 
