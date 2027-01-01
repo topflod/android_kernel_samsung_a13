@@ -837,7 +837,17 @@ static int exynos_read_temp(struct exynos_tmu_data *data, int *temp)
 
 static int exynos_get_temp(struct thermal_zone_device *tz, int *temp)
 {
-	return exynos_read_temp(thermal_zone_device_priv(tz), temp);
+	struct exynos_tmu_data *data = thermal_zone_device_priv(tz);
+
+	/*
+	 * Registering the zone in probe reads the sensor before the TMU is
+	 * turned on. Say "not yet" as the upstream exynos_tmu.c does, so the
+	 * core retries instead of logging "Temperature check failed (-22)".
+	 */
+	if (data && data->tmu_read && !data->enabled)
+		return -EAGAIN;
+
+	return exynos_read_temp(data, temp);
 }
 
 #if IS_ENABLED(CONFIG_SEC_BOOTSTAT)

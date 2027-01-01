@@ -156,6 +156,19 @@ static void __iomem *get_iomem(struct platform_device *pdev, const char *name)
 	return get_iomem_with_range(pdev, name, NULL, NULL);
 }
 
+/*
+ * For the SFR dump blocks and upmu/chub_out, which the A13 device tree does
+ * not list: a missing one is left unset without the two error lines per
+ * name that get_iomem prints. Their users already check IS_ERR_OR_NULL.
+ */
+static void __iomem *get_iomem_optional(struct platform_device *pdev, const char *name)
+{
+	if (!platform_get_resource_byname(pdev, IORESOURCE_MEM, name))
+		return NULL;
+
+	return get_iomem(pdev, name);
+}
+
 static void contexthub_dt_multios(struct platform_device *pdev,
 		struct contexthub_ipc_info *chub)
 {
@@ -278,12 +291,12 @@ static int contexthub_dt_iomem(struct platform_device *pdev,
 	contexthub_get_qch_base(chub);
 
 	/* get chub sfr base to dump */
-	chub->iomem.chub_dump_cmu = get_iomem(pdev, "chub_dump_cmu");
-	chub->iomem.chub_dump_sys = get_iomem(pdev, "chub_dump_sys");
-	chub->iomem.chub_dump_wdt = get_iomem(pdev, "chub_dump_wdt");
-	chub->iomem.chub_dump_timer = get_iomem(pdev, "chub_dump_timer");
-	chub->iomem.chub_dump_pwm = get_iomem(pdev, "chub_dump_pwm");
-	chub->iomem.chub_dump_rtc = get_iomem(pdev, "chub_dump_rtc");
+	chub->iomem.chub_dump_cmu = get_iomem_optional(pdev, "chub_dump_cmu");
+	chub->iomem.chub_dump_sys = get_iomem_optional(pdev, "chub_dump_sys");
+	chub->iomem.chub_dump_wdt = get_iomem_optional(pdev, "chub_dump_wdt");
+	chub->iomem.chub_dump_timer = get_iomem_optional(pdev, "chub_dump_timer");
+	chub->iomem.chub_dump_pwm = get_iomem_optional(pdev, "chub_dump_pwm");
+	chub->iomem.chub_dump_rtc = get_iomem_optional(pdev, "chub_dump_rtc");
 
 	/* get usi_array to dump */
 	chub->iomem.usi_cnt = 0;
@@ -317,8 +330,8 @@ static int contexthub_dt_iomem(struct platform_device *pdev,
 		}
 	}
 
-	chub->iomem.upmu = get_iomem(pdev, "upmu");
-	chub->iomem.chub_out = get_iomem(pdev, "chub_out");
+	chub->iomem.upmu = get_iomem_optional(pdev, "upmu");
+	chub->iomem.chub_out = get_iomem_optional(pdev, "chub_out");
 
 	return 0;
 }

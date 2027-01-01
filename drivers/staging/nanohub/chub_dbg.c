@@ -185,7 +185,8 @@ static void chub_dbg_dump_wdt(struct contexthub_ipc_info *chub)
 
 static void chub_dbg_dump_timer(struct contexthub_ipc_info *chub)
 {
-	if (p_dbg_dump && !IS_ERR_OR_NULL(chub->iomem.chub_dump_wdt)) {
+	/* Check the timer block it reads, not the watchdog (Samsung copy-paste). */
+	if (p_dbg_dump && !IS_ERR_OR_NULL(chub->iomem.chub_dump_timer)) {
 		int i;
 		struct dbg_dump *p_dump = p_dbg_dump;
 

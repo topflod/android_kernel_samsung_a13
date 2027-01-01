@@ -215,7 +215,9 @@ static int tzdev_release(struct inode *inode, struct file *filp)
 
 	tzdev_platform_release(data->platform_data);
 
-	tzdev_boost_control(filp, TZIO_BOOST_OFF);
+	/* Only undo a boost this file turned on: otherwise every close logs "disable boost twice". */
+	if (data->boost_state)
+		tzdev_boost_control(filp, TZIO_BOOST_OFF);
 
 	mutex_destroy(&data->mutex);
 
