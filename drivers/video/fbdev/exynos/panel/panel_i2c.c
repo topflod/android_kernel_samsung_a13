@@ -124,17 +124,17 @@ int panel_i2c_rx(struct panel_i2c_dev *i2c_dev, u8 *arr, u32 arr_len)
 
 		/* addr * addr_len */
 		for (j = 0; j < i2c_dev->addr_len; j++) {
-			snprintf(printout_buf + printout_pos, 7, "[0x%02x]", addr_buf[j]);
-			printout_pos = printout_pos + 6;
+			printout_pos += scnprintf(printout_buf + printout_pos,
+					sizeof(printout_buf) - printout_pos, "[0x%02x]", addr_buf[j]);
 		}
 
-		snprintf(printout_buf + printout_pos, 3, "=>");
-		printout_pos = printout_pos + 2;
+		printout_pos += scnprintf(printout_buf + printout_pos,
+				sizeof(printout_buf) - printout_pos, "=>");
 
 		/* rx_buf * data_len */
 		for (j = 0; j < i2c_dev->data_len; j++) {
-			snprintf(printout_buf + printout_pos, 7, "[0x%02x]", rx_buf[j]);
-			printout_pos = printout_pos + 6;
+			printout_pos += scnprintf(printout_buf + printout_pos,
+					sizeof(printout_buf) - printout_pos, "[0x%02x]", rx_buf[j]);
 		}
 
 		pr_info("%s\n", printout_buf);
