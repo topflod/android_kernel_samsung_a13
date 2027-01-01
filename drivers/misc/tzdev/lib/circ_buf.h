@@ -21,8 +21,8 @@
 #define CIRC_BUF_META_SIZE		(sizeof(struct circ_buf) + CIRC_BUF_EMPTY_FLAG_SIZE)
 
 struct circ_buf {
-	u32 write_count;
-	u32 read_count;
+	volatile u32 write_count;
+	volatile u32 read_count;
 	char buffer[];
 } __packed;
 

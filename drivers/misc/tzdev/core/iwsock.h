@@ -53,8 +53,8 @@ enum tz_endpoint_state {
 struct iwd_sock_buf;
 
 struct iwd_sock_buf_head {
-	enum buf_endpoint_state nwd_state;
-	enum buf_endpoint_state swd_state;
+	volatile enum buf_endpoint_state nwd_state;
+	volatile enum buf_endpoint_state swd_state;
 } __packed;
 
 struct sock_desc {
