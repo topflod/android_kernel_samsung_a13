@@ -741,8 +741,12 @@ static int __exynos_pm_qos_show(struct exynos_pm_qos_object *qos, char *buf)
 
 	/* Lock to ensure we have a snapshot */
 	spin_lock_irqsave(&c->lock, flags);
+	/*
+	 * Each line gets PAGE_SIZE - size of room, as in the A18. It was given
+	 * PAGE_SIZE each time, so more than about 50 requests ran past the page.
+	 */
 	if (plist_head_empty(&c->list)) {
-		size += snprintf(buf + size, PAGE_SIZE, "Empty!\n");
+		size += scnprintf(buf + size, PAGE_SIZE - size, "Empty!\n");
 		goto out;
 	}
 
@@ -768,14 +772,14 @@ static int __exynos_pm_qos_show(struct exynos_pm_qos_object *qos, char *buf)
 			state = "Active";
 		}
 		tot_reqs++;
-		size += snprintf(buf + size, PAGE_SIZE, "%d: %d: %s(%s:%d) (%llu.%llu)\n", tot_reqs,
+		size += scnprintf(buf + size, PAGE_SIZE - size, "%d: %d: %s(%s:%d) (%llu.%llu)\n", tot_reqs,
 			   (req->node).prio, state, req->func, req->line,
 			   req->time / NSEC_PER_SEC, req->time % NSEC_PER_SEC);
 	}
 
 	time = ktime_get();
 
-	size += snprintf(buf + size, PAGE_SIZE, "Type=%s, Value=%d, Requests: active=%d / total=%d, time=%llu.%llu\n",
+	size += scnprintf(buf + size, PAGE_SIZE - size, "Type=%s, Value=%d, Requests: active=%d / total=%d, time=%llu.%llu\n",
 		   type, exynos_pm_qos_get_value(c), active_reqs, tot_reqs,
 			   time / NSEC_PER_SEC, time % NSEC_PER_SEC);
 
@@ -789,6 +793,9 @@ static int exynos_pm_qos_debug_show(struct seq_file *s, void *unused)
 {
 	struct exynos_pm_qos_object *qos = (struct exynos_pm_qos_object *)s->private;
 	char *buf = kzalloc(PAGE_SIZE, GFP_KERNEL);
+
+	if (!buf)
+		return -ENOMEM;
 
 	__exynos_pm_qos_show(qos, buf);
 
