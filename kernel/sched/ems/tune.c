@@ -1041,7 +1041,11 @@ static int sanity_check_default(int field, int mode, int level)
 
 static int sanity_check_option(int cpu, int group, int type)
 {
-	if (cpu < 0 || cpu > NR_CPUS)
+	/*
+	 * As the A18 (is_invalid_cpu and cpu_possible): the old "cpu > NR_CPUS"
+	 * let cpu == NR_CPUS through, past the end of cpu_topology[].
+	 */
+	if (cpu < 0 || cpu >= VENDOR_NR_CPUS || !cpu_possible(cpu))
 		return -EINVAL;
 	if (group < 0)
 		return -EINVAL;
@@ -1284,7 +1288,8 @@ static ssize_t aio_tuner_store(struct device *dev,
 		break;
 	case cpus_binding_cpumask:
 		group = keys[3];
-		if (sanity_check_option(0, group, 0))
+		/* as the A18 is_invalid_cgroup(): mask[] has CGROUP_COUNT entries */
+		if (sanity_check_option(0, group, 0) || group >= CGROUP_COUNT)
 			return -EINVAL;
 		if (sanity_check_convert_value(arg1, VAL_TYPE_MASK, 0, &mask))
 			return -EINVAL;
