@@ -295,7 +295,7 @@ int acpm_ipc_release_channel(struct device_node *np, unsigned int channel_id)
 
 	channel = &acpm_ipc->channel[channel_id];
 
-	/* Callbacks run under rx_lock; do not free one that is in use */
+	/* Queue callbacks run under rx_lock; do not free one that is in use */
 	spin_lock(&channel->rx_lock);
 	spin_lock(&channel->ch_lock);
 	list_for_each_entry(cb, &channel->list, list) {
@@ -408,8 +408,15 @@ static void dequeue_policy(struct acpm_ipc_ch *channel)
 
 	if (channel->type == TYPE_BUFFER) {
 		__ioread32_copy(channel->cmd, channel->rx_ch.base, words);
-		acpm_run_callbacks(channel);
 		spin_unlock(&channel->rx_lock);
+		/*
+		 * As in stock 4.19 and the A18: the callbacks of a buffer
+		 * channel run without rx_lock. The MIF request from the
+		 * firmware (acpm_noti_mif_callback) updates a PM QoS request,
+		 * which takes a mutex and may sleep. Only this irq thread
+		 * writes channel->cmd of a buffer channel.
+		 */
+		acpm_run_callbacks(channel);
 		return;
 	}
 
