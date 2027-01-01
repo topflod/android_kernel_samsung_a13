@@ -261,6 +261,12 @@ int print_mcu_debug(char *dataframe, int *index, int frame_len)
 		return -1;
 	}
 
+	/* as on the A18: the text must end inside the frame */
+	if (dataframe[*index + length - 1] != '\0') {
+		shub_infof("[M] there is no null-terminated");
+		return -1;
+	}
+
 	shub_info("[M] %s", &dataframe[*index]);
 	*index += length;
 	return 0;
@@ -390,7 +396,13 @@ int save_log_dump(char *dataframe, int *index, int frame_len)
 	memcpy(&length, dataframe + *index, 1);
 	*index += 1;
 
-	shub_info("[D] %s", &dataframe[*index]);
+	/* the length is a byte from the hub: keep it inside the frame */
+	if (length > frame_len - *index) {
+		shub_errf("[D] invalid length(%u/%d/%d)", length, frame_len, *index);
+		return -1;
+	}
+
+	shub_info("[D] %.*s", length, &dataframe[*index]);
 
 	ret = shub_file_write("/data/vendor/sensorhub/hub_log_dump.txt", dataframe + *index, length, log_dump_size);
 	if (ret > 0) {
