@@ -176,8 +176,8 @@ static struct snd_kcontrol *abox_tplg_get_kcontrol(struct abox_tplg_kcontrol_dat
 		}
 		break;
 	default:
-		abox_warn(dev, "unsupported pipeline item type: %d\n",
-				kdata->hdr->name);
+		abox_warn(dev, "unsupported pipeline item type: %s\n",
+				kdata->hdr->name); /* as the A18: name is a string */
 		break;
 	}
 

@@ -939,7 +939,7 @@ static int reset_log_get(struct snd_kcontrol *kcontrol,
 	struct abox_data *data = dev_get_drvdata(dev);
 	unsigned long *addr;
 
-	abox_dbg(dev, "%s: %u\n", __func__);
+	abox_dbg(dev, "%s\n", __func__); /* the %u had no value */
 
 	for (addr = data->slog_base + ABOX_SLOG_OFFSET; (void *)addr <
 			data->slog_base + data->slog_size; addr++) {
