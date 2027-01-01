@@ -131,9 +131,17 @@ static void __move_from_spared_cpus(int src_cpu, int dst_cpu)
 
 	raw_spin_rq_unlock_irqrestore(rq, flags);
 
-	/* Migrate all tasks from src to dst through stopper */
-	stop_one_cpu_nowait(src_cpu, ecs_migration_cpu_stop, cpu_rq(dst_cpu),
-			per_cpu_ptr(ecs_migration_work, src_cpu));
+	/*
+	 * Migrate all tasks from src to dst through stopper. As the A18 does,
+	 * look at the result: a stopper that is not running (src going offline)
+	 * never clears active_balance, and that would block balancing of src.
+	 */
+	if (!stop_one_cpu_nowait(src_cpu, ecs_migration_cpu_stop, cpu_rq(dst_cpu),
+			per_cpu_ptr(ecs_migration_work, src_cpu))) {
+		raw_spin_rq_lock_irqsave(rq, flags);
+		rq->active_balance = 0;
+		raw_spin_rq_unlock_irqrestore(rq, flags);
+	}
 }
 
 static void move_from_spared_cpus(struct cpumask *spared_cpus)
