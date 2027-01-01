@@ -872,20 +872,27 @@ static ssize_t cpufreq_table_show(struct kobject *kobj, char *buf)
 }
 static UFC_ATTR_RO(cpufreq_table);
 
+/*
+ * The performance service in the vendor partition (hyper HAL) keeps writing upper
+ * limits here, for example 90 % of the clock while nothing is hot. These limits
+ * apply to all cores, so they are not taken: upper limits come from the thermal
+ * driver. little_max_limit, for cores 0-3 only, still works. The write must not
+ * fail, the service would log it each time.
+ */
+static ssize_t ufc_refuse_max_limit(const char *buf, size_t count)
+{
+	int input;
+
+	return sscanf(buf, "%8d", &input) == 1 ? count : -EINVAL;
+}
+
 static ssize_t cpufreq_max_limit_show(struct kobject *kobj, char *buf)
 {
 	return snprintf(buf, 10, "%d\n", get_prio_freq(PM_QOS_MAX_LIMIT));
 }
 static ssize_t cpufreq_max_limit_store(struct kobject *kobj, const char *buf, size_t count)
 {
-	int input;
-
-	if (!sscanf(buf, "%8d", &input))
-		return -EINVAL;
-
-	ufc_update_request(USERSPACE, PM_QOS_MAX_LIMIT, input);
-
-	return count;
+	return ufc_refuse_max_limit(buf, count);
 }
 static UFC_ATTR_RW(cpufreq_max_limit);
 
@@ -931,14 +938,7 @@ static ssize_t over_limit_show(struct kobject *kobj, char *buf)
 
 static ssize_t over_limit_store(struct kobject *kobj, const char *buf, size_t count)
 {
-	int input;
-
-	if (!sscanf(buf, "%8d", &input))
-		return -EINVAL;
-
-	ufc_update_request(USERSPACE, PM_QOS_OVER_LIMIT, input);
-
-	return count;
+	return ufc_refuse_max_limit(buf, count);
 }
 static UFC_ATTR_RW(over_limit);
 

@@ -68,7 +68,8 @@
 	/*
 	 * EL3 on the A13 takes PSCI targets as cluster << 8 | core. The vendor
 	 * tree has the MT-shifted form of the A14; the A13 overlay fixes that
-	 * too, but older overlays may not.
+	 * too, but older overlays may not. CPU idle is switched off with
+	 * cpuidle.off=1 on the command line of the test image.
 	 */
 	cpus {
 		cpu@0000 {
@@ -105,6 +106,11 @@
 	};
 
 	/*
+	 * Cores 4-7 go up to 2210 MHz: Samsung's table ends at 2002 MHz, but the
+	 * firmware has a calibrated voltage for this level. Cores 0-3 keep
+	 * Samsung's table and limit. The memory clock at 2210 MHz stays the one
+	 * of 2002 MHz.
+	 *
 	 * Both groups of cores may go down to 442 MHz: the first row of the table
 	 * and a level of the firmware too, which Samsung's limit of 546 MHz left
 	 * unused. An idle core spends most of its time at the lowest clock.
@@ -116,7 +122,66 @@
 
 		domain@1 {
 			min-freq = <442000>;
+			freq-table = <0x6be90 0x854d0 0x9eb10 0xc4c70 0xe7b08 0x101148
+				      0x11a788 0x13d620 0x163780 0x183350 0x1a94b0 0x1c2af0
+				      0x1e8c50
+				      2210000>;
 		};
+	};
+
+	/*
+	 * Cores 4-7 slow down later. Samsung's steps of 76, 81, 86, 91 and 96 C
+	 * were made for 2002 MHz and cut the clock in a few seconds of a game.
+	 * These start at 82 C and end below the 101 C step and the 115 C
+	 * shutdown, which stay. Cores 0-3 keep Samsung's steps. The charger and
+	 * the battery keep their own limits. The bootloader's table would set
+	 * Samsung's steps again, so this sensor is told not to use it
+	 * ("ect_nouse" below). The other sensors keep it.
+	 */
+	thermal-zones {
+		LITTLE1 {
+			trips {
+				lit1-alert1 { temperature = <82000>; };
+				lit1-alert2 { temperature = <86000>; };
+				lit1-alert3 { temperature = <91000>; };
+				lit1-alert4 { temperature = <94000>; };
+				lit1-alert5 { temperature = <99000>; };
+			};
+		};
+	};
+
+	dm-tables {
+		dm-table@0001 {
+			normal {
+				table = <0x6be90 0xa50a0 0x854d0 0xa50a0 0x9eb10 0xa50a0
+					 0xc4c70 0xa50a0 0xe7b08 0xa50a0 0x101148 0xce4c8
+					 0x11a788 0xce4c8 0x13d620 0xf78f0 0x163780 0xf78f0
+					 0x183350 0x14a140 0x1a94b0 0x14a140 0x1c2af0 0x177bb8
+					 0x1e8c50 0x177bb8
+					 2210000 0x177bb8>;
+			};
+		};
+	};
+
+	/*
+	 * Two more GPU levels, 1196 and 1105 MHz, with the voltages from the
+	 * phone's own table. The rest is Samsung's, only the 1001 MHz row was the
+	 * top one there and now has to let go upwards.
+	 *
+	 * clock, lower and upper load in %, periods to stay, memory and CPU clock
+	 */
+	mali@11500000 {
+		gpu_dvfs_table_size = <8 7>;
+		gpu_dvfs_table = <0x123fe0 0x5f 0x64 0x01 0x177bb8 0x1e8c50 0x00>,
+				 <0x10dc68 0x58 0x62 0x01 0x177bb8 0x1e8c50 0x00>,
+				 <0xf4628 0x55 0x5f 0x01 0x177bb8 0x1e8c50 0x00>,
+				 <0xd32e8 0x50 0x5a 0x01 0x177bb8 0x1e8c50 0x00>,
+				 <0xb8150 0x50 0x5a 0x01 0x14a140 0x163780 0x00>,
+				 <0x91ff0 0x46 0x5a 0x01 0xf78f0 0x101148 0x00>,
+				 <0x69b68 0x3c 0x50 0x01 0xce4c8 0xc4c70 0x00>,
+				 <0x5c0a8 0x00 0x46 0x01 0xa50a0 0x9eb10 0x00>;
+		gpu_max_clock = <1196000>;
+		gpu_max_clock_limit = <1196000>;
 	};
 
 	/*
@@ -635,4 +700,9 @@
 	      <0x0 0x12a02000 0x2000>,
 	      <0x0 0x12a04000 0x2000>,
 	      <0x0 0x12a06000 0x2000>;
+};
+
+/* Trip points of cores 4-7 from the thermal-zones above, not from the bootloader's table */
+&{/LITTLE1@10070000} {
+	ect_nouse;
 };

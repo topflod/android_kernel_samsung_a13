@@ -309,6 +309,36 @@ unsigned int vclk_get_lv_num(unsigned int id)
 
 }
 
+/* cores 4-7 in the ACPM DVFS list: MIF, INT, CPUCL0, CPUCL1, ... */
+#define VCLK_ACPM_CPUCL1	(ACPM_VCLK_TYPE | 3)
+
+#define CPU_MAX_KHZ		2210000
+
+/*
+ * The limit in the phone's ECT for cores 4-7 is 2002000 kHz, lower than its
+ * table of levels: the firmware has a calibrated voltage for 2210000 kHz.
+ * Take that level as the limit of cores 4-7 if the table has it. Cores 0-3
+ * keep the ECT limit. It is only looked for by its exact rate, so nothing can
+ * ever go above it.
+ */
+static void vclk_raise_cpu_limit(struct vclk *vclk)
+{
+	int i;
+
+	if (vclk->max_freq >= CPU_MAX_KHZ)
+		return;
+
+	for (i = 0; i < vclk->num_rates; i++) {
+		if (vclk->lut[i].rate != CPU_MAX_KHZ)
+			continue;
+
+		pr_info("%s: limit %u -> %u kHz\n", vclk->name,
+			vclk->max_freq, CPU_MAX_KHZ);
+		vclk->max_freq = CPU_MAX_KHZ;
+		return;
+	}
+}
+
 unsigned int vclk_get_max_freq(unsigned int id)
 {
 	struct vclk *vclk;
@@ -316,8 +346,11 @@ unsigned int vclk_get_max_freq(unsigned int id)
 
 	vclk = cmucal_get_node(id);
 
-	if (vclk && vclk->lut)
+	if (vclk && vclk->lut) {
+		if (id == VCLK_ACPM_CPUCL1)
+			vclk_raise_cpu_limit(vclk);
 		rate = vclk->max_freq;
+	}
 
 	return rate;
 }
