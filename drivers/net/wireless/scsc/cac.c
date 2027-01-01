@@ -1398,8 +1398,9 @@ void cac_update_roam_traffic_params(struct slsi_dev *sdev, struct net_device *de
 	cac_deactivate_tspecs(sdev);
 	SLSI_MUTEX_UNLOCK(sdev->tspec_mutex);
 
-	if (!peer) {
-		SLSI_ERR(sdev, "AP peer entry not found\n");
+	/* as the A18: assoc_resp_ie is NULL until an assoc response is kept */
+	if (!peer || !peer->assoc_resp_ie) {
+		SLSI_ERR(sdev, "AP peer entry or assoc_resp_ie not found\n");
 		return;
 	}
 

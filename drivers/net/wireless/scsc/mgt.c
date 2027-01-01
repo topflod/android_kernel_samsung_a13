@@ -2808,6 +2808,9 @@ void slsi_peer_update_assoc_req(struct slsi_dev *sdev, struct net_device *dev, s
 		peer->sinfo.filled |= STATION_INFO_ASSOC_REQ_IES;
 #endif
 		peer->qos_enabled = slsi_search_ies_for_qos_indicators(sdev, skb->data, skb->len);
+	} else {
+		/* as the A18: an empty request is not kept, so free it */
+		kfree_skb(skb);
 	}
 }
 

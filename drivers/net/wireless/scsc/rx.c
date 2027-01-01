@@ -268,6 +268,7 @@ static int slsi_mbssid_to_ssid_list(struct slsi_dev *sdev, struct netdev_vif *nd
 			current_result = kzalloc(sizeof(*current_result), GFP_KERNEL);
 			if (!current_result) {
 				SLSI_ERR(sdev, "Failed to allocate node for bssid info\n");
+				kfree(ssid_info);	/* as the A18: not on any list yet */
 				return -1;
 			}
 			SLSI_ETHER_COPY(current_result->bssid, bssid);
@@ -679,6 +680,7 @@ static int slsi_add_to_scan_list(struct slsi_dev *sdev, struct netdev_vif *ndev_
 		if (!current_result) {
 			SLSI_ERR(sdev, "Failed to allocate node for scan result\n");
 			SLSI_MUTEX_UNLOCK(ndev_vif->scan_result_mutex);
+			kfree_skb(skb);	/* the caller gave it to us */
 			return -1;
 		}
 		SLSI_ETHER_COPY(current_result->bssid, mgmt->bssid);
@@ -751,6 +753,7 @@ static int slsi_add_to_p2p_scan_list(struct slsi_dev *sdev, struct netdev_vif *n
 	current_result = kzalloc(sizeof(*current_result), GFP_KERNEL);
 	if (!current_result) {
 		SLSI_ERR(sdev, "Failed to allocate node for scan result\n");
+		kfree_skb(skb);	/* the caller gave it to us */
 		return -1;
 	}
 	SLSI_ETHER_COPY(current_result->bssid, mgmt->bssid);
@@ -780,8 +783,24 @@ void slsi_rx_scan_ind(struct slsi_dev *sdev, struct net_device *dev, struct sk_b
 	struct netdev_vif *ndev_vif = netdev_priv(dev);
 	struct ieee80211_mgmt *mgmt = fapi_get_mgmt(skb);
 	size_t mgmt_len = fapi_get_mgmtlen(skb);
-	size_t ie_len = mgmt_len - offsetof(struct ieee80211_mgmt, u.probe_resp.variable);
+	size_t ie_len;
 	const u8 *scan_ssid = NULL;
+
+	/* as the A18: a frame shorter than the header would make ie_len wrap */
+	if (mgmt_len <= offsetof(struct ieee80211_mgmt, u.probe_resp.variable)) {
+		SLSI_NET_ERR(dev, "Invalid ie_len = %zu - %zu\n", mgmt_len,
+			     offsetof(struct ieee80211_mgmt, u.probe_resp.variable));
+		kfree_skb(skb);
+		return;
+	}
+	ie_len = mgmt_len - offsetof(struct ieee80211_mgmt, u.probe_resp.variable);
+
+	if (!(ieee80211_is_beacon(mgmt->frame_control) ||
+	      ieee80211_is_probe_resp(mgmt->frame_control))) {
+		SLSI_NET_ERR(dev, "scan_ind is not a beacon or a probe response\n");
+		kfree_skb(skb);
+		return;
+	}
 
 #ifdef CONFIG_SCSC_WLAN_GSCAN_ENABLE
 	if (slsi_is_gscan_id(scan_id)) {
@@ -853,6 +872,10 @@ void slsi_rx_scan_ind(struct slsi_dev *sdev, struct net_device *dev, struct sk_b
 			slsi_add_to_scan_list(sdev, ndev_vif, skb, scan_ssid, scan_id);
 		else
 			slsi_add_to_p2p_scan_list(sdev, ndev_vif, skb, scan_id);
+	} else {
+		/* as the A18: no scan wants it (a late result), do not leak it */
+		SLSI_NET_DBG1(dev, SLSI_MLME, "Unexpected condition\n");
+		kfree_skb(skb);
 	}
 
 	if (!ndev_vif->scan[scan_id].is_blocking_scan)

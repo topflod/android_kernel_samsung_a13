@@ -427,6 +427,12 @@ void slsi_rx_data_deliver_skb(struct slsi_dev *sdev, struct net_device *dev, str
 			return;
 		}
 	} else {
+		/* as the A18: a frame with no payload past the Ethernet header */
+		if (unlikely(sizeof(struct ethhdr) >= skb->len)) {
+			SLSI_NET_WARN(dev, "Packet dropped (Invalid SKB length)\n");
+			kfree_skb(skb);
+			return;
+		}
 		__skb_queue_tail(&msdu_list, skb);
 	}
 	/* WARNING: skb may be NULL here and should not be used after this */
