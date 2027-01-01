@@ -184,6 +184,7 @@ static ssize_t selftest_show(struct device *dev, struct device_attribute *attr, 
 		  err[1]);
 
 exit:
+	kfree(buf_selftest);
 	return sprintf(buf, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", err[0], id, err[2], err[3], x,
 		       y1, y2, err[4], dir, err[5], sx, sy1, sy2, err[6], ohx, ohy, ohz, err[1]);
 }

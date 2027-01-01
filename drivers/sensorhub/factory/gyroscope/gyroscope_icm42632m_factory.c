@@ -229,6 +229,7 @@ static ssize_t selftest_show(struct device *dev, struct device_attribute *attr, 
 	/* AVG value range test +/- 10 */
 	if ((ABS(gyro_fifo_avg[0]) > 10) || (ABS(gyro_fifo_avg[1]) > 10) || (ABS(gyro_fifo_avg[2]) > 10)) {
 		shub_dbg("%d,%d,%d fail.\n", gyro_fifo_avg[0], gyro_fifo_avg[1], gyro_fifo_avg[2]);
+		kfree(temp_buf);
 		return sprintf(buf, "%d,%d,%d\n", gyro_fifo_avg[0], gyro_fifo_avg[1], gyro_fifo_avg[2]);
 	}
 

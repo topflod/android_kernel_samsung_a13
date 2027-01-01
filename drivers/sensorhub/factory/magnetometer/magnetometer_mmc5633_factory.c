@@ -209,6 +209,8 @@ Retry_selftest:
 
 	if ((result[1] == -1) && (spec_out_retries++ < 5)) {
 		shub_err("selftest spec out. Retry = %d", spec_out_retries);
+		kfree(buf_selftest);
+		buf_selftest = NULL;
 		goto Retry_selftest;
 	}
 

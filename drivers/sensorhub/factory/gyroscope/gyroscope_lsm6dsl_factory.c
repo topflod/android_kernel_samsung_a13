@@ -210,6 +210,7 @@ static ssize_t selftest_show(struct device *dev, struct device_attribute *attr, 
 				       shift_ratio[0] / 10, shift_ratio[1] / 10, shift_ratio[2] / 10);
 			*/
 			shub_dbg("%d,%d,%d fail.\n", gyro_self_diff[0], gyro_self_diff[1], gyro_self_diff[2]);
+			kfree(temp_buf);
 			return sprintf(buf, "%d,%d,%d\n", gyro_self_diff[0], gyro_self_diff[1], gyro_self_diff[2]);
 		}
 	}
@@ -217,6 +218,7 @@ static ssize_t selftest_show(struct device *dev, struct device_attribute *attr, 
 	/* AVG value range test +/- 40 */
 	if ((ABS(gyro_fifo_avg[0]) > 40) || (ABS(gyro_fifo_avg[1]) > 40) || (ABS(gyro_fifo_avg[2]) > 40)) {
 		shub_dbg("%d,%d,%d fail.\n", gyro_fifo_avg[0], gyro_fifo_avg[1], gyro_fifo_avg[2]);
+		kfree(temp_buf);
 		return sprintf(buf, "%d,%d,%d\n", gyro_fifo_avg[0], gyro_fifo_avg[1], gyro_fifo_avg[2]);
 	}
 

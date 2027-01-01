@@ -195,7 +195,7 @@ static ssize_t debug_info_show(struct device *dev, struct device_attribute *attr
 	int ret = 0;
 	char *buffer = NULL;
 	int buffer_length = 0;
-	int32_t debug[10];
+	int32_t debug[10] = {0, };
 
 	ret = shub_send_command_wait(CMD_GETVALUE, SENSOR_TYPE_PROXIMITY, PROX_SUBCMD_DEBUG_DATA, 1000, NULL,
 					0, &buffer, &buffer_length, true);
@@ -203,8 +203,10 @@ static ssize_t debug_info_show(struct device *dev, struct device_attribute *attr
 		shub_errf("CMD fail %d", ret);
 		return ret;
 	}
+	/* a short reply printed stack contents before */
 	if (buffer_length == sizeof(debug))
 		memcpy(debug, buffer, sizeof(debug));
+	kfree(buffer);
 
 	return sprintf(buf, "%d, %d, %d, %d, %d, %d, %d, %d, %d, %d\n", debug[0], debug[1], debug[2],
 				debug[3], debug[4], debug[5], debug[6], debug[7], debug[8], debug[9]);

@@ -218,6 +218,7 @@ retry:
 		return -EINVAL;
 	}
 	memcpy(&copr, buffer, sizeof(copr));
+	kfree(buffer);
 
 	shub_infof("%d", copr);
 
@@ -254,6 +255,7 @@ retry:
 		return -EINVAL;
 	}
 	memcpy(&copr, buffer, sizeof(copr));
+	kfree(buffer);
 
 	shub_infof("%d, %d, %d, %d", copr[0], copr[1], copr[2], copr[3]);
 
@@ -290,6 +292,7 @@ retry:
 		return -EINVAL;
 	}
 	memcpy(&copr, buffer, sizeof(copr));
+	kfree(buffer);
 	copr_ret[0] = (long)copr[9]  + (long)copr[12] * 1000;
 	copr_ret[1] = (long)copr[10] + (long)copr[13] * 1000;
 	copr_ret[2] = (long)copr[11] + (long)copr[14] * 1000;
@@ -377,6 +380,7 @@ static ssize_t light_cal_store(struct device *dev, struct device_attribute *attr
 		}
 		if (buffer_length != cal_data_size) {
 			shub_errf("buffer_length(%d) != cal_data_size(%d)", buffer_length, cal_data_size);
+			kfree(buffer);
 			return -EINVAL;
 		}
 
@@ -388,10 +392,12 @@ static ssize_t light_cal_store(struct device *dev, struct device_attribute *attr
 			data->cal_data.result = cal_data_legacy.result;
 			data->cal_data.max = (u32)cal_data_legacy.max;
 			data->cal_data.lux = cal_data_legacy.lux;
+			/* two legacy records of 7 bytes: the second starts at 7, not 9 */
 			if (fstate == DUAL_CHECK_MODE)
-				memcpy(&sub_cal_data, &buffer[sizeof(data->cal_data)], sizeof(sub_cal_data));
+				memcpy(&sub_cal_data, &buffer[sizeof(cal_data_legacy)], sizeof(sub_cal_data));
 			file_write = data->cal_data.result;
 		}
+		kfree(buffer);
 	} else {
 		shub_errf("buf data is wrong %s", buf);
 	}

@@ -138,9 +138,16 @@ static int shub_iio_configure_buffer(struct iio_dev *indio_dev, int bytes)
 	buffer->scan_timestamp = true;
 	buffer->bytes_per_datum = bytes;
 	buffer->scan_mask = bitmap_zalloc(1, GFP_KERNEL);
+	if (!buffer->scan_mask) {
+		shub_iio_kfifo_free(buffer);
+		return -ENOMEM;
+	}
 	set_bit(0, buffer->scan_mask);
 
-	iio_device_attach_buffer(indio_dev, buffer);
+	if (iio_device_attach_buffer(indio_dev, buffer)) {
+		shub_iio_kfifo_free(buffer);
+		return -ENOMEM;
+	}
 
 	indio_dev->setup_ops = &shub_iio_buffer_setup_ops;
 	indio_dev->modes |= INDIO_BUFFER_SOFTWARE;
@@ -187,12 +194,18 @@ static void *init_indio_device(struct device *dev, const struct iio_info *info,
 
 	return indio_dev;
 
+	/*
+	 * Not registered on these paths: unregister was called on a device
+	 * that never was registered. Free it instead; that also drops the
+	 * attached buffer.
+	 */
 err_register_device:
 	shub_errf("fail to register %s device", device_name);
 	shub_iio_kfifo_free(indio_dev->buffer);
 err_config_ring:
 	shub_errf("failed to configure %s buffer", indio_dev->name);
-	iio_device_unregister(indio_dev);
+	iio_device_free(indio_dev);
+	return NULL;
 err_alloc:
 	shub_errf("fail to allocate memory for iio %s device", device_name);
 	return NULL;

@@ -906,6 +906,7 @@ int get_sensor_spec_from_hub(void)
 	count = (int)(buffer[0]);
 	if (buffer_length != (sizeof(struct sensor_spec_t) * count) + 1) {
 		shub_errf("buffer length error %d", buffer_length);
+		kfree(buffer);
 		return -EINVAL;
 	} else if (probe_cnt != count) {
 		shub_errf("spec count error probe count %d spec count %d", probe_cnt, count);
@@ -924,6 +925,7 @@ int get_sensor_spec_from_hub(void)
 			shub_errf("sensor is probed, but sensor spec is reported");
 	}
 
+	kfree(buffer);
 	return ret;
 }
 
