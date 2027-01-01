@@ -3490,13 +3490,6 @@
 				phandle = <0x3a>;
 			};
 
-			disp-vsp-ctrl {
-				samsung,pins = "gpm6-0";
-				samsung,pin-con-pdn = <0x03>;
-				samsung,pin-pud-pdn = <0x00>;
-				phandle = <0x3b>;
-			};
-
 			disp-vsn-ctrl {
 				samsung,pins = "gpg3-0";
 				samsung,pin-con-pdn = <0x03>;
@@ -4525,6 +4518,18 @@
 
 		__overlay__ {
 			interrupts = <0x00 0x27 0x04 0x00 0x28 0x04 0x00 0x29 0x04 0x00 0x2a 0x04 0x00 0x2b 0x04 0x00 0x2c 0x04 0x00 0x2d 0x04>;
+
+			/*
+			 * gpm6-0 is in this pin controller. Samsung's tree put
+			 * this node in pinctrl@139b0000, which has no gpm6, so
+			 * pinctrl dropped it ("does not have pin group gpm6-0").
+			 */
+			disp-vsp-ctrl {
+				samsung,pins = "gpm6-0";
+				samsung,pin-con-pdn = <0x03>;
+				samsung,pin-pud-pdn = <0x00>;
+				phandle = <0x3b>;
+			};
 		};
 	};
 
@@ -7446,7 +7451,7 @@
 		disp_conn_ctrl = "/fragment@43/__overlay__/disp-conn-ctrl";
 		disp_rst_ctrl = "/fragment@45/__overlay__/disp-rst-ctrl";
 		disp_blen_ctrl = "/fragment@45/__overlay__/disp-blen-ctrl";
-		disp_vsp_ctrl = "/fragment@45/__overlay__/disp-vsp-ctrl";
+		disp_vsp_ctrl = "/fragment@64/__overlay__/disp-vsp-ctrl";
 		disp_vsn_ctrl = "/fragment@45/__overlay__/disp-vsn-ctrl";
 		disp_id1_ctrl = "/fragment@45/__overlay__/disp-id1-ctrl";
 		disp_id2_ctrl = "/fragment@45/__overlay__/disp-id2-ctrl";
