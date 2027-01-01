@@ -2253,7 +2253,7 @@ static int dw_mci_get_ro(struct mmc_host *mmc)
 	int gpio_ro = mmc_gpio_get_ro(mmc);
 
 	/* Use platform get_ro function, else try on board write protect */
-	if ((slot->mmc->caps2 |= MMC_CAP2_NO_WRITE_PROTECT) ||
+	if ((slot->mmc->caps2 & MMC_CAP2_NO_WRITE_PROTECT) ||
 	    (slot->host->quirks & DW_MCI_QUIRK_NO_WRITE_PROTECT))
 		read_only = 0;
 	/* Use platform get_ro function, else try on board write protect */

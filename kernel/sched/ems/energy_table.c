@@ -759,6 +759,9 @@ static ssize_t energy_table_read(struct file *file, struct kobject *kobj,
 	char *msg = kcalloc(MSG_SIZE, sizeof(char), GFP_KERNEL);
 	ssize_t count = 0, msg_size;
 
+	if (!msg)
+		return 0;
+
 	for_each_possible_cpu(cpu) {
 		struct energy_table *table = per_cpu_et(cpu);
 
@@ -798,6 +801,9 @@ static ssize_t static_power_table_read(struct file *file, struct kobject *kobj,
 	int cpu;
 	char *msg = kcalloc(MSG_SIZE, sizeof(char), GFP_KERNEL);
 	ssize_t count = 0, msg_size;
+
+	if (!msg)
+		return 0;
 
 	for_each_possible_cpu(cpu) {
 		struct energy_table *table = per_cpu_et(cpu);

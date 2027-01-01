@@ -777,6 +777,9 @@ static ssize_t multi_load_read(struct file *file, struct kobject *kobj,
 	ssize_t msg_size, count = 0;
 	int cpu;
 
+	if (!msg)
+		return 0;
+
 	for_each_possible_cpu(cpu) {
 		struct mlt *mlt = per_cpu_ptr(pcpu_mlt, cpu);
 		int group;

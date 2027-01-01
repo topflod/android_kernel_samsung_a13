@@ -1439,6 +1439,10 @@ static ssize_t cur_set_read(struct file *file, struct kobject *kobj,
 	char *msg = kcalloc(MSG_SIZE, sizeof(char), GFP_KERNEL);
 	ssize_t count = 0, msg_size;
 
+	/* as the A18 */
+	if (!msg)
+		return 0;
+
 	/* mode/level info */
 	if (emstune.boot.ongoing)
 		count += sprintf(msg + count, "Booting exclusive mode\n");
