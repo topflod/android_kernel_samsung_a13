@@ -54,33 +54,33 @@
 
 #define framemgr_e_barrier_irqs(this, index, flag)		\
 	do {							\
-		this->sindex |= index;				\
 		spin_lock_irqsave(&this->slock, flag);		\
+		this->sindex |= index;				\
 	} while (0)
 #define framemgr_x_barrier_irqr(this, index, flag)		\
 	do {							\
-		spin_unlock_irqrestore(&this->slock, flag);	\
 		this->sindex &= ~index;				\
+		spin_unlock_irqrestore(&this->slock, flag);	\
 	} while (0)
 #define framemgr_e_barrier_irq(this, index)			\
 	do {							\
-		this->sindex |= index;				\
 		spin_lock_irq(&this->slock);			\
+		this->sindex |= index;				\
 	} while (0)
 #define framemgr_x_barrier_irq(this, index)			\
 	do {							\
-		spin_unlock_irq(&this->slock);			\
 		this->sindex &= ~index;				\
+		spin_unlock_irq(&this->slock);			\
 	} while (0)
 #define framemgr_e_barrier(this, index)				\
 	do {							\
-		this->sindex |= index;				\
 		spin_lock(&this->slock);			\
+		this->sindex |= index;				\
 	} while (0)
 #define framemgr_x_barrier(this, index)				\
 	do {							\
-		spin_unlock(&this->slock);			\
 		this->sindex &= ~index;				\
+		spin_unlock(&this->slock);			\
 	} while (0)
 
 enum is_frame_state {
