@@ -35,7 +35,15 @@ static int initialized;
 
 static int sec_sdcard_ramdump(const char *val, const struct kernel_param *kp)
 {
-	kstrtouint(val, 16, &dump_sink);
+	int ret;
+
+	/* as the A18: a value that is not hex leaves dump_sink as it was */
+	ret = kstrtouint(val, 16, &dump_sink);
+	if (ret < 0) {
+		pr_err("%s: fail to set dump_sink(%d)\n", __func__, ret);
+		return ret;
+	}
+
 	pr_crit("%s: %s %x\n", __func__, val, dump_sink);
 
 	if (!initialized)
@@ -160,6 +168,7 @@ static ssize_t sec_rdx_bootdev_proc_write(struct file *file,
 	struct fiemap *pfiemap;
 	phys_addr_t paddr;
 	u64 size;
+	size_t max_extents;
 
 	mutex_lock(&rdx_bootdev_mutex);
 
@@ -188,7 +197,28 @@ static ssize_t sec_rdx_bootdev_proc_write(struct file *file,
 			goto out;
 		}
 
+		/*
+		 * As the A18: the written data must hold the SHA256 digest and the
+		 * fiemap header, else the header below is old memory.
+		 */
+		if (count < SHA256_DIGEST_LENGTH + sizeof(struct fiemap)) {
+			pr_err("count is too small: %zu\n", count);
+			err = -EINVAL;
+			goto out;
+		}
+
 		pfiemap = phys_to_virt(sec_rdx_bootdev_paddr) + SHA256_DIGEST_LENGTH;
+
+		/* fm_mapped_extents comes from user space: only extents that were written */
+		max_extents = (count - SHA256_DIGEST_LENGTH - sizeof(struct fiemap)) /
+			      sizeof(struct fiemap_extent);
+		if (pfiemap->fm_mapped_extents > max_extents) {
+			pr_err("fm_mapped_extents is out of range: %u > %zu\n",
+			       pfiemap->fm_mapped_extents, max_extents);
+			err = -EINVAL;
+			goto out;
+		}
+
 		paddr = virt_to_phys(&pfiemap->fm_extents[pfiemap->fm_mapped_extents]);
 		if (paddr <
 			sec_rdx_bootdev_paddr + sec_rdx_bootdev_size) {

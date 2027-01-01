@@ -19,14 +19,18 @@ static struct task_struct *suspect;
 
 static inline char get_state(struct task_struct *p)
 {
-	char state_array[] = {'R', 'S', 'D', 'T', 't', 'X', 'Z', 'P', 'x', 'K', 'W', 'I', 'N'};
+	static const char state_array[] = {'R', 'S', 'D', 'T', 't', 'X', 'Z', 'P', 'x', 'K', 'W', 'I', 'N', 'd', ' ', ' ', 'F'};
 	unsigned char idx = 0;
 	unsigned long state;
+
+	/* one letter for every state bit below TASK_STATE_MAX, as the A18 */
+	BUILD_BUG_ON(1 + ilog2(TASK_STATE_MAX) != sizeof(state_array));
 
 	if (!p)
 		return 0;
 
 	state = (READ_ONCE(p->__state) | p->exit_state) & (TASK_STATE_MAX - 1);
+	state &= ~TASK_FREEZABLE_UNSAFE; /* ignore */
 
 	while (state) {
 		idx++;

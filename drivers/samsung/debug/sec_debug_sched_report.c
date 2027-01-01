@@ -177,6 +177,7 @@ static int secdbg_get_busiest_irq(struct lockup_info *info, int cpu, unsigned lo
 	int i, alloc;
 	struct hlist_node *tmp;
 	unsigned long long avg_period;
+	int ret = 0;
 
 	hash_init(busy_irq_hash);
 
@@ -204,8 +205,10 @@ static int secdbg_get_busiest_irq(struct lockup_info *info, int cpu, unsigned lo
 		if (alloc) {
 			b_irq = kzalloc(sizeof(*b_irq), GFP_ATOMIC);
 
-			if (!b_irq)
-				return -ENOMEM;
+			if (!b_irq) {
+				ret = -ENOMEM;
+				goto out;
+			}
 
 			b_irq->irq = irq->irq;
 			b_irq->fn = irq->fn;
@@ -223,23 +226,29 @@ static int secdbg_get_busiest_irq(struct lockup_info *info, int cpu, unsigned lo
 			busiest_irq = b_irq;
 	}
 
+	/* no irq logged on this cpu */
+	if (!busiest_irq)
+		goto out;
+
 	avg_period = (busiest_irq->occurrences == 0) ?
 		0 : busiest_irq->total_duration / busiest_irq->occurrences;
 
 	if (avg_period > STORM_THREASH ||
 		curr_time - busiest_irq->last_time > LATEST_IRQ_THREASH)
-		return 0;
+		goto out;
 
 	info->irq_info.irq = busiest_irq->irq;
 	info->irq_info.fn = busiest_irq->fn;
 	info->irq_info.avg_period = avg_period;
-
+	ret = 1;
+out:
+	/* free the entries on every path, as the A18 */
 	hash_for_each_safe(busy_irq_hash, i, tmp, b_irq, hlist) {
 		hash_del(&b_irq->hlist);
 		kfree(b_irq);
 	}
 
-	return 1;
+	return ret;
 }
 
 static enum sched_issue_type secdbg_sched_report_check_lockup(unsigned int cpu, struct sched_report *sr)
@@ -288,7 +297,8 @@ static enum sched_issue_type secdbg_sched_report_check_lockup(unsigned int cpu, 
 
 	last_task = dss_get_last_task_log(cpu);
 
-	if (!last_task)
+	/* an empty log entry has no task, and task->group_leader is read below */
+	if (!last_task || !last_task->task)
 		return SCHED_ISSUE_ERROR;
 
 	task_delay_time = (curr_time > last_task->time) ? curr_time - last_task->time : 0;

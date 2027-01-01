@@ -58,15 +58,24 @@ struct busy_info {
 	struct list_head node;
 	unsigned long long residency;
 	struct task_struct *tsk;
+	char task_comm[TASK_COMM_LEN];
 	pid_t pid;
 };
+
+/*
+ * As the A18: the task log keeps pointers to tasks that may have exited since,
+ * so name and pid come from the log and tsk is read only while it still matches.
+ */
+#define is_valid_task(data) ((data)->tsk && (data)->pid == (data)->tsk->pid \
+		&& !strcmp((data)->task_comm, (data)->tsk->comm) \
+		&& (data)->tsk->stack != 0)
 
 static LIST_HEAD(busy_info_list);
 static int is_busy;
 static bool is_busy_info_list;
 static unsigned long long real_duration;
 
-static struct list_head *__create_busy_info(struct task_struct *tsk, unsigned long long residency)
+static struct list_head *__create_busy_info(struct task_log *tl, unsigned long long residency)
 {
 	struct busy_info *info;
 
@@ -74,11 +83,12 @@ static struct list_head *__create_busy_info(struct task_struct *tsk, unsigned lo
 	if (!info)
 		return NULL;
 
-	info->pid = tsk->pid;
+	info->pid = tl->pid;
 	if (info->pid == 0)
 		is_busy = 0;
 
-	info->tsk = tsk;
+	info->tsk = tl->task;
+	strscpy(info->task_comm, tl->task_comm, TASK_COMM_LEN);
 	info->residency = residency;
 
 	return &info->node;
@@ -105,6 +115,8 @@ static void show_callstack(void *info)
 	secdbg_stra_show_callstack_auto(NULL);
 }
 
+static call_single_data_t scin_csd = CSD_INIT(show_callstack, NULL);
+
 static unsigned long long secdbg_scin_make_busy_task_list(unsigned int cpu, unsigned long long duration)
 {
 	unsigned long long residency;
@@ -126,7 +138,7 @@ static unsigned long long secdbg_scin_make_busy_task_list(unsigned int cpu, unsi
 
 	residency = local_clock() - tl->time;
 	real_duration += residency;
-	entry = __create_busy_info(tl->task, residency);
+	entry = __create_busy_info(tl, residency);
 	if (!entry)
 		return 0;
 
@@ -146,13 +158,13 @@ static unsigned long long secdbg_scin_make_busy_task_list(unsigned int cpu, unsi
 		real_duration += residency;
 
 		list_for_each_entry(info, &busy_info_list, node) {
-			if (info->pid == task->pid) {
+			if (info->pid == task->pid && !strcmp(info->task_comm, task->task_comm)) {
 				info->residency += residency;
 				goto next;
 			}
 		}
 
-		entry = __create_busy_info(task->task, residency);
+		entry = __create_busy_info(task, residency);
 		if (!entry)
 			return real_duration - residency;
 
@@ -277,10 +289,18 @@ static int secdbg_scin_show_busy_task(unsigned int cpu, unsigned long long durat
 	offset += scnprintf(buf + offset, PRINT_LINE_MAX - offset, "CPU Usage: PERIOD(%us)", (unsigned int)(real_duration / NSEC_PER_SEC));
 
 	list_for_each_entry(info, &busy_info_list, node) {
-		offset += scnprintf(buf + offset, PRINT_LINE_MAX - offset,
-			" %s:%d[%c,%d](%u%%)", info->tsk->comm, info->tsk->pid,
-			sched_class_array[get_sched_class(info->tsk)],
-			info->tsk->prio, real_duration > 0 ? (unsigned int)((info->residency * 100) / real_duration) : 0);
+		unsigned int cpu_share = real_duration > 0 ?
+			(unsigned int)((info->residency * 100) / real_duration) : 0;
+
+		if (is_valid_task(info))
+			offset += scnprintf(buf + offset, PRINT_LINE_MAX - offset,
+				" %s:%d[%c,%d](%u%%)", info->task_comm, info->pid,
+				sched_class_array[get_sched_class(info->tsk)],
+				info->tsk->prio, cpu_share);
+		else
+			offset += scnprintf(buf + offset, PRINT_LINE_MAX - offset,
+				" %s:%d[%c,%d](%u%%)", info->task_comm, info->pid,
+				sched_class_array[SECDBG_SCHED_NONE], -1, cpu_share);
 		if (--count == 0)
 			break;
 	}
@@ -294,8 +314,17 @@ static int secdbg_scin_show_busy_task(unsigned int cpu, unsigned long long durat
 		pr_auto(ASL5, "CPU%u is not busy.", cpu);
 	}
 
-	if (main_busy_tsk->on_cpu && (task_cpu(main_busy_tsk) == cpu)) {
-		smp_call_function_single(cpu, show_callstack, NULL, 1);
+	if (!is_valid_task(info)) {
+		/* the busiest task has exited, there is no stack to show */
+	} else if (main_busy_tsk->on_cpu && (task_cpu(main_busy_tsk) == cpu)) {
+		/*
+		 * Called from the workqueue watchdog timer: smp_call_function_single()
+		 * with wait is not allowed outside task context, so use the async call.
+		 */
+		if (cpu == raw_smp_processor_id())
+			show_callstack(NULL);
+		else
+			smp_call_function_single_async(cpu, &scin_csd);
 	} else {
 		secdbg_stra_show_callstack_auto(main_busy_tsk);
 #if IS_ENABLED(CONFIG_SEC_DEBUG_SHOW_USER_STACK)
