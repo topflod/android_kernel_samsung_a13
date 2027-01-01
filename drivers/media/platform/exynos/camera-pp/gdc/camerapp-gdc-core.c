@@ -348,7 +348,15 @@ static int gdc_v4l2_try_fmt_mplane(struct file *file, void *fh,
 			w_align, &pixm->height, limit->min_h,
 			limit->max_h, h_align, 0);
 /**/
-	num_planes = pixm->num_planes < GDC_MAX_PLANES ? pixm->num_planes : GDC_MAX_PLANES;
+	/*
+	 * Size every plane of the format, not the count the caller passed:
+	 * s_fmt copies sizeimage of all gdc_fmt->num_planes planes into
+	 * bytesused, which queue_setup hands to vb2 as the minimum buffer
+	 * size. With a smaller caller count the caller's own sizeimage was
+	 * kept for the other planes, so a too small buffer was accepted.
+	 */
+	num_planes = gdc_fmt->num_planes < GDC_MAX_PLANES ? gdc_fmt->num_planes : GDC_MAX_PLANES;
+	pixm->num_planes = num_planes;
 	for (i = 0; i < num_planes; ++i) {
 		/* The pixm->plane_fmt[i].sizeimage for the plane which
 		 * contains the src blend data has to be calculated as per the
@@ -628,7 +636,23 @@ static int gdc_v4l2_s_ext_ctrls(struct file * file, void * priv,
 			{
 				struct gdc_crop_param *crop_param =
 					(struct gdc_crop_param *)&ctx->crop_param;
-				ret = copy_from_user(crop_param, ext_ctrl->ptr, sizeof(struct gdc_crop_param));
+				struct gdc_crop_param *user_param;
+
+				/*
+				 * copy_from_user() returns the bytes it could not copy.
+				 * That count went back to the ioctl caller as a positive
+				 * return and a half-copied crop_param stayed in use.
+				 * Copy to a temporary first and fail with -EFAULT, as the
+				 * A185F pablo-gdc driver checks the copy too.
+				 */
+				user_param = memdup_user(ext_ctrl->ptr, sizeof(*user_param));
+				if (IS_ERR(user_param)) {
+					ret = PTR_ERR(user_param);
+					dev_err(gdc->dev, "copy_from_user failed(%d)\n", ret);
+					goto p_err;
+				}
+				memcpy(crop_param, user_param, sizeof(*crop_param));
+				kfree(user_param);
 				gdc_dbg("sensor_num: %d, sensor_size: %dx%d, crop_width:%d\n",
 					crop_param->sensor_num, crop_param->sensor_width,
 					crop_param->sensor_height, crop_param->crop_width);
@@ -640,9 +664,14 @@ static int gdc_v4l2_s_ext_ctrls(struct file * file, void * priv,
 					|| (crop_param->crop_height != crop_param->sensor_height))
 					crop_param->is_crop_dzoom = true;
 
-				/* Check input crop boundary */
-				if (crop_param->crop_start_x + crop_param->crop_width > ctx->s_frame.width
-					|| crop_param->crop_start_y + crop_param->crop_height > ctx->s_frame.height) {
+				/*
+				 * Check input crop boundary. Written so that a huge
+				 * start plus width cannot wrap around u32 and pass.
+				 */
+				if (crop_param->crop_start_x > ctx->s_frame.width
+					|| crop_param->crop_width > ctx->s_frame.width - crop_param->crop_start_x
+					|| crop_param->crop_start_y > ctx->s_frame.height
+					|| crop_param->crop_height > ctx->s_frame.height - crop_param->crop_start_y) {
 					dev_err(gdc->dev, "Invalid input crop size %d,%d %dx%d. Input size %dx%d\n",
 							crop_param->crop_start_x, crop_param->crop_start_y,
 							crop_param->crop_width, crop_param->crop_height,
@@ -806,13 +835,30 @@ static int gdc_vb2_start_streaming(struct vb2_queue *vq, unsigned int count)
 static void gdc_vb2_stop_streaming(struct vb2_queue *vq)
 {
 	struct gdc_ctx *ctx = vb2_get_drv_priv(vq);
+	struct vb2_v4l2_buffer *vb;
 	int ret;
+
 
 	ret = gdc_ctx_stop_req(ctx);
 	if (ret < 0)
 		dev_err(ctx->gdc_dev->dev, "wait timeout\n");
 
 	clear_bit(CTX_STREAMING, &ctx->flags);
+
+	/*
+	 * Give back the buffers still waiting in this queue, as the A185F
+	 * pablo-gdc driver does (gdc_cleanup_queue). vb2 requires it: a buffer
+	 * left queued when stop_streaming returns trips the "driver bug"
+	 * WARN_ON in __vb2_queue_cancel. Only this queue's buffers are
+	 * returned; the other queue may still be streaming.
+	 */
+	if (V4L2_TYPE_IS_OUTPUT(vq->type)) {
+		while ((vb = v4l2_m2m_src_buf_remove(ctx->m2m_ctx)))
+			v4l2_m2m_buf_done(vb, VB2_BUF_STATE_ERROR);
+	} else {
+		while ((vb = v4l2_m2m_dst_buf_remove(ctx->m2m_ctx)))
+			v4l2_m2m_buf_done(vb, VB2_BUF_STATE_ERROR);
+	}
 }
 
 static struct vb2_ops gdc_vb2_ops = {
