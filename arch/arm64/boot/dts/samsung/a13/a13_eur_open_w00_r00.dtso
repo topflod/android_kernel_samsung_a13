@@ -1083,7 +1083,7 @@
 				pinctrl-names = "default\0on_state\0off_state";
 				pinctrl-0 = <0x11 0x12 0x13 0x14 0xffffffff 0xffffffff 0x15>;
 				pinctrl-1 = <0x14 0xffffffff 0xffffffff 0x15>;
-				pinctrl-2 = <0x16 0xffffffff 0x17>;
+				pinctrl-2 = <0x16 0xb1 0x17>;
 				novatek,resolution = <0x438 0x968>;
 				novatek,enable_settings_aot;
 				novatek,support_ear_detect_mode;
@@ -1330,7 +1330,7 @@
 				pinctrl-names = "default\0on_state\0off_state";
 				pinctrl-0 = <0x11 0x12 0x13 0x19 0xffffffff 0xffffffff>;
 				pinctrl-1 = <0x19 0xffffffff 0xffffffff>;
-				pinctrl-2 = <0x1a 0xffffffff>;
+				pinctrl-2 = <0x1a 0xb1>;
 				ovt,irq-gpio = <0xffffffff 0x00 0x2008>;
 				ovt,irq-on-state = <0x00>;
 				ovt,cs-gpio = <0xffffffff 0x00 0x00>;
@@ -3861,7 +3861,7 @@
 				pinctrl-names = "default\0on_state\0off_state";
 				pinctrl-0 = <0x11 0x12 0x13 0x43>;
 				pinctrl-1 = <0x43 0xffffffff 0xffffffff>;
-				pinctrl-2 = <0x44 0xffffffff>;
+				pinctrl-2 = <0x44 0xb1>;
 				himax,irq-gpio = <0xffffffff 0x00 0x00>;
 				himax,cs-gpio = <0xffffffff 0x00 0x00>;
 				himax,panel-coords = <0x438 0x968>;
@@ -7368,6 +7368,21 @@
 		};
 	};
 
+	fragment@spi1_sleep {
+		target = <0xffffffff>;
+
+		__overlay__ {
+
+			spi1-sleep {
+				samsung,pins = "gpm0-0", "gpm1-0", "gpm2-0", "gpm3-0";
+				samsung,pin-function = <0x00>;
+				samsung,pin-pud = <0x01>;
+				samsung,pin-drv = <0x00>;
+				phandle = <0xb1>;
+			};
+		};
+	};
+
 	__symbols__ {
 		smd = "/fragment@smd/__overlay__/samsung_mobile_device";
 		vib_info = "/fragment@smd/__overlay__/samsung_mobile_device/vibrator_info";
@@ -7567,7 +7582,6 @@
 		gpm3 = "/fragment@8/__overlay__/novatek@0:novatek,cs-gpio:0\0/fragment@18/__overlay__/ovt_tcm@2:ovt,cs-gpio:0\0/fragment@52/__overlay__/himax_ts@1:himax,cs-gpio:0";
 		spi1_bus = "/fragment@8/__overlay__/novatek@0:pinctrl-0:16\0/fragment@8/__overlay__/novatek@0:pinctrl-1:4\0/fragment@18/__overlay__/ovt_tcm@2:pinctrl-0:16\0/fragment@18/__overlay__/ovt_tcm@2:pinctrl-1:4\0/fragment@52/__overlay__/himax_ts@1:pinctrl-1:4";
 		spi1_cs = "/fragment@8/__overlay__/novatek@0:pinctrl-0:20\0/fragment@8/__overlay__/novatek@0:pinctrl-1:8\0/fragment@18/__overlay__/ovt_tcm@2:pinctrl-0:20\0/fragment@18/__overlay__/ovt_tcm@2:pinctrl-1:8\0/fragment@52/__overlay__/himax_ts@1:pinctrl-1:8";
-		spi1_sleep = "/fragment@8/__overlay__/novatek@0:pinctrl-2:4\0/fragment@18/__overlay__/ovt_tcm@2:pinctrl-2:4\0/fragment@52/__overlay__/himax_ts@1:pinctrl-2:4";
 		gpg2 = "/fragment@8/__overlay__/novatek@0:novatek,lcdid2-gpio:0\0/fragment@18/__overlay__/ovt_tcm@2:ovt,lcdid2-gpio:0\0/fragment@21/__overlay__/sy6970@6a:silergy,chg_en:0\0/fragment@lcd/__overlay__/lcd_fixed_regulator/__gpio_lcd_rst:gpio:0\0/fragment@lcd/__overlay__/lcd_fixed_regulator/__gpio_lcd_bl_en:gpio:0\0/fragment@52/__overlay__/himax_ts@1:himax,lcdid2-gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E:gc02m1_dvdd-supply:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_normal_on/20:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_normal_on/50:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_normal_off/90:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_normal_off/100:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_read_rom_on/20:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq/scenario_read_rom_off/90:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4:gc02m1_macro_dvdd-supply:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_normal_on/20:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_normal_on/50:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_normal_off/90:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_read_rom_on/20:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_read_rom_on/50:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq/scenario_read_rom_off/90:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq/scenario_normal_on/50:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq/scenario_read_rom_on/50:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_normal_on/50:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_normal_off/100:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_read_rom_on/50:gpio:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq/scenario_read_rom_off/100:gpio:0\0/fragment@77/__overlay__:gpios:0";
 		acpm_mfd_bus = "/fragment@24:target:0\0/fragment@25:target:0";
 		gic = "/fragment@model/__overlay__/gnss_mailbox:interrupt-parent:0\0/fragment@model/__overlay__/gnssif:interrupt-parent:0\0/fragment@model/__overlay__/acpm_mfd_bus@11A50000:interrupt-parent:0\0/fragment@modemif/__overlay__/cpif:interrupt-parent:0\0/fragment@modemif/__overlay__/cp_mailbox:interrupt-parent:0";
@@ -7648,7 +7662,7 @@
 		sd2_pins_as_pdn = "/fragment@59/__overlay__:pinctrl-7:0";
 		i2c_3 = "/fragment@61:target:0\0/fragment@82:target:0";
 		reserved_memory = "/fragment@62:target:0";
-		pinctrl_1 = "/fragment@64:target:0";
+		pinctrl_1 = "/fragment@64:target:0\0/fragment@spi1_sleep:target:0";
 		sensor_mclk0_out = "/fragment@camera/__overlay__/is_sensor_jn1@5A:pinctrl-1:0";
 		sensor_mclk0_fn = "/fragment@camera/__overlay__/is_sensor_jn1@5A:pinctrl-2:0";
 		gpc0 = "/fragment@camera/__overlay__/is_sensor_jn1@5A/power_seq:gpio_mclk:0\0/fragment@camera/__overlay__/is_sensor_gc02m1@6E/power_seq:gpio_mclk:0\0/fragment@camera/__overlay__/is_sensor_gc02m1_macro@A4/power_seq:gpio_mclk:0\0/fragment@camera/__overlay__/is_sensor_gc5035@6E/power_seq:gpio_mclk:0\0/fragment@camera/__overlay__/is_sensor_gc08a3@62/power_seq:gpio_mclk:0";
@@ -7726,7 +7740,7 @@
 				novatek@0 {
 					pinctrl-0 = <0x00 0x04 0x08 0x0c 0x18>;
 					pinctrl-1 = <0x00 0x0c>;
-					pinctrl-2 = <0x00 0x08>;
+					pinctrl-2 = <0x00 0x04 0x08>;
 				};
 			};
 		};
@@ -7748,7 +7762,7 @@
 				ovt_tcm@2 {
 					pinctrl-0 = <0x00 0x04 0x08 0x0c>;
 					pinctrl-1 = <0x00>;
-					pinctrl-2 = <0x00>;
+					pinctrl-2 = <0x00 0x04>;
 				};
 			};
 		};
@@ -8303,7 +8317,7 @@
 				himax_ts@1 {
 					pinctrl-0 = <0x00 0x04 0x08 0x0c>;
 					pinctrl-1 = <0x00>;
-					pinctrl-2 = <0x00>;
+					pinctrl-2 = <0x00 0x04>;
 				};
 			};
 		};
