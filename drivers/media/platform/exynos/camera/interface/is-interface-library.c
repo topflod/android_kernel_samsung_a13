@@ -1935,6 +1935,7 @@ static void _get_fd_data(u32 instance,
 	struct is_device_ischain *ischain = NULL;
 	struct is_region *is_region = NULL;
 	struct nfd_info *fd_info = NULL;
+	unsigned long flags;
 
 	if (unlikely(!lib)) {
 		err_lib("lib is NULL");
@@ -1950,9 +1951,10 @@ static void _get_fd_data(u32 instance,
 	is_region = ischain->is_region;
 	fd_info = (struct nfd_info *)&is_region->fd_info;
 
-	spin_lock(&is_region->fd_info_slock);
+	/* as the A18; is-video-3aa.c takes this lock with irqsave too */
+	spin_lock_irqsave(&is_region->fd_info_slock, flags);
 	memcpy((void *)fd_data, (void *)fd_info, sizeof(struct nfd_info));
-	spin_unlock(&is_region->fd_info_slock);
+	spin_unlock_irqrestore(&is_region->fd_info_slock, flags);
 
 	dbg_lib(3, "_get_fd_data: (fc: %d, fn: %d)\n",
 		fd_data->frame_count, fd_data->face_num);
