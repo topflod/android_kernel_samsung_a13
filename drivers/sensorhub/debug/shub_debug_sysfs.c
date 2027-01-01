@@ -550,6 +550,11 @@ static ssize_t register_rw_store(struct device *dev, struct device_attribute *at
 			break;
 		case 2:
 		case 3:
+			/* as the A18: token[2] and token[3] are read below */
+			if (strlen(token) < 4) {
+				shub_errf("invalid value strlen is short %s", token);
+				goto exit;
+			}
 			if ((strlen(token) == 4) && token[0] != '0' && token[1] != 'x') {
 				shub_errf("invalid value(0xOO) %s", token);
 				goto exit;

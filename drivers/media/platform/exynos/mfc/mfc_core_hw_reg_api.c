@@ -103,7 +103,8 @@ void mfc_core_cmd_host2risc(struct mfc_core *core, int cmd)
 		}
 	}
 
-	if (core->dev->debugfs.dbg_enable) {
+	/* as the A18: dbg_enable can be set from debugfs after the buffer was (not) made */
+	if (core->dev->debugfs.dbg_enable && core->dbg_info_buf.dma_buf) {
 		/* For FW debugging */
 		mfc_core_dbg_set_addr(core);
 		mfc_core_dbg_enable(core);

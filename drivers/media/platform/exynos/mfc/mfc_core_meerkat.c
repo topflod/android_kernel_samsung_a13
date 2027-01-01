@@ -91,7 +91,8 @@ static void __mfc_dump_regs(struct mfc_core *core)
 		}
 	}
 
-	if (core->dev->debugfs.dbg_enable) {
+	/* as the A18 */
+	if (core->dev->debugfs.dbg_enable && core->dbg_info_buf.vaddr) {
 		buf_size = core->dev->variant->buf_size->ctx_buf;
 		dev_err(core->device, "[DBG INFO dump]\n");
 		print_hex_dump(KERN_ERR, "", DUMP_PREFIX_OFFSET, 32, 4, core->dbg_info_buf.vaddr,
@@ -1160,7 +1161,8 @@ static int __mfc_store_dump_regs(struct mfc_core *core, char *buf)
 		}
 	}
 
-	/* dump COMMON context */
+	/* dump COMMON context; as the A18, only a buffer that has a kernel mapping */
+	if (core->common_ctx_buf.vaddr) {
 	buf_size = core->common_ctx_buf.size;
 	ret = snprintf((buf + idx), 50, "\n-----------dumping MFC common ctx-----------\n");
 	idx += ret;
@@ -1168,12 +1170,14 @@ static int __mfc_store_dump_regs(struct mfc_core *core, char *buf)
 	idx += ret;
 	ret = snprintf((buf + idx), 5, "...\n");
 	idx += ret;
+	}
 
 	/* dump INSTANCE context */
 	curr_ctx = __mfc_get_curr_ctx(core);
 	if (curr_ctx < 0)
 		goto nal_q;
 	core_ctx = core->core_ctx[curr_ctx];
+	if (core_ctx->instance_ctx_buf.vaddr) {
 	buf_size = core_ctx->instance_ctx_buf.size;
 	ret = snprintf((buf + idx), 50, "\n-----------dumping MFC inst ctx-----------\n");
 	idx += ret;
@@ -1181,10 +1185,11 @@ static int __mfc_store_dump_regs(struct mfc_core *core, char *buf)
 	idx += ret;
 	ret = snprintf((buf + idx), 5, "...\n");
 	idx += ret;
+	}
 
 nal_q:
 	if (nal_q_handle) {
-		if (nal_q_handle->nal_q_in_handle) {
+		if (nal_q_handle->nal_q_in_handle && nal_q_handle->nal_q_in_handle->in_buf.vaddr) {
 			buf_size = nal_q_handle->nal_q_in_handle->in_buf.size;
 			ret = snprintf((buf + idx), 50, "\n-----------dumping MFC NALQ in----------\n");
 			idx += ret;
@@ -1195,7 +1200,8 @@ nal_q:
 			idx += ret;
 
 		}
-		if (nal_q_handle->nal_q_out_handle) {
+		if (nal_q_handle->nal_q_out_handle &&
+		    nal_q_handle->nal_q_out_handle->out_buf.vaddr) {
 			buf_size = nal_q_handle->nal_q_out_handle->out_buf.size;
 			ret = snprintf((buf + idx), 50, "\n-----------dumping MFC NALQ out----------\n");
 			idx += ret;
