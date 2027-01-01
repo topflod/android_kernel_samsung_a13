@@ -139,6 +139,14 @@ struct fb_cursor_user {
 
 /*      A display blank is requested       */
 #define FB_EVENT_BLANK                  0x09
+/*
+ * Before and, if it failed, after the driver's blank call, as in 4.19.
+ * Samsung's decon notifier forwards these to its own chain, and the
+ * A13 touch drivers need them: the touch controller is in the display
+ * chip and has to be put to sleep while the panel is still powered.
+ */
+#define FB_EARLY_EVENT_BLANK            0x10
+#define FB_R_EARLY_EVENT_BLANK          0x11
 
 struct fb_event {
 	struct fb_info *info;
