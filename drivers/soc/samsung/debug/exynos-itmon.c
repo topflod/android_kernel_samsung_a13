@@ -1801,6 +1801,8 @@ static int itmon_load_keepdata(struct itmon_dev *itmon)
 
 	if (kdata->magic != 0xBEEFBEEF) {
 		dev_err(dev, "Invalid Keep data of ITMON\n");
+		/* nothing keeps this mapping */
+		vunmap(vaddr);
 		return -EFAULT;
 	}
 
