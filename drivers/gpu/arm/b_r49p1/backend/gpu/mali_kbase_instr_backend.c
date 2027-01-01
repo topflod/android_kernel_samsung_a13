@@ -201,9 +201,21 @@ int kbase_instr_hwcnt_disable_internal(struct kbase_context *kctx)
 		spin_unlock_irqrestore(&kbdev->hwcnt.lock, flags);
 		spin_unlock_irqrestore(&kbdev->hwaccess_lock, pm_flags);
 
-		/* Ongoing dump/setup - wait for its completion */
-		wait_event_timeout(kbdev->hwcnt.backend.wait, kbdev->hwcnt.backend.triggered != 0,
-				   timeout);
+		/*
+		 * Ongoing dump/setup - wait for its completion. From r54p1: if it
+		 * never completes, mark instrumentation unrecoverable so the loop
+		 * ends instead of waiting forever. Done under hwcnt.lock, and only
+		 * if the dump has still not completed.
+		 */
+		if (!wait_event_timeout(kbdev->hwcnt.backend.wait,
+					kbdev->hwcnt.backend.triggered != 0, timeout)) {
+			spin_lock_irqsave(&kbdev->hwcnt.lock, flags);
+			if (!kbdev->hwcnt.backend.triggered &&
+			    kbdev->hwcnt.backend.state != KBASE_INSTR_STATE_IDLE)
+				kbdev->hwcnt.backend.state =
+					KBASE_INSTR_STATE_UNRECOVERABLE_ERROR;
+			spin_unlock_irqrestore(&kbdev->hwcnt.lock, flags);
+		}
 	}
 
 	kbdev->hwcnt.backend.state = KBASE_INSTR_STATE_DISABLED;

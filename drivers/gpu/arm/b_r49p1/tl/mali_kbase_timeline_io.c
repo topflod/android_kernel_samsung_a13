@@ -29,6 +29,7 @@
 #include <linux/poll.h>
 #include <linux/b_r49p1/version_compat_defs.h>
 #include <linux/anon_inodes.h>
+#include <linux/overflow.h>
 
 /* Explicitly include epoll header for old kernels. Not required from 4.16. */
 #if KERNEL_VERSION(4, 16, 0) > LINUX_VERSION_CODE
@@ -169,7 +170,13 @@ static inline int copy_stream_header(char __user *buffer, size_t size, ssize_t *
 				     const char *hdr, size_t hdr_size, size_t *hdr_btc)
 {
 	const size_t offset = hdr_size - *hdr_btc;
-	const size_t copy_size = MIN((size_t)((ssize_t)size - *copy_len), *hdr_btc);
+	size_t copy_size;
+
+	/* From r54p1: copy_len past size would wrap and copy too much */
+	if (check_sub_overflow((size_t)size, (size_t)*copy_len, &copy_size))
+		return -1;
+
+	copy_size = MIN(copy_size, *hdr_btc);
 
 	if (!*hdr_btc)
 		return 0;

@@ -1301,9 +1301,12 @@ int kbase_region_tracker_init_exec(struct kbase_context *kctx, u64 exec_va_pages
 	/* Taken from the end of the target zone */
 	exec_va_start = kbase_reg_zone_end_pfn(target_zone) - exec_va_pages;
 	exec_va_zone = kbase_ctx_reg_zone_get(kctx, EXEC_VA_ZONE);
+	/* From r54p1: this returned with the VM lock still held */
 	if (kbase_reg_zone_init(kctx->kbdev, exec_va_zone, EXEC_VA_ZONE, exec_va_start,
-				exec_va_pages))
-		return -ENOMEM;
+				exec_va_pages)) {
+		err = -ENOMEM;
+		goto exit_unlock;
+	}
 
 	/* Update target zone and corresponding region */
 	target_reg->nr_pages -= exec_va_pages;
