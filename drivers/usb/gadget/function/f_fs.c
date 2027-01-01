@@ -59,9 +59,8 @@ static struct ffs_data *__must_check ffs_data_new(const char *dev_name)
 	__attribute__((malloc));
 
 /* Opened counter handling. */
-static bool ffs_data_opened(struct ffs_data *ffs);
+static void ffs_data_opened(struct ffs_data *ffs);
 static void ffs_data_closed(struct ffs_data *ffs);
-static void ffs_data_reset(struct ffs_data *ffs);
 
 /* Called with ffs->mutex held; take over ownership of data. */
 static int __must_check
@@ -651,31 +650,20 @@ done_mutex:
 static int ffs_ep0_open(struct inode *inode, struct file *file)
 {
 	struct ffs_data *ffs = inode->i_sb->s_fs_info;
-	bool reset;
-	int ret;
-
-	/* Acquire mutex */
-	ret = ffs_mutex_lock(&ffs->mutex, file->f_flags & O_NONBLOCK);
-	if (ret < 0)
-		return ret;
-
-	if (ffs->state == FFS_CLOSING) {
-		mutex_unlock(&ffs->mutex);
-		return -EBUSY;
-	}
-	reset = ffs_data_opened(ffs);
-	mutex_unlock(&ffs->mutex);
 
 	/*
-	 * A reset unregisters the gadget, and functionfs_unbind() takes
-	 * ffs->mutex on that path.  Doing it with the mutex still held
-	 * hangs this open(), the USB gadget HAL behind it, suspend and
-	 * reboot.  The state is already FFS_CLOSING, so other opens get
-	 * -EBUSY until the reset is done.
+	 * No ffs->mutex here, as in 5.10 and in 6.12 before 6.12.123. A
+	 * read or write of ep0 keeps that mutex while it waits for a control
+	 * transfer to finish, and an open that has to wait for it holds up
+	 * the gadget HAL around a replug. A reset under the mutex would also
+	 * deadlock: it unregisters the gadget, and functionfs_unbind() takes
+	 * the same mutex.
 	 */
-	if (reset)
-		ffs_data_reset(ffs);
+	if (ffs->state == FFS_CLOSING)
+		return -EBUSY;
+
 	file->private_data = ffs;
+	ffs_data_opened(ffs);
 
 	return stream_open(inode, file);
 }
@@ -2224,19 +2212,14 @@ static void ffs_data_get(struct ffs_data *ffs)
 	refcount_inc(&ffs->ref);
 }
 
-/*
- * Called with ffs->mutex held.  Returns true when the caller must run
- * ffs_data_reset() after dropping the mutex.
- */
-static bool ffs_data_opened(struct ffs_data *ffs)
+static void ffs_data_opened(struct ffs_data *ffs)
 {
 	refcount_inc(&ffs->ref);
 	if (atomic_add_return(1, &ffs->opened) == 1 &&
 			ffs->state == FFS_DEACTIVATED) {
 		ffs->state = FFS_CLOSING;
-		return true;
+		ffs_data_reset(ffs);
 	}
-	return false;
 }
 
 static void ffs_data_put(struct ffs_data *ffs)
