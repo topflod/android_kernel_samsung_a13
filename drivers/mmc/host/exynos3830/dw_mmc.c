@@ -2873,7 +2873,7 @@ static void dw_mci_tasklet_func(unsigned long priv)
 			prev_state = state = STATE_SENDING_DATA;
 			dw_mci_debug_req_log(host, host->mrq, STATE_REQ_CMD_PROCESS, state);
 
-			/* fall through */
+			fallthrough;
 
 		case STATE_SENDING_DATA:
 			/*
@@ -2937,7 +2937,7 @@ static void dw_mci_tasklet_func(unsigned long priv)
 
 			dw_mci_debug_req_log(host, host->mrq, STATE_REQ_DATA_PROCESS, state);
 
-			/* fall through */
+			fallthrough;
 
 		case STATE_DATA_BUSY:
 			if (!dw_mci_clear_pending_data_complete(host)) {
@@ -2996,7 +2996,7 @@ static void dw_mci_tasklet_func(unsigned long priv)
 			prev_state = state = STATE_SENDING_STOP;
 			dw_mci_debug_req_log(host, host->mrq, STATE_REQ_DATA_PROCESS, state);
 
-			/* fall through */
+			fallthrough;
 
 		case STATE_SENDING_STOP:
 			if (!dw_mci_clear_pending_cmd_complete(host))
@@ -3693,7 +3693,7 @@ static void dw_mci_timeout_timer(struct timer_list *t)
 			mrq->cmd->error = -ENOMEDIUM;
 			if (!mrq->data)
 				break;
-			/* fall through */
+			fallthrough;
 		case STATE_SENDING_DATA:
 			mrq->data->error = -ENOMEDIUM;
 			dw_mci_stop_dma(host);
@@ -3702,7 +3702,7 @@ static void dw_mci_timeout_timer(struct timer_list *t)
 		case STATE_DATA_ERROR:
 			if (mrq->data->error == -EINPROGRESS)
 				mrq->data->error = -ENOMEDIUM;
-			/* fall through */
+			fallthrough;
 		case STATE_SENDING_STOP:
 			if (mrq->stop)
 				mrq->stop->error = -ENOMEDIUM;
@@ -4498,7 +4498,7 @@ static void dw_mci_work_routine_card(struct work_struct *work)
 					mrq->cmd->error = -ENOMEDIUM;
 					if (!mrq->data)
 						break;
-					/* fall through */
+					fallthrough;
 				case STATE_SENDING_DATA:
 					mrq->data->error = -ENOMEDIUM;
 					dw_mci_stop_dma(host);
@@ -4507,7 +4507,7 @@ static void dw_mci_work_routine_card(struct work_struct *work)
 				case STATE_DATA_ERROR:
 					if (mrq->data->error == -EINPROGRESS)
 						mrq->data->error = -ENOMEDIUM;
-					/* fall through */
+					fallthrough;
 				case STATE_SENDING_STOP:
 					if (mrq->stop)
 						mrq->stop->error = -ENOMEDIUM;

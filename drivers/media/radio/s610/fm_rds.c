@@ -517,6 +517,7 @@ void store_rt_data(struct fm_rds_parser_info *pi, u16 info, u8 blk_type, u8 err_
 				"[RDS] RT_B(C): [%c][%c] [%d][%d], modulo idx=%d, seg=%d\n",
 				a, b, (int)a, (int)b, i, seg);*/
 		}
+		fallthrough;
 	default:
 		break;
 	}
@@ -1209,6 +1210,7 @@ void fm_process_rds_data(struct s610_radio *radio)
 			fetch_data = false;
 			seq_lock = false;
 			memset(fifo, 0, sizeof(fifo) / sizeof(u8));
+			fallthrough;
 
 		case RDS_STATE_HAVE_DATA:
 			if (idx < 5) {
@@ -1256,6 +1258,7 @@ void fm_process_rds_data(struct s610_radio *radio)
 				} else
 					break;
 			}
+			fallthrough;
 
 		case RDS_STATE_PRE_SYNC:
 			for (i = 0; i < RDS_NUM_BLOCK_TYPES - 1; i++) {
@@ -1282,6 +1285,7 @@ void fm_process_rds_data(struct s610_radio *radio)
 			fm_rds_change_state(radio, (min_blk + 3) % (RDS_NUM_BLOCK_TYPES - 1));
 			seq_lock = false;
 			remains = true;
+			fallthrough;
 
 		case RDS_STATE_FOUND_BL_A:
 		case RDS_STATE_FOUND_BL_B:

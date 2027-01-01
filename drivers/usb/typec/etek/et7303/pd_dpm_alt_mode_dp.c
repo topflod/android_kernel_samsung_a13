@@ -620,6 +620,7 @@ bool dp_dfp_u_notify_dp_status_update(
 	switch (pd_port->dp_dfp_u_state) {
 	case DP_DFP_U_OPERATION:
 		oper_mode = true;
+		fallthrough;
 	case DP_DFP_U_STATUS_UPDATE:
 		break;
 

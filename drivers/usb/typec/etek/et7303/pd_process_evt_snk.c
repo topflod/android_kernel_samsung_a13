@@ -239,7 +239,7 @@ static inline bool pd_process_ctrl_msg(
 			PE_TRANSIT_STATE(pd_port, PE_SNK_READY);
 			return true;
 		}
-		/* no break!*/
+		fallthrough;
 
 	case PD_CTRL_WAIT:
 		if (pd_port->pe_state_curr == PE_SNK_SELECT_CAPABILITY) {

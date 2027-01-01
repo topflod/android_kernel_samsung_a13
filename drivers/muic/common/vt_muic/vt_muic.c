@@ -119,7 +119,7 @@ static void vt_muic_work_func(struct work_struct *work)
 #if IS_ENABLED(CONFIG_AFC_CHARGER) && IS_ENABLED(CONFIG_CHARGER_SYV660)
 		if (vt_muic.ic_data && vt_muic.ic_data->m_ops.afc_dpdm_ctrl)
 			vt_muic.ic_data->m_ops.afc_dpdm_ctrl(0);
-		/* fallthrough */
+		fallthrough;
 #endif
 	default:
 		new_dev = ATTACHED_DEV_NONE_MUIC;

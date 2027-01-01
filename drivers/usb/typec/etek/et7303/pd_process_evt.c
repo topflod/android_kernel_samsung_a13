@@ -1194,6 +1194,7 @@ static inline bool pe_is_trap_in_idle_state(
 		if (pd_event_msg_match(pd_event, PD_EVT_PE_MSG, PD_PE_IDLE))
 			return false;
 		pd_try_put_pe_idle_event(pd_port);
+		fallthrough;
 	case PE_IDLE2:
 		break;
 
