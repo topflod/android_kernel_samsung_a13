@@ -104,7 +104,8 @@ int dbg_snapshot_add_bl_item_info(const char *name, unsigned long paddr,
 	unsigned long flags;
 
 	if (!paddr || !size) {
-		dev_err(dss_desc.dev, "Invalid address(%s) or size(%s)\n",
+		/* as the A18: %s read paddr and size as string pointers */
+		dev_err(dss_desc.dev, "Invalid address(%lx) or size(0x%lx)\n",
 				paddr, size);
 		return -EINVAL;
 	}

@@ -68,7 +68,7 @@ static int debug_snapshot_debug_kinfo_probe(struct platform_device *pdev)
 	rmem = of_reserved_mem_lookup(mem_region);
 	if (!rmem) {
 		dev_warn(&pdev->dev, "no such reserved mem of node name %s\n",
-				&pdev->dev.of_node->name);
+				pdev->dev.of_node->name); /* as the A18: no "&" */
 		return 0;
 	}
 
