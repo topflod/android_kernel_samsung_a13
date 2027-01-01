@@ -2627,14 +2627,14 @@ int hip4_init(struct slsi_hip4 *hip)
 #ifdef CONFIG_SCSC_QOS
 	/* setup for PM QoS */
 	spin_lock_init(&hip->hip_priv->pm_qos_lock);
+	/* before the monitor can call back, and always, for hip4_deinit() */
+	INIT_WORK(&hip->hip_priv->pm_qos_work, hip4_pm_qos_work);
 
 	if (hip4_qos_enable) {
 		if (!scsc_service_pm_qos_add_request(service, SCSC_QOS_DISABLED)) {
 			/* register to traffic monitor for throughput events */
 			if (slsi_traffic_mon_client_register(sdev, hip, TRAFFIC_MON_CLIENT_MODE_EVENTS, (hip4_qos_med_tput_in_mbps * 1000 * 1000), (hip4_qos_max_tput_in_mbps * 1000 * 1000), hip4_traffic_monitor_cb))
 				SLSI_WARN(sdev, "failed to add PM QoS client to traffic monitor\n");
-			else
-				INIT_WORK(&hip->hip_priv->pm_qos_work, hip4_pm_qos_work);
 		} else {
 			SLSI_WARN(sdev, "failed to add PM QoS request\n");
 		}
@@ -3009,6 +3009,13 @@ void hip4_deinit(struct slsi_hip4 *hip)
 #ifdef CONFIG_SCSC_QOS
 	/* de-register with traffic monitor */
 	slsi_traffic_mon_client_unregister(sdev, hip);
+	/*
+	 * The monitor calls hip4_traffic_monitor_cb() under its lock, so no
+	 * new pm_qos_work after the unregister. One already queued would run
+	 * on the removed request and the freed hip_priv: wait for it, as the
+	 * A18 does.
+	 */
+	cancel_work_sync(&hip->hip_priv->pm_qos_work);
 	scsc_service_pm_qos_remove_request(service);
 #endif
 
