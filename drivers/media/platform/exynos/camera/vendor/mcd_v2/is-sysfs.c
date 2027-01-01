@@ -795,8 +795,9 @@ static ssize_t camera_afcal_show(char *buf, enum is_cam_info_index cam_index)
 	char *cal_buf;
 	bool is_front = false;
 	int i;
-	char tempbuf[30] = {0, };
-	char tmpChar[5] = {0, };
+	/* as the A18: " %d" of an s32 is up to 12 characters, and there are AF_CAL_MAX of them */
+	char tempbuf[15 * AF_CAL_MAX] = {0, };
+	char tmpChar[15] = {0, };
 
 	is_get_cam_info_from_index(&cam_info, cam_index);
 
