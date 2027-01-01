@@ -569,6 +569,14 @@ int abox_core_download_firmware(void)
 			}
 			abox_info(dev, "%s: download %s\n", __func__, fw->name);
 			left = fw->offset + fw->firmware->size;
+			if (left < fw->offset || left > ((fw->area == DRAM) ?
+					DRAM_FIRMWARE_SIZE : SRAM_FIRMWARE_SIZE)) {
+				abox_err(dev, "%s: %s too big (%#x + %#zx)\n",
+						__func__, fw->name, fw->offset,
+						fw->firmware->size);
+				ret |= -EINVAL;
+				continue;
+			}
 			switch (fw->area) {
 			default:
 				abox_err(dev, "%s: unknown area(%d)\n", __func__,

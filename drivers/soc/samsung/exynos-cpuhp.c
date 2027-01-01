@@ -97,6 +97,12 @@ int exynos_cpuhp_remove_request(struct cpuhp_request *req)
 {
 	mutex_lock(&cpuhp.lock);
 
+	if (!req->active) {
+		pr_info("cpuhp request(%s) isn't added\n", req->name);
+		mutex_unlock(&cpuhp.lock);
+		return 0;
+	}
+
 	req->active = 0;
 	list_del(&req->list);
 

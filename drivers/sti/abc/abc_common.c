@@ -388,6 +388,16 @@ int sec_abc_clear_pre_events(void)
 EXPORT_SYMBOL_KUNIT(sec_abc_clear_pre_events);
 
 __visible_for_testing
+/* at most ABC_SKIP_EVENT_COUNT_THRESHOLD uevents per saved event, errors first */
+static void sec_abc_adjust_pre_event_count(struct abc_pre_event *pre_event)
+{
+	int pre_event_max_count = ABC_SKIP_EVENT_COUNT_THRESHOLD;
+
+	pre_event->error_cnt = min(pre_event->error_cnt, pre_event_max_count);
+	pre_event_max_count -= pre_event->error_cnt;
+	pre_event->all_cnt = min(pre_event->all_cnt, pre_event_max_count);
+}
+
 int sec_abc_process_pre_events(void)
 {
 	struct abc_pre_event *pre_event;
@@ -397,7 +407,7 @@ int sec_abc_process_pre_events(void)
 
 	mutex_lock(&pinfo->pre_event_mutex);
 	list_for_each_entry(pre_event, &abc_pre_event_list, node) {
-
+		sec_abc_adjust_pre_event_count(pre_event);
 		if (abc_enable_mode & ALL_REPORT_MODE_BIT) {
 			ABC_PRINT("All report mode. Send uevent");
 			cnt += pre_event->all_cnt;

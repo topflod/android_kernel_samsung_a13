@@ -772,7 +772,7 @@ __visible_for_testing ssize_t haptic_engine_store(struct device *dev, struct dev
 	if (sscanf(buf, "%6d", &_data) != 1)
 		return count;
 
-	if (_data > PACKET_MAX_SIZE * VIB_PACKET_MAX) {
+	if (_data < 0 || _data > PACKET_MAX_SIZE * VIB_PACKET_MAX) {
 		pr_info("%s, [%d] packet size over\n", __func__, _data);
 		return count;
 	}
@@ -789,7 +789,7 @@ __visible_for_testing ssize_t haptic_engine_store(struct device *dev, struct dev
 				return count;
 			}
 
-			if (sscanf(buf++, "%6d", &_data) != 1) {
+			if (sscanf(buf++, "%6d", &_data) != 1 || _data < 0) {
 				pr_err("%s, packet data error, Please check packet data again\n", __func__);
 				ddata->f_packet_en = false;
 				return count;
@@ -872,11 +872,10 @@ static ssize_t hybrid_haptic_engine_store(struct device *dev,
 
 				if (*(buf+1) == '#') {
 					buf = buf+2;
-					if ((*buf != '\0') && (sscanf(buf++, "%6d", &_data) == 1))
-						check_fifo = 1;
+					check_fifo = 1;
 				}
 
-				else if (sscanf(buf++, "%6d", &_data) != 1) {
+				if (sscanf(buf++, "%6d", &_data) != 1 || _data < 0) {
 					pr_err("%s, packet data error, Please check packet data again\n",
 							__func__);
 					ddata->f_packet_en = false;

@@ -69,9 +69,11 @@ static int init_cls(void)
 	int cnt = 0;
 	int i;
 
-	while (next_cpu < num_possible_cpus()) {
+	while (next_cpu < num_possible_cpus() && cnt < MAX_CLUSTER) {
 		policy = cpufreq_cpu_get(next_cpu);
-		if (!policy) {
+		if (!policy || !policy->freq_table) {
+			if (policy)
+				cpufreq_cpu_put(policy);
 			next_cpu++;
 			continue;
 		}
@@ -86,6 +88,8 @@ static int init_cls(void)
 		cls[cnt].first_cpu = next_cpu;
 		cls[cnt].last_cpu = last_cpu;
 		cls[cnt].freqs = kcalloc(cls[cnt].freq_size, sizeof(struct freq), GFP_KERNEL);
+		if (!cls[cnt].freqs)
+			cls[cnt].freq_size = 0;
 		for (i = 0; i < cls[cnt].freq_size; i++)
 			cls[cnt].freqs[i].freq = policy->freq_table[i].frequency;
 		cnt++;

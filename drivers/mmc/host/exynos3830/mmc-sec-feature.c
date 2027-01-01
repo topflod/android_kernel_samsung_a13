@@ -82,6 +82,24 @@ static void mmc_sd_sec_inc_err_count(struct mmc_sd_sec_err_info *err_log,
 	int i = 0;
 	int cpu = raw_smp_processor_id();
 
+	if (!error)
+		return;
+
+	/*
+	 * -EIO(-5): I/O error case. So log as CRC.
+	 * -ENOMEDIUM(-123), etc: SW timeout and other error. So log as TIMEOUT.
+	 */
+	switch (error) {
+	case -EIO:
+		error = -EILSEQ;
+		break;
+	case -EILSEQ:
+		break;
+	default:
+		error = -ETIMEDOUT;
+		break;
+	}
+
 	for (i = 0; i < MAX_ERR_TYPE_INDEX; i++) {
 		if (err_log[index + i].err_type == error) {
 			index += i;
