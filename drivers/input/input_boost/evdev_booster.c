@@ -266,7 +266,14 @@ int get_device_type(int *device_type, unsigned int *keyId,
 	int target_idx = 0;
 
 	if (evt_cnt > MAX_EVENTS) {
-		dev_warn_ratelimited(evbst_dev, "Exceed max event number\n");
+		/*
+		 * The caller loops until cur_idx reaches evt_cnt, under a spin
+		 * lock: without moving it on, a packet of more than MAX_EVENTS
+		 * values kept the worker spinning for good. The A18 moves it
+		 * one step per call; the packet is skipped at once here.
+		 */
+		*cur_idx = evt_cnt;
+		dev_warn_ratelimited(evbst_dev, "Exceed max event number : %d\n", evt_cnt);
 		return ret_val;
 	}
 
