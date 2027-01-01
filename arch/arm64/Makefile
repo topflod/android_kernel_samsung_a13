@@ -57,6 +57,11 @@ endif
 KBUILD_CFLAGS	+= $(call cc-option,-mabi=lp64)
 KBUILD_AFLAGS	+= $(call cc-option,-mabi=lp64)
 
+# All eight cores of the Exynos 850 are Cortex-A55
+ifeq ($(CONFIG_ARCH_EXYNOS),y)
+KBUILD_CFLAGS	+= $(call cc-option,-mtune=cortex-a55)
+endif
+
 # Avoid generating .eh_frame* sections.
 ifneq ($(CONFIG_UNWIND_TABLES),y)
 KBUILD_CFLAGS	+= -fno-asynchronous-unwind-tables -fno-unwind-tables
