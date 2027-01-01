@@ -575,8 +575,12 @@ err1:
 #endif
 		}
 
-		ret = exynos_usbdrd_ldo_manual_control(0);
-		if (ret < 0)
+		/*
+		 * Keep ret: a failed turn-on must not read as success here, or
+		 * the state machine goes to A_HOST and the turn-off then deletes
+		 * an xhci device that was never added.
+		 */
+		if (exynos_usbdrd_ldo_manual_control(0) < 0)
 			pr_err("%s: Failed to control USB LDO\n", __func__);
 
 		__pm_relax(dotg->wakelock);

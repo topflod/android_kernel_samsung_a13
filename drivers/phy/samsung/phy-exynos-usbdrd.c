@@ -1638,6 +1638,11 @@ static void exynos_usbdrd_pipe3_tune(struct exynos_usbdrd_phy *phy_drd,
 
 	dev_info(phy_drd->dev, "%s\n", __func__);
 
+	if (!ss_tune_param) {
+		dev_info(phy_drd->dev, "%s: no ss tune param\n", __func__);
+		return;
+	}
+
 	if (phy_state >= OTG_STATE_A_IDLE) {
 		/* for host mode */
 		for (i = 0; ss_tune_param[i].value != EXYNOS_USB_TUNE_LAST; i++) {
@@ -1665,6 +1670,11 @@ static void exynos_usbdrd_utmi_tune(struct exynos_usbdrd_phy *phy_drd,
 	int i;
 
 	dev_info(phy_drd->dev, "%s phy_state %d\n", __func__, phy_state);
+
+	if (!hs_tune_param) {
+		dev_info(phy_drd->dev, "%s: no hs tune param\n", __func__);
+		return;
+	}
 
 	if (phy_state >= OTG_STATE_A_IDLE) {
 		/* for host mode */

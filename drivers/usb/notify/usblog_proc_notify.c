@@ -1372,6 +1372,8 @@ void state_store_usblog_notify(int type, char *param1)
 	strscpy(buf, param1, sizeof(buf));
 	b = strim(buf);
 	name = strsep(&b, "=");
+	if (!name || !b)
+		goto err;
 
 	index = *(b+USBLOG_CMP_INDEX);
 

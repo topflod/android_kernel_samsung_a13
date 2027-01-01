@@ -207,6 +207,7 @@ static int check_event_type(enum otg_notify_events event)
 	case NOTIFY_EVENT_LANHUB:
 	case NOTIFY_EVENT_MMDOCK:
 		ret |= (NOTIFY_EVENT_DELAY | NOTIFY_EVENT_NEED_HOST);
+		fallthrough;
 	case NOTIFY_EVENT_CHARGER:
 	case NOTIFY_EVENT_NONE:
 	default:
@@ -2019,6 +2020,7 @@ static void otg_notify_state(struct otg_notify *n,
 		if (enable)
 			host_state_notify(&u_notify->ndev,
 							NOTIFY_HOST_NONE);
+		fallthrough;
 	case NOTIFY_EVENT_POGO:
 	case NOTIFY_EVENT_SMARTDOCK_TA:
 	case NOTIFY_EVENT_AUDIODOCK:
@@ -2319,9 +2321,11 @@ static void extra_notify_state(struct otg_notify *n,
 			if ((u_notify->gadget_status.bus_state
 						== NOTIFY_USB_SUSPENDED)
 				&& u_notify->gadget_status.usb_cable_connect) {
+				mutex_unlock(&u_notify->state_lock);
 				if (n->set_chg_current)
 					n->set_chg_current
 						(NOTIFY_USB_SUSPENDED);
+				break;
 			}
 		}
 		mutex_unlock(&u_notify->state_lock);
@@ -2332,10 +2336,13 @@ static void extra_notify_state(struct otg_notify *n,
 				&& !u_notify->typec_status.doing_drswap) {
 			u_notify->gadget_status.bus_state
 					= NOTIFY_USB_SUSPENDED;
-			if (u_notify->gadget_status.usb_cable_connect) {
+			if (u_notify->gadget_status.usb_cable_connect
+				&& u_notify->typec_status.power_role != HNOTIFY_SOURCE) {
+				mutex_unlock(&u_notify->state_lock);
 				if (n->set_chg_current)
 					n->set_chg_current
 						(NOTIFY_USB_SUSPENDED);
+				break;
 			}
 		}
 		mutex_unlock(&u_notify->state_lock);
