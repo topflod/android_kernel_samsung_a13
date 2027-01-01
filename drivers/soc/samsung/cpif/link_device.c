@@ -2202,6 +2202,13 @@ static int link_load_gnss_image(struct link_device *ld,
 		goto exit;
 	}
 
+	if (img.firmware_size > cp_shmem_get_size(0, SHMEM_GNSS_FW) ||
+	    img.offset > cp_shmem_get_size(0, SHMEM_GNSS_FW) - img.firmware_size) {
+		mif_err("offset:%u size:%u error\n", img.offset, img.firmware_size);
+		ret = -EINVAL;
+		goto exit;
+	}
+
 	dst = (void __iomem *)(mld->gnss_v_base + img.offset);
 	src = (void __user *)((unsigned long)img.firmware_bin);
 	ret = copy_from_user_memcpy_toio(dst, src, img.firmware_size);
@@ -2229,7 +2236,9 @@ static int link_read_gnss_image(struct link_device *ld,
 		return err;
 	}
 
-	if (img.offset + img.firmware_size > cp_shmem_get_size(0, SHMEM_GNSS_FW)) {
+	/* u32 sum can wrap: compare without adding, as the A18 */
+	if (img.firmware_size > cp_shmem_get_size(0, SHMEM_GNSS_FW) ||
+	    img.offset > cp_shmem_get_size(0, SHMEM_GNSS_FW) - img.firmware_size) {
 		mif_err("offset:%d size:%d error\n",
 			img.offset, img.firmware_size);
 		return -EFAULT;
