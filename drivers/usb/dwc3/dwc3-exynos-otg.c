@@ -724,6 +724,33 @@ again:
 			   USB_RETRY_CHECK_DELAY);
 }
 
+static void dwc3_check_core_idle(struct dwc3 *dwc)
+{
+	u32 reg, count;
+	int retries = 20;
+
+	reg = dwc3_readl(dwc->regs, DWC3_DSTS);
+	if (reg & DWC3_DSTS_COREIDLE)
+		return;
+
+	count = dwc3_readl(dwc->regs, DWC3_GEVNTCOUNT(0));
+	count &= DWC3_GEVNTCOUNT_MASK;
+	if (!count)
+		return;
+
+	/* Acknowledge the pending event counts */
+	dwc3_writel(dwc->regs, DWC3_GEVNTCOUNT(0), count);
+	while (--retries) {
+		reg = dwc3_readl(dwc->regs, DWC3_DSTS);
+		if (reg & DWC3_DSTS_COREIDLE)
+			break;
+
+		mdelay(20);
+	}
+
+	dev_info(dwc->dev, "DWC3_DSTS = 0x%x: retries= %d\n", reg, retries);
+}
+
 static int dwc3_otg_start_gadget(struct otg_fsm *fsm, int on)
 {
 	struct usb_otg	*otg = fsm->otg;
@@ -862,6 +889,12 @@ static int dwc3_otg_start_gadget(struct otg_fsm *fsm, int on)
 		extra_delay = dwc3_check_extra_work(dwc);
 		if (extra_delay)
 			mdelay(100);
+
+		/*
+		 * Make sure that core enter into idle before start
+		 * runtime suspend.
+		 */
+		dwc3_check_core_idle(dwc);
 
 		pm_runtime_put_sync_suspend(dev);
 		pm_runtime_put_sync_suspend(exynos_dev);

@@ -289,10 +289,44 @@ done:
 }
 
 #ifndef CONFIG_DISABLE_LOCKSCREEN_USB_RESTRICTION
+static void intf_authorized_set(struct usb_device *dev)
+{
+	struct usb_hcd *hcd = bus_to_hcd(dev->bus);
+
+	pr_info("%s\n", __func__);
+	if (hcd)
+		set_bit(HCD_FLAG_INTF_AUTHORIZED, &hcd->flags);
+}
+
+static void intf_authorized_clear(struct usb_device *dev)
+{
+	struct usb_hcd *hcd = bus_to_hcd(dev->bus);
+
+	pr_info("%s\n", __func__);
+	if (hcd)
+		clear_bit(HCD_FLAG_INTF_AUTHORIZED, &hcd->flags);
+}
+
+static bool intf_authorized_check(struct usb_device *dev)
+{
+	struct usb_hcd *hcd = bus_to_hcd(dev->bus);
+	bool ret = true;
+
+	if (hcd) {
+		if (!test_bit(HCD_FLAG_INTF_AUTHORIZED, &hcd->flags))
+			ret = false;
+	}
+
+	pr_info("%s ret(%d)\n", __func__, ret);
+
+	return ret;
+}
+
 static void connect_usb_driver(struct usb_device *dev)
 {
 	struct usb_interface *intf = NULL;
-	int i, ret = 0;
+	struct usb_device_driver *udriver = NULL;
+	int i, ret = 0, author = 0;
 
 	if (!dev) {
 		pr_err("%s no dev\n", __func__);
@@ -304,10 +338,21 @@ static void connect_usb_driver(struct usb_device *dev)
 		goto done;
 	}
 
+	if (dev->dev.driver)
+		udriver = to_usb_device_driver(dev->dev.driver);
+
 	for (i = 0; i < dev->actconfig->desc.bNumInterfaces; i++) {
 		intf = dev->actconfig->interface[i];
 		intf->authorized = 1;
 	}
+
+	/*
+	 * Let interfaces made later by this device's driver (a new
+	 * configuration) be authorized too.
+	 */
+	author = intf_authorized_check(dev);
+	if (!author)
+		intf_authorized_set(dev);
 
 	for (i = 0; i < dev->actconfig->desc.bNumInterfaces; i++) {
 		intf = dev->actconfig->interface[i];
@@ -319,18 +364,15 @@ static void connect_usb_driver(struct usb_device *dev)
 				pr_info("%s attach intf->dev\n", __func__);
 		}
 	}
+
+	if (udriver && udriver->generic_subclass)
+		pr_info("%s udriver->generic_subclass\n", __func__);
+	else if (!author)
+		intf_authorized_clear(dev);
 done:
 	return;
 }
 
-static void intf_authorized_clear(struct usb_device *dev)
-{
-	struct usb_hcd *hcd = bus_to_hcd(dev->bus);
-
-	pr_info("%s\n", __func__);
-	if (hcd)
-		clear_bit(HCD_FLAG_INTF_AUTHORIZED, &hcd->flags);
-}
 #endif
 
 static int call_device_notify(struct usb_device *dev, int connect)
