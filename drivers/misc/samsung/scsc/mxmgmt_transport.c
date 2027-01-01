@@ -210,7 +210,8 @@ static void mgmt_thread_stop(struct mxmgmt_transport *mxmgmt_transport)
 	unsigned long left_jiffies;
 	struct  mxmgmt_thread *th = &mxmgmt_transport->mxmgmt_thread;
 
-	if (!th->task) {
+	/* as the A18: a failed kthread_run() leaves an ERR_PTR here */
+	if (IS_ERR_OR_NULL(th->task)) {
 		SCSC_TAG_WARNING(MXMGT_TRANS, "%s mgmt_thread is already stopped\n", th->name);
 		return;
 	}

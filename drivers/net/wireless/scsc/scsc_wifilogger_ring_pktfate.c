@@ -110,6 +110,7 @@ bool scsc_wifilogger_ring_pktfate_init(void)
 		SCSC_TAG_ERR(WLOG, "Failed to CREATE WiFiLogger ring: %s\n",
 			     WLOGGER_RFATE_RX_NAME);
 		scsc_wlog_ring_destroy(fate_ring_tx);
+		fate_ring_tx = NULL;
 		return false;
 	}
 	fate_ring_rx = r;
@@ -119,6 +120,8 @@ bool scsc_wifilogger_ring_pktfate_init(void)
 			     fate_ring_tx->st.name);
 		scsc_wlog_ring_destroy(fate_ring_tx);
 		scsc_wlog_ring_destroy(fate_ring_rx);
+		fate_ring_tx = NULL;
+		fate_ring_rx = NULL;
 		return false;
 	}
 	if (!scsc_wifilogger_register_ring(fate_ring_rx)) {
@@ -126,6 +129,8 @@ bool scsc_wifilogger_ring_pktfate_init(void)
 			     fate_ring_rx->st.name);
 		scsc_wlog_ring_destroy(fate_ring_tx);
 		scsc_wlog_ring_destroy(fate_ring_rx);
+		fate_ring_tx = NULL;
+		fate_ring_rx = NULL;
 		return false;
 	}
 
@@ -193,6 +198,13 @@ void scsc_wifilogger_ring_pktfate_get_fates(int fate, void *report_bufs,
 	size_t blen;
 
 	r = (fate == TX_FATE) ? fate_ring_tx : fate_ring_rx;
+	/* as the A18: the rings are NULL when their set-up failed */
+	if (!r || !r->initialized || !r->registered) {
+		SCSC_TAG_WARNING(WLOG, "Ring not ready for fate: %d, r: %p, init: %d, reg: %d\n",
+				 fate, r, r ? r->initialized : -1, r ? r->registered : -1);
+		*n_provided_fates = 0;
+		return;
+	}
 	if (fate == TX_FATE)
 		blen = sizeof(wifi_tx_report) * n_req_fates;
 	else
@@ -225,6 +237,9 @@ void scsc_wifilogger_ring_pktfate_log_tx_frame(wifi_tx_packet_fate fate,
 		SCSC_TAG_WARNING(WLOG, "pktfate TX:: dropped unplausible length frame.\n");
 		return;
 	}
+
+	if (!fate_ring_tx)
+		return;
 
 	if (ma_unitdata)
 		len = len <= MAX_UNITDATA_LOGGED_SZ ? len : MAX_UNITDATA_LOGGED_SZ;
@@ -260,6 +275,9 @@ void scsc_wifilogger_ring_pktfate_log_rx_frame(wifi_rx_packet_fate fate, u16 du_
 		SCSC_TAG_WARNING(WLOG, "pktfate RX:: dropped unplausible length frame.\n");
 		return;
 	}
+
+	if (!fate_ring_rx)
+		return;
 
 	if (ma_unitdata)
 		len = len <= MAX_UNITDATA_LOGGED_SZ ? len : MAX_UNITDATA_LOGGED_SZ;

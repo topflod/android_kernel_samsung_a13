@@ -268,7 +268,8 @@ static int wlog_write_record(struct scsc_wlog_ring *r, u8 *buf, size_t blen,
 			     void *ring_hdr, size_t hlen, u32 verbose_level, u64 timestamp)
 {
 	u8 *start = NULL;
-	u16 chunk_sz;
+	/* as the A18: a u16 wraps for a large blen and passes the size check */
+	size_t chunk_sz;
 	unsigned long flags;
 
 	if (scsc_wlog_ring_is_flushing(r))
@@ -281,7 +282,7 @@ static int wlog_write_record(struct scsc_wlog_ring *r, u8 *buf, size_t blen,
 	//TODO Account for missing timestamp
 	chunk_sz = sizeof(struct scsc_wifi_ring_buffer_entry) + hlen + blen;
 	if (chunk_sz > MAX_RECORD_SZ) {
-		SCSC_TAG_WARNING(WLOG, "Dropping record exceeding %d bytes\n",
+		SCSC_TAG_WARNING(WLOG, "Dropping record exceeding %zu bytes\n",
 				 chunk_sz);
 		return 0;
 	}
