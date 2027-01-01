@@ -903,12 +903,19 @@ static int dbg_snapshot_dss_kmsg_open(struct inode *inode, struct file *file)
 	if (!item)
 		return -EFAULT;
 
+	/*
+	 * The buffer is shared by all opens and freed by release, which
+	 * drops the mutex: take it before the buffer is replaced, as the A18.
+	 */
+	mutex_lock(&dss_kmsg_mutex);
+
 	dss_kmsg_size = item->entry.size;
 	dss_kmsg = vzalloc(dss_kmsg_size);
-	if (!dss_kmsg)
+	if (!dss_kmsg) {
+		dss_kmsg_size = 0;
+		mutex_unlock(&dss_kmsg_mutex);
 		return -ENOMEM;
-
-	mutex_lock(&dss_kmsg_mutex);
+	}
 
 	offset = dbg_snapshot_get_val_offset(DSS_OFFSET_LAST_LOGBUF) - item->entry.paddr;
 	memcpy(dss_kmsg, (void *)item->entry.vaddr + offset, dss_kmsg_size - offset);
