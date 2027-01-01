@@ -66,13 +66,7 @@ ifneq ($(srcroot),)
 KSU_KERNEL_DIR := $(srcroot)
 endif
 endif
-ifndef KSU_KERNEL_DIR
-ifeq ($(filter /%,$(src)),)
-KSU_KERNEL_DIR := $(srctree)/$(src)
-else
-KSU_KERNEL_DIR := $(src)
-endif
-endif
+KSU_KERNEL_DIR := $(srctree)/drivers/kernelsu
 
 ccflags-y += -I$(KSU_KERNEL_DIR) -I$(KSU_KERNEL_DIR)/include
 

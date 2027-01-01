@@ -131,6 +131,7 @@ fimc-is-$(CONFIG_PABLO_V8_20_0) += interface/is-vra-net-array.o
 vra-net := interface/is-vra-net-array
 targets += $(vra-net)-raw.o $(vra-net).bin $(vra-net).bin.zst
 
+CFLAGS_REMOVE_interface/is-vra-net-array-raw.o := $(CC_FLAGS_LTO)
 OBJCOPYFLAGS_is-vra-net-array.bin := -O binary -j .rodata
 $(obj)/$(vra-net).bin: $(obj)/$(vra-net)-raw.o FORCE
 	$(call if_changed,objcopy)

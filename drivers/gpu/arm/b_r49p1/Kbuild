@@ -18,10 +18,6 @@
 #
 #
 
-# make $(src) as absolute path if it is not already, by prefixing $(srctree)
-# This is to prevent any build issue due to wrong path.
-src:=$(if $(patsubst /%,,$(src)),$(srctree)/$(src),$(src))
-
 #
 # Prevent misuse when Kernel configurations are not present by default
 # in out-of-tree builds
@@ -131,6 +127,8 @@ endif
 ccflags-y += \
     -I$(srctree)/include/linux \
     -I$(srctree)/drivers/staging/android \
+    -I$(srctree)/$(src) \
+    -I$(objtree)/$(src) \
     -I$(src) \
     -I$(src)/../$(MALI_PLATFORM_DIR) \
     -I$(src)/../../../base \
@@ -211,30 +209,31 @@ ifneq ($(CONFIG_MALI_CSF_SUPPORT),y)
 endif
 
 
+MALI_KBASE_SRC := $(srctree)/drivers/gpu/arm/b_r49p1
 INCLUDE_SUBDIR = \
-    $(src)/context/Kbuild \
-    $(src)/debug/Kbuild \
-    $(src)/device/Kbuild \
-    $(src)/backend/gpu/Kbuild \
-    $(src)/mmu/Kbuild \
-    $(src)/tl/Kbuild \
-    $(src)/hwcnt/Kbuild \
-    $(src)/gpu/Kbuild \
-    $(src)/hw_access/Kbuild \
-    $(src)/thirdparty/Kbuild \
-    $(src)/../$(MALI_PLATFORM_DIR)/Kbuild
+    $(MALI_KBASE_SRC)/context/Kbuild \
+    $(MALI_KBASE_SRC)/debug/Kbuild \
+    $(MALI_KBASE_SRC)/device/Kbuild \
+    $(MALI_KBASE_SRC)/backend/gpu/Kbuild \
+    $(MALI_KBASE_SRC)/mmu/Kbuild \
+    $(MALI_KBASE_SRC)/tl/Kbuild \
+    $(MALI_KBASE_SRC)/hwcnt/Kbuild \
+    $(MALI_KBASE_SRC)/gpu/Kbuild \
+    $(MALI_KBASE_SRC)/hw_access/Kbuild \
+    $(MALI_KBASE_SRC)/thirdparty/Kbuild \
+    $(MALI_KBASE_SRC)/../$(MALI_PLATFORM_DIR)/Kbuild
 
 ifeq ($(CONFIG_MALI_CSF_SUPPORT),y)
-    INCLUDE_SUBDIR += $(src)/csf/Kbuild
+    INCLUDE_SUBDIR += $(MALI_KBASE_SRC)/csf/Kbuild
 endif
 
 ifeq ($(CONFIG_MALI_ARBITER_SUPPORT),y)
-    INCLUDE_SUBDIR += $(src)/arbiter/Kbuild
+    INCLUDE_SUBDIR += $(MALI_KBASE_SRC)/arbiter/Kbuild
 endif
 
 ifeq ($(CONFIG_MALI_DEVFREQ),y)
     ifeq ($(CONFIG_DEVFREQ_THERMAL),y)
-        INCLUDE_SUBDIR += $(src)/ipa/Kbuild
+        INCLUDE_SUBDIR += $(MALI_KBASE_SRC)/ipa/Kbuild
     endif
 endif
 
