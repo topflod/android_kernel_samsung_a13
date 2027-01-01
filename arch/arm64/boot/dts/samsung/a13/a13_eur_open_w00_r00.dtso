@@ -4445,7 +4445,7 @@
 				samsung,name = "AP_AUDIO_SLSI.bin";
 				samsung,area = <0x01>;
 				samsung,offset = <0x5ea000>;
-				samsung,changable;
+				samsung,changeable;
 				phandle = <0x98>;
 			};
 
@@ -4454,7 +4454,7 @@
 				samsung,name = "APDV_AUDIO_SLSI.bin";
 				samsung,area = <0x01>;
 				samsung,offset = <0x656000>;
-				samsung,changable;
+				samsung,changeable;
 				phandle = <0x99>;
 			};
 
@@ -4463,7 +4463,7 @@
 				samsung,name = "SoundBoosterParam.bin";
 				samsung,area = <0x01>;
 				samsung,offset = <0x6d6000>;
-				samsung,changable;
+				samsung,changeable;
 				phandle = <0x9a>;
 			};
 
@@ -4472,7 +4472,7 @@
 				samsung,name = "txse1.bin";
 				samsung,area = <0x01>;
 				samsung,offset = <0x1000000>;
-				samsung,changable;
+				samsung,changeable;
 				phandle = <0x9b>;
 			};
 
@@ -4481,7 +4481,7 @@
 				samsung,name = "txse2.bin";
 				samsung,area = <0x01>;
 				samsung,offset = <0xd80000>;
-				samsung,changable;
+				samsung,changeable;
 				phandle = <0x9c>;
 			};
 
@@ -4490,7 +4490,7 @@
 				samsung,name = "rxse.bin";
 				samsung,area = <0x01>;
 				samsung,offset = <0xf00000>;
-				samsung,changable;
+				samsung,changeable;
 				phandle = <0x9d>;
 			};
 
@@ -4499,7 +4499,7 @@
 				samsung,name = "sb_others.bin";
 				samsung,area = <0x01>;
 				samsung,offset = <0xe00000>;
-				samsung,changable;
+				samsung,changeable;
 				phandle = <0x9e>;
 			};
 
@@ -4508,7 +4508,7 @@
 				samsung,name = "listenbackeffect.bin";
 				samsung,area = <0x01>;
 				samsung,offset = <0xeb0000>;
-				samsung,changable;
+				samsung,changeable;
 				phandle = <0x9f>;
 			};
 
