@@ -92,6 +92,10 @@ void write_shub_dump_file(char *dump, int dumpsize, int type, int count)
 	} else if (dumpsize != sensorhub_dump_size) {
 		shub_errf("dump size is wrong %d(%d)", dumpsize, sensorhub_dump_size);
 		return;
+	} else if (ZERO_OR_NULL_PTR(sensorhub_dump)) {
+		/* as the A18: the buffer could not be allocated at probe */
+		shub_errf("dump buffer is NULL");
+		return;
 	}
 
 	memcpy_fromio(sensorhub_dump, dump, sensorhub_dump_size);

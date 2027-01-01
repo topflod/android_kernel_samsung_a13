@@ -175,6 +175,12 @@ static ssize_t raw_data_store(struct device *dev, struct device_attribute *attr,
 	if (ret < 0)
 		return ret;
 
+	/* as the A18: the hub may report no magnetic power sensor */
+	if (!get_sensor(SENSOR_TYPE_GEOMAGNETIC_POWER)) {
+		shub_errf("sensor is null");
+		return -EINVAL;
+	}
+
 	if (dEnable) {
 		struct mag_power_event *sensor_value =
 		    (struct mag_power_event *)(get_sensor_event(SENSOR_TYPE_GEOMAGNETIC_POWER)->value);
@@ -214,8 +220,15 @@ static ssize_t adc_show(struct device *dev, struct device_attribute *attr, char 
 	s32 sensor_buf[3] = {0, };
 	int retries = 10;
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_GEOMAGNETIC_FIELD);
-	struct mag_event *sensor_value = (struct mag_event *)(sensor->event_buffer.value);
+	struct mag_event *sensor_value;
 
+	/* as the A18: after a hub reset the sensor may be gone */
+	if (!sensor) {
+		shub_errf("sensor is null");
+		return -EINVAL;
+	}
+
+	sensor_value = (struct mag_event *)(sensor->event_buffer.value);
 	sensor_value->x = 0;
 	sensor_value->y = 0;
 	sensor_value->z = 0;

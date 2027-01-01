@@ -568,6 +568,7 @@ void exit_sensorhub_device(void)
 	del_timer(&shub_data->ts_sync_timer);
 	cancel_work_sync(&shub_data->work_ts_sync);
 	destroy_workqueue(shub_data->shub_wq);
+	shub_data->shub_wq = NULL;
 	remove_shub_firmware();
 }
 
@@ -766,5 +767,15 @@ void shub_complete(struct device *dev)
 
 void shub_queue_work(struct work_struct *work)
 {
+	/*
+	 * The work queue is there only from probe to shutdown. The A18 checks
+	 * is_probe_done here; that would also drop the file manager's ready
+	 * message if it came in the last part of probe, so check the queue.
+	 */
+	if (!work || !shub_data || !shub_data->shub_wq) {
+		shub_errf("work is null or no work queue");
+		return;
+	}
+
 	queue_work(shub_data->shub_wq, work);
 }

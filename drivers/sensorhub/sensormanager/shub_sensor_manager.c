@@ -974,7 +974,11 @@ static void init_sensors(void)
 				shub_errf("%d init error", type);
 				init_sensor_funcs[i].func(false);
 				kfree(sensor);
-				sensor_manager->sensor_list[i] = NULL;
+				/*
+				 * i counts init_sensor_funcs, not sensor types (the A18
+				 * has the same slip): clear the slot that was freed.
+				 */
+				sensor_manager->sensor_list[type] = NULL;
 			}
 		}
 	}

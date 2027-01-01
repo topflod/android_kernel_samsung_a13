@@ -162,6 +162,15 @@ static void cipc_func_handle_irq(int evt, void *priv)
 			struct contexthub_ipc_data packet;
 
 			raw_rx_buf = cipc_read_data(CIPC_REG_DATA_CHUB2AP, &size);
+			/*
+			 * size comes from the hub's shared memory and is only
+			 * checked against the whole IPC area: keep it inside
+			 * rx_buf on the stack (the A18 has no check either).
+			 */
+			if (size > (int)sizeof(rx_buf)) {
+				nanohub_err("%s: packet size %d too big\n", __func__, size);
+				break;
+			}
 			if (size > 0 && raw_rx_buf) {
 				memcpy_fromio(rx_buf, (void *)raw_rx_buf, size);
 				packet.size = size;

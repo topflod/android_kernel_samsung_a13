@@ -70,9 +70,15 @@ u16 get_prox_raw_data(void)
 	u16 raw_data = 0;
 	s32 ms_delay = 20;
 	char tmpe_buf[8] = { 0, };
-	struct prox_raw_event *sensor_value =
-	    (struct prox_raw_event *)(get_sensor_event(SENSOR_TYPE_PROXIMITY_RAW)->value);
+	struct prox_raw_event *sensor_value;
 
+	/* as the A18: the hub may have no proximity raw sensor */
+	if (!get_sensor(SENSOR_TYPE_PROXIMITY_RAW)) {
+		shub_errf("sensor is null");
+		return 0;
+	}
+
+	sensor_value = (struct prox_raw_event *)(get_sensor_event(SENSOR_TYPE_PROXIMITY_RAW)->value);
 	memcpy(&tmpe_buf[0], &ms_delay, 4);
 
 	if (!get_sensor_enabled(SENSOR_TYPE_PROXIMITY_RAW)) {
@@ -102,8 +108,15 @@ static ssize_t raw_data_show(struct device *dev, struct device_attribute *attr, 
 
 static ssize_t prox_avg_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
-	struct proximity_raw_data *data = get_sensor(SENSOR_TYPE_PROXIMITY_RAW)->data;
+	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_PROXIMITY_RAW);
+	struct proximity_raw_data *data;
 
+	if (!sensor) {
+		shub_errf("sensor is null");
+		return -EINVAL;
+	}
+
+	data = sensor->data;
 	return snprintf(buf, PAGE_SIZE, "%d,%d,%d\n", data->avg_data[PROX_RAW_MIN], data->avg_data[PROX_RAW_AVG],
 			data->avg_data[PROX_RAW_MAX]);
 }

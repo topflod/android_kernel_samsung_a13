@@ -53,6 +53,10 @@ static ssize_t name_show(struct device *dev, struct device_attribute *attr, char
 {
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_ACCELEROMETER);
 
+	/* as the A18: after a hub reset the sensor may be gone */
+	if (!sensor)
+		return -EINVAL;
+
 	return sprintf(buf, "%s\n", sensor->spec.name);
 }
 
@@ -60,6 +64,9 @@ static ssize_t vendor_show(struct device *dev, struct device_attribute *attr, ch
 {
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_ACCELEROMETER);
 	char vendor[VENDOR_MAX] = "";
+
+	if (!sensor)
+		return -EINVAL;
 
 	get_sensor_vendor_name(sensor->spec.vendor, vendor);
 
@@ -70,8 +77,12 @@ static ssize_t accel_calibration_show(struct device *dev, struct device_attribut
 {
 	int ret;
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_ACCELEROMETER);
-	struct accelerometer_data *data = sensor->data;
+	struct accelerometer_data *data;
 
+	if (!sensor)
+		return -EINVAL;
+
+	data = sensor->data;
 	ret = sensor->funcs->open_calibration_file();
 	if (ret < 0)
 		shub_errf("calibration open failed(%d)", ret);
@@ -86,11 +97,19 @@ static int accel_do_calibrate(int enable)
 	int iSum[3] = {0, };
 	int ret = 0;
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_ACCELEROMETER);
-	uint32_t backup_sampling_period = sensor->sampling_period;
-	uint32_t backup_max_report_latency = sensor->max_report_latency;
-	struct accelerometer_data *data = sensor->data;
+	uint32_t backup_sampling_period;
+	uint32_t backup_max_report_latency;
+	struct accelerometer_data *data;
 	int range = MAX_ACCEL_1G_8G;
-	struct accel_event *sensor_value = (struct accel_event *)sensor->event_buffer.value;
+	struct accel_event *sensor_value;
+
+	if (!sensor)
+		return -EINVAL;
+
+	backup_sampling_period = sensor->sampling_period;
+	backup_max_report_latency = sensor->max_report_latency;
+	data = sensor->data;
+	sensor_value = (struct accel_event *)sensor->event_buffer.value;
 
 	if (data->range == 16) {
 		range = MAX_ACCEL_1G_16G;
@@ -180,8 +199,13 @@ static ssize_t raw_data_show(struct device *dev, struct device_attribute *attr, 
 static ssize_t accel_reactive_alert_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	bool success = false;
-	struct accelerometer_data *data = get_sensor(SENSOR_TYPE_ACCELEROMETER)->data;
+	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_ACCELEROMETER);
+	struct accelerometer_data *data;
 
+	if (!sensor)
+		return -EINVAL;
+
+	data = sensor->data;
 	if (data->is_accel_alert == true)
 		success = true;
 	else
@@ -197,8 +221,13 @@ static ssize_t accel_reactive_alert_store(struct device *dev, struct device_attr
 	int ret = 0;
 	char *buffer = NULL;
 	int buffer_length = 0;
-	struct accelerometer_data *data = get_sensor(SENSOR_TYPE_ACCELEROMETER)->data;
+	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_ACCELEROMETER);
+	struct accelerometer_data *data;
 
+	if (!sensor)
+		return -EINVAL;
+
+	data = sensor->data;
 	if (sysfs_streq(buf, "1")) {
 		shub_infof("on");
 	} else if (sysfs_streq(buf, "0")) {

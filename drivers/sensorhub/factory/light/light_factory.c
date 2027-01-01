@@ -52,6 +52,10 @@ static ssize_t name_show(struct device *dev, struct device_attribute *attr, char
 {
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_LIGHT);
 
+	/* as the A18: after a hub reset the sensor may be gone */
+	if (!sensor)
+		return -EINVAL;
+
 	return sprintf(buf, "%s\n", sensor->spec.name);
 }
 
@@ -60,6 +64,9 @@ static ssize_t vendor_show(struct device *dev, struct device_attribute *attr, ch
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_LIGHT);
 	char vendor[VENDOR_MAX] = "";
 
+	if (!sensor)
+		return -EINVAL;
+
 	get_sensor_vendor_name(sensor->spec.vendor, vendor);
 
 	return sprintf(buf, "%s\n", vendor);
@@ -67,8 +74,12 @@ static ssize_t vendor_show(struct device *dev, struct device_attribute *attr, ch
 
 static ssize_t lux_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
-	struct light_event *sensor_value = (struct light_event *)(get_sensor_event(SENSOR_TYPE_LIGHT)->value);
+	struct light_event *sensor_value;
 
+	if (!get_sensor(SENSOR_TYPE_LIGHT))
+		return -EINVAL;
+
+	sensor_value = (struct light_event *)(get_sensor_event(SENSOR_TYPE_LIGHT)->value);
 	return sprintf(buf, "%d,%d,%d,%d,%d,%d\n", sensor_value->r, sensor_value->g, sensor_value->b, sensor_value->w,
 		       sensor_value->a_time, sensor_value->a_gain);
 }
@@ -90,8 +101,13 @@ static ssize_t raw_data_show(struct device *dev, struct device_attribute *attr, 
 
 static ssize_t light_circle_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
-	struct light_data *data = get_sensor(SENSOR_TYPE_LIGHT)->data;
+	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_LIGHT);
+	struct light_data *data;
 
+	if (!sensor)
+		return -EINVAL;
+
+	data = sensor->data;
 	if (data->light_dual) {
 		return sprintf(buf, "%d.%d %d.%d %d.%d %d.%d %d.%d %d.%d\n",
 			   light_position[0], light_position[1], light_position[2], light_position[3],
@@ -135,8 +151,13 @@ static ssize_t coef_show(struct device *dev, struct device_attribute *attr, char
 	char *coef_buf = NULL;
 	int coef_buf_length = 0;
 	int temp_coef[7] = {0, };
-	struct light_data *data = get_sensor(SENSOR_TYPE_LIGHT)->data;
+	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_LIGHT);
+	struct light_data *data;
 
+	if (!sensor)
+		return -EINVAL;
+
+	data = sensor->data;
 	if (data->light_coef) {
 		ret = shub_send_command_wait(CMD_GETVALUE, SENSOR_TYPE_LIGHT, LIGHT_COEF, 1000, NULL, 0, &coef_buf,
 					&coef_buf_length, true);
@@ -286,8 +307,12 @@ retry:
 static ssize_t light_cal_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_LIGHT);
-	struct light_data *data = sensor->data;
+	struct light_data *data;
 
+	if (!sensor)
+		return -EINVAL;
+
+	data = sensor->data;
 	if (fstate == DUAL_CHECK_MODE) {
 		return snprintf(buf, PAGE_SIZE, "%u, %u, %u, %u, %u, %u\n",
 				data->cal_data.result, data->cal_data.max, data->cal_data.lux,
@@ -304,16 +329,19 @@ static ssize_t light_cal_store(struct device *dev, struct device_attribute *attr
 	bool init, update, file_write = false;
 
 	struct shub_sensor *sensor = get_sensor(SENSOR_TYPE_LIGHT);
-	struct light_data *data = sensor->data;
+	struct light_data *data;
 	struct light_cal_data_legacy cal_data_legacy;
 
+	/* the probe check has to come before the first use of sensor */
+	if (!sensor || !get_sensor_probe_state(SENSOR_TYPE_LIGHT))
+		return -ENOENT;
+
+	data = sensor->data;
 	if (sensor->spec.version >= LIGHT_CAL_CH0_SIZE_4BYTE_VERSION)
 		cal_data_size = sizeof(data->cal_data);
 	else
 		cal_data_size = sizeof(cal_data_legacy);
 
-	if (!get_sensor_probe_state(SENSOR_TYPE_LIGHT))
-		return -ENOENT;
 	if (!buf)
 		return -EINVAL;
 

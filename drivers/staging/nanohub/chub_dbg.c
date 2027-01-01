@@ -746,11 +746,36 @@ static ssize_t chub_bin_dump_registers_read(struct file *file,
 	return size;
 }
 
+/*
+ * As the A18: do not touch the hub SRAM while the hub has no power or is
+ * in reset (reading an unpowered hub hangs the bus).
+ */
+static int chub_bin_get_sram(struct kobject *kobj,
+			     struct contexthub_ipc_info **out)
+{
+	struct contexthub_ipc_info *chub =
+		get_contexthub_info_from_dev(kobj_to_dev(kobj));
+
+	if (!chub || atomic_read(&chub->atomic.chub_status) == CHUB_ST_NO_POWER)
+		return -ENODEV;
+	if (contexthub_get_token(chub))
+		return -ENODEV;
+
+	*out = chub;
+	return 0;
+}
+
 static ssize_t chub_bin_sram_read(struct file *file, struct kobject *kobj,
 				  struct bin_attribute *battr, char *buf,
 				  loff_t off, size_t size)
 {
+	struct contexthub_ipc_info *chub;
+
+	if (chub_bin_get_sram(kobj, &chub))
+		return -ENODEV;
+
 	memcpy_fromio(buf, battr->private + off, size);
+	contexthub_put_token(chub);
 	return size;
 }
 
@@ -782,7 +807,13 @@ static ssize_t chub_bin_dfs_read(struct file *file, struct kobject *kobj,
 				  struct bin_attribute *battr, char *buf,
 				  loff_t off, size_t size)
 {
+	struct contexthub_ipc_info *chub;
+
+	if (chub_bin_get_sram(kobj, &chub))
+		return -ENODEV;
+
 	memcpy_fromio(buf, battr->private + off, size);
+	contexthub_put_token(chub);
 	return size;
 }
 
@@ -852,8 +883,13 @@ static ssize_t chub_alive_show(struct device *dev,
 {
 	int index = 0;
 	struct contexthub_ipc_info *chub = get_contexthub_info_from_dev(dev);
-	int ret = contexthub_ipc_write_event(chub, MAILBOX_EVT_CHUB_ALIVE);
+	int ret;
 
+	/* as the A18: no alive check (mailbox access) on an unpowered hub */
+	if (atomic_read(&chub->atomic.chub_status) == CHUB_ST_NO_POWER)
+		return sprintf(buf, "chub isn't alive\n");
+
+	ret = contexthub_ipc_write_event(chub, MAILBOX_EVT_CHUB_ALIVE);
 	if (!ret)
 		index += sprintf(buf, "chub alive\n");
 	else
@@ -1115,6 +1151,10 @@ static ssize_t chub_clk_div_show(struct device *dev,
 	struct contexthub_ipc_info *chub = get_contexthub_info_from_dev(dev);
 	int index = 0;
 
+	/* as the A18 */
+	if (atomic_read(&chub->atomic.chub_status) == CHUB_ST_NO_POWER)
+		return -ENODEV;
+
 	index += sprintf(buf, "clk_div: [%lu], CLK_BASE:[%u]\n", chub->misc.clkrate, CHUB_CLK_BASE);
 	index += sprintf(buf + index, "usage: echo [0-7] > clk_div\n");
 
@@ -1132,6 +1172,10 @@ static ssize_t chub_clk_div_store(struct device *dev,
 	u32 old;
 	long div;
 	int ret;
+
+	/* as the A18: ipc_set_chub_clk writes the hub SRAM */
+	if (atomic_read(&chub->atomic.chub_status) == CHUB_ST_NO_POWER)
+		return -ENODEV;
 
 	old = chub->misc.clkrate;
 	ret = kstrtol(&buf[0], 10, &div);
